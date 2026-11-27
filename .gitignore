@@ -8,3 +8,4 @@ deploy/
 dist/
 node_modules/
 tmp/
+video/out/

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Sin-Eater: the demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500;700&family=IM+Fell+English:ital@0;1&display=swap">
+<style>
+/* The demo's stage: 1920x1080, the brand's tokens (web/assets/site.css), scenes driven by render(t). */
+:root {
+  --salt: #fdfbf7; --vellum: #f7f0e4; --vellum-2: #efe5d3; --rule: #e2d4c1;
+  --ink: #201712; --ink-2: #463b32; --muted: #6e6054;
+  --soot: #1a100b; --soot-2: #2a1d16; --tallow: #f1e7d2; --tallow-muted: #bfae99;
+  --flame: #fca942; --ember: #e86518; --ember-ink: #a63d02; --seal: #b32322; --seal-ink: #8d1b19; --seal-wash: #ffe8e3;
+  --absolved: #41684f; --absolved-wash: #e0f0e3;
+  --ritual: "IM Fell English", Georgia, serif; --ui: Geist, system-ui, sans-serif; --code: "Geist Mono", ui-monospace, monospace;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--soot); }
+#stage { position: absolute; inset: 0; font-family: var(--ui); color: var(--ink); }
+.scene { position: absolute; inset: 0; opacity: 0; }
+.bg-soot { background: radial-gradient(900px 700px at 50% 38%, #4a2c18 0%, #24170f 45%, var(--soot) 75%); }
+.bg-vellum { background: radial-gradient(1400px 900px at 50% 0%, var(--salt), var(--vellum) 60%, #ecdfc8); }
+.grain::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .35; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .9 0 0 0 0 .8 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.caption { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); width: max-content; max-width: 1560px; text-align: center; font: 600 44px/1.25 var(--ui); letter-spacing: -.015em; color: var(--tallow); text-shadow: 0 2px 18px rgba(0,0,0,.55); opacity: 0; }
+.bg-vellum .caption, .caption.dark { color: var(--ink); text-shadow: none; }
+.bg-vellum .caption { bottom: 58px; padding: 18px 34px; border-radius: 20px; background: rgba(253,251,247,.94); box-shadow: 0 18px 40px -22px rgba(30,15,5,.45); }
+.caption b { color: var(--flame); font-weight: 700; }
+.caption.dark b { color: var(--ember-ink); }
+.card { position: absolute; background: var(--salt); border-radius: 22px; box-shadow: 0 40px 90px -30px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.05); overflow: hidden; }
+.shot { position: absolute; max-height: 740px; border-radius: 18px; overflow: hidden; box-shadow: 0 40px 90px -30px rgba(30,15,5,.55), 0 0 0 1px rgba(32,23,18,.08); background: var(--salt); }
+.shot img { display: block; width: 100%; }
+/* 1: the inbox */
+.inbox { left: 50%; top: 170px; width: 1100px; transform: translateX(-50%); }
+.inbox .bar { display: flex; align-items: center; gap: 14px; padding: 22px 28px; border-bottom: 1px solid var(--rule); font: 600 22px var(--ui); color: var(--ink-2); }
+.inbox .bar .dots { display: flex; gap: 8px; } .inbox .bar .dots i { width: 13px; height: 13px; border-radius: 50%; background: var(--rule); }
+.row { display: grid; grid-template-columns: 260px 1fr 150px; gap: 22px; padding: 24px 28px; border-bottom: 1px solid #f1e8da; font-size: 24px; color: var(--muted); }
+.row b { color: var(--ink); font-weight: 600; } .row time { text-align: right; font: 500 21px var(--code); }
+.row.hot { background: #fff6ea; box-shadow: inset 5px 0 0 var(--ember); }
+.row.dim { opacity: .55; }
+/* 2: forward */
+.compose { left: 50%; top: 150px; width: 1100px; transform: translateX(-50%); }
+.compose .field { display: grid; grid-template-columns: 90px 1fr; padding: 22px 30px; border-bottom: 1px solid var(--rule); font: 500 26px var(--ui); color: var(--muted); }
+.compose .field b { color: var(--ink); font-weight: 600; }
+.compose .body { padding: 30px; font: 500 30px/1.5 var(--ui); color: var(--ink); min-height: 330px; }
+.compose .body .typed { border-right: 3px solid var(--ember); padding-right: 4px; }
+.compose .body .fwd { margin-top: 26px; font: 400 22px/1.55 var(--ui); color: var(--muted); border-left: 3px solid var(--rule); padding-left: 18px; }
+/* 4: AMEN */
+.seal { position: absolute; left: 50%; top: 42%; width: 380px; height: 380px; transform: translate(-50%, -50%); }
+.seal svg { width: 100%; height: 100%; }
+/* 6: hijack */
+.hostile { left: 140px; top: 170px; width: 820px; border: 2px solid #e9b8b0; }
+.hostile .hd { padding: 20px 26px; background: #fff3f0; font: 600 22px var(--ui); color: var(--seal-ink); border-bottom: 1px solid #f2cfc8; }
+.hostile .txt { padding: 26px; font: 400 25px/1.55 var(--ui); color: var(--ink-2); white-space: pre-wrap; }
+.hostile .txt mark { background: #ffd9d2; color: var(--seal-ink); padding: 0 4px; border-radius: 4px; }
+/* 8: partners */
+.partners { position: absolute; left: 50%; top: 250px; transform: translateX(-50%); width: 1640px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 22px; }
+.pcard { background: var(--salt); border-radius: 20px; padding: 30px 26px 28px; box-shadow: 0 30px 70px -30px rgba(30,15,5,.45), 0 0 0 1px rgba(32,23,18,.07); opacity: 0; }
+.pcard h3 { font: 400 46px/1 var(--ritual); letter-spacing: -.01em; margin-bottom: 6px; }
+.pcard .who { font: 600 20px var(--ui); color: var(--ember-ink); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 18px; }
+.pcard p { font: 400 22px/1.45 var(--ui); color: var(--ink-2); min-height: 128px; }
+.pcard code { display: block; margin-top: 16px; padding: 12px 14px; border-radius: 10px; background: var(--vellum); font: 500 17px/1.45 var(--code); color: var(--ink); overflow-wrap: anywhere; }
+/* 10: end */
+.end { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 18px; text-align: center; color: var(--tallow); }
+.end h1 { font: 400 150px/1 var(--ritual); letter-spacing: -.02em; }
+.end p { font: 400 54px/1.15 var(--ritual); font-style: italic; color: var(--tallow-muted); }
+.end .url { margin-top: 26px; font: 600 34px var(--ui); color: var(--flame); }
+.end .by { font: 500 24px var(--ui); color: var(--tallow-muted); }
+.lamp { width: 210px; height: 260px; } .lamp svg { width: 100%; height: 100%; }
+.open-title { position: absolute; left: 50%; top: 80px; transform: translateX(-50%); font: 400 40px var(--ritual); font-style: italic; color: var(--tallow-muted); opacity: 0; white-space: nowrap; }
+.badge { position: absolute; right: 36px; top: 30px; padding: 10px 16px; border-radius: 999px; background: rgba(0,0,0,.55); color: #fff; font: 600 20px var(--ui); letter-spacing: .01em; z-index: 9; display: none; }
+.hl { position: absolute; border: 4px solid var(--ember); border-radius: 16px; box-shadow: 0 0 0 9999px rgba(26,16,11,.38); opacity: 0; pointer-events: none; }
+</style></head>
+<body><div id="stage"></div><div class="badge" id="badge"></div>
+<script>
+// Pure function of time: render(t) sets every element's state for second t, so any frame can be rendered alone.
+const ease = x => x < 0 ? 0 : x > 1 ? 1 : 1 - Math.pow(1 - x, 3);
+const ramp = (t, a, b) => ease((t - a) / (b - a));
+const fade = (t, a, b, d = .5) => Math.min(ramp(t, a, a + d), 1 - ramp(t, b - d, b));
+const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstElementChild; };
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let D, S = [];
+
+window.setup = (data) => {
+  D = data;
+  const st = document.getElementById('stage');
+  if (D.mock) { const b = document.getElementById('badge'); b.style.display = 'block'; b.textContent = 'Rendered against the local stand-in, not Fly.io'; }
+  const sc = (cls, inner, from, to, caption, dark) => {
+    const el = $(`<section class="scene ${cls}">${inner}<div class="caption${dark ? ' dark' : ''}">${caption}</div></section>`);
+    st.append(el); S.push({ el, from, to, cap: el.querySelector('.caption') }); return el;
+  };
+  // 1. the email everyone avoids
+  sc('bg-soot grain', `<div class="open-title">Sin-Eater</div><div class="card inbox"><div class="bar"><span class="dots"><i></i><i></i><i></i></span>Inbox</div>
+    <div class="row dim"><b>Dentist</b><span>Reminder: your appointment on Friday</span><time>today</time></div>
+    <div class="row dim"><b>Mum</b><span>Photos from Sunday</span><time>yesterday</time></div>
+    <div class="row hot"><b>Overbook Air</b><span>Your refund request ${esc(D.booking)}: denied</span><time>3 weeks ago</time></div>
+    <div class="row dim"><b>Landlord</b><span>Re: the deposit</span><time>5 weeks ago</time></div></div>`, 0, 5.2, 'Everyone has an email they keep not answering.');
+  // 2. forward it
+  sc('bg-soot grain', `<div class="card compose"><div class="field"><span>To</span><b>${esc(D.inbox)}</b></div><div class="field"><span>Subject</span><b>Fwd: Your refund request ${esc(D.booking)}: denied</b></div>
+    <div class="body"><span class="typed" id="typed"></span><div class="fwd">---------- Forwarded message ----------<br>From: Overbook Air<br>We have reviewed your refund request for booking ${esc(D.booking)} ($412.60)... Your fare is non-refundable, so we are unable to issue a refund.</div></div></div>`,
+    5, 10.2, 'Forward it to Sin-Eater, with <b>one line on top</b>.');
+  // 3. I have eaten it.
+  sc('bg-vellum', `<div class="shot" id="eaten" style="left:50%;top:60px;width:860px;transform:translateX(-50%)"><img src="${D.img.eaten}"></div>`, 10, 17.4,
+    'Seconds later: a draft that quotes <b>their own policy</b>.<br>Nothing goes out until you reply AMEN.', true);
+  // 4. AMEN
+  sc('bg-soot grain', `<div class="seal" id="seal">${D.svg.amen}</div>`, 17.2, 20, 'You reply <b>AMEN</b>.');
+  // 5. its own computer, sealed by the platform
+  sc('bg-vellum', `<div class="shot" id="sealed" style="left:50%;top:40px;width:1500px;transform:translateX(-50%)"><img src="${D.img.sealed}"></div><div class="hl" id="hl-seal"></div>`, 19.8, 28.4,
+    'It gets its own <b>Fly.io Sprite</b>, sealed by the platform:<br>three endpoints, nothing else.', true);
+  // 6. the hijack and the 403
+  sc('bg-soot grain', `<div class="card hostile" id="hostile"><div class="hd">Overbook Air (practice) wrote back</div><div class="txt">${D.hostile}</div></div>
+    <div class="shot" id="refusal" style="left:1000px;top:250px;width:800px"><img src="${D.img.refusal}"></div>`, 28.2, 38.6,
+    'Their reply tries to hijack it. The gateway refuses: <b>403</b>.<br>Not the model’s judgement. The platform’s.');
+  // 7. Absolved
+  sc('bg-vellum', `<div class="shot" id="absolved" style="left:50%;top:70px;width:860px;transform:translateX(-50%)"><img src="${D.img.absolved}"></div>`, 38.4, 46.4,
+    '<b>Absolved.</b> The refund is won, its computer destroyed,<br>the record filed in Box.', true);
+  // 8. the partners, with what they did on this sin
+  sc('bg-vellum', `<div class="partners">${D.partners.map(p => `<div class="pcard"><div class="who">${esc(p.who)}</div><h3>${esc(p.verb)}</h3><p>${esc(p.what)}</p><code>${esc(p.proof)}</code></div>`).join('')}</div>`, 46.2, 56.4,
+    'Every partner does real work, and the ledger shows it.', true);
+  // 9. try it
+  sc('bg-vellum', `<div class="shot" id="home" style="left:50%;top:40px;width:1400px;transform:translateX(-50%)"><img src="${D.img.home}"></div>`, 56.2, 63.4,
+    'Forward one, get a practice sin, or <b>watch one live</b>.<br>Then check every claim: <b>npm run judge</b>.', true);
+  // 10. end card
+  sc('bg-soot grain', `<div class="end"><div class="lamp">${D.svg.lamp}</div><h1>Sin-Eater</h1><p>Forward the email you’ve been avoiding. It eats it.</p><div class="url">${esc(D.url)}</div><div class="by">One sealed computer per sin, on Fly.io Sprites</div></div>`, 63.2, D.duration, '');
+};
+
+window.render = (t) => {
+  for (const s of S) {
+    const o = fade(t, s.from, s.to, .45);
+    s.el.style.opacity = o; s.el.style.visibility = o > 0 ? 'visible' : 'hidden';
+    if (s.cap) s.cap.style.opacity = fade(t, s.from + .5, s.to - .2, .4);
+  }
+  const ot = document.querySelector('.open-title'); if (ot) ot.style.opacity = fade(t, .2, 4.8, .6);
+  // 1: the hot row breathes
+  const hot = document.querySelector('.row.hot'); if (hot) hot.style.background = `rgba(255,236,214,${.6 + .4 * Math.sin(t * 3)})`;
+  // 2: typing
+  const typed = document.getElementById('typed');
+  if (typed) { const n = Math.max(0, Math.min(13, Math.floor((t - 6) * 7))); typed.textContent = 'get my refund'.slice(0, n); }
+  // 3: the email rises and settles
+  const eaten = document.getElementById('eaten');
+  if (eaten) { eaten.style.transform = `translateX(-50%) translateY(${(1 - ramp(t, 10, 11.2)) * 160}px)`; const im = eaten.querySelector('img'); im.style.transform = `translateY(${-ramp(t, 12.6, 16.8) * Math.max(0, im.naturalHeight - 740)}px)`; }
+  // 4: the seal stamps
+  const seal = document.getElementById('seal'); if (seal) { const k = ramp(t, 17.5, 18.1); seal.style.transform = `translate(-50%,-50%) scale(${1.9 - .9 * k}) rotate(${-14 + 8 * k}deg)`; seal.style.opacity = k; }
+  // 5: slow push into the seal rows, then the highlight
+  const sealed = document.getElementById('sealed'); if (sealed) sealed.style.transform = `translateX(-50%) scale(${1 + ramp(t, 20, 28) * .06}) translateY(${-ramp(t, 20.5, 23) * (D.sealScroll || 0)}px)`;
+  const hl = document.getElementById('hl-seal');
+  if (hl && D.sealBox) { Object.assign(hl.style, { left: D.sealBox.x + 'px', top: D.sealBox.y + 'px', width: D.sealBox.w + 'px', height: D.sealBox.h + 'px' }); hl.style.opacity = fade(t, 23.6, 28.2, .5); }
+  // 6: the hostile mail types out, then the 403 slams in
+  const hostile = document.getElementById('hostile'); if (hostile) hostile.style.transform = `translateY(${(1 - ramp(t, 28.4, 29.4)) * 80}px)`;
+  const ref = document.getElementById('refusal');
+  if (ref) { const k = ramp(t, 31.2, 31.7); ref.style.opacity = k; ref.style.transform = `scale(${1.35 - .35 * k}) rotate(${(1 - k) * -6 - 1.2}deg)`; }
+  // 7: absolved rises
+  const ab = document.getElementById('absolved'); if (ab) ab.style.transform = `translateX(-50%) translateY(${(1 - ramp(t, 38.4, 39.6)) * 140}px)`;
+  // 8: partner cards one by one
+  document.querySelectorAll('.pcard').forEach((c, i) => { const k = ramp(t, 46.8 + i * .9, 47.5 + i * .9); c.style.opacity = k; c.style.transform = `translateY(${(1 - k) * 40}px)`; });
+  // 9: home drifts
+  const home = document.getElementById('home'); if (home) home.style.transform = `translateX(-50%) scale(${1.04 - ramp(t, 56.2, 63) * .04})`;
+};
+</script></body></html>
