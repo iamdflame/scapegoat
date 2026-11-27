@@ -73,12 +73,17 @@ await p.screenshot({ path: file('home.png') });
 await p.close();
 
 // the ledger as it stood once the computer was sealed (born, sealed, precedent, briefed)
-p = await shotPage(1500, 1000);
+p = await browser.newPage({ viewport: { width: 1500, height: 1000 }, deviceScaleFactor: 2 }); // crisp close-ups
 const upto = Math.max(idx('briefed'), idx('sealed')) + 1;
 await p.goto(`${base}/s/${id}?upto=${upto}`, { waitUntil: 'networkidle' });
 const row = await p.locator('.ev-sealed').boundingBox();
 await p.screenshot({ path: file('sealed.png') });
 const sealBox = row ? { x: 210 + row.x - 10, y: 40 + row.y - 8, w: row.width + 20, h: row.height + 16 } : undefined;
+// the two rows that matter, close up: born on its own Sprite, and sealed as the platform reports it
+const bornRow = await p.locator('.ev-born').boundingBox();
+if (!bornRow || !row) throw new Error('the ledger has no born or sealed row to film');
+const pad = 16;
+await p.screenshot({ path: file('sealrows.png'), clip: { x: Math.min(bornRow.x, row.x) - pad, y: bornRow.y - pad, width: Math.max(bornRow.width, row.width) + pad * 2, height: row.y + row.height - bornRow.y + pad * 2 } });
 await p.close();
 
 // the 403, as the ledger shows it
@@ -125,7 +130,7 @@ const hostile = String(HIJACK_TEXT).replace(/&/g, '&amp;').replace(/</g, '&lt;')
 const booking = (L.subject ?? '').match(/OB-[A-Z0-9]+/)?.[0] ?? 'OB-4127';
 await stage.evaluate((d) => (window as unknown as { setup: (x: unknown) => void }).setup(d), {
   mock, booking, inbox, hostile, partners, duration: DURATION, svg: { amen: ART.amen, lamp: lantern('lit') }, url: mock ? 'sin-eater (local stand-in)' : base.replace(/^https?:\/\//, ''), sealBox, sealScroll: 0,
-  img: { home: img('home.png'), sealed: img('sealed.png'), refusal: img('refusal.png'), eaten: img('eaten.png'), absolved: img('absolved.png') },
+  img: { home: img('home.png'), sealed: img('sealed.png'), sealrows: img('sealrows.png'), refusal: img('refusal.png'), eaten: img('eaten.png'), absolved: img('absolved.png') },
 });
 await stage.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(i => i.decode().catch(() => {}))); });
 DURATION = await stage.evaluate(() => (window as unknown as { DURATION?: number }).DURATION ?? 65);
