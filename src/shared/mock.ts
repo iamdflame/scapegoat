@@ -20,13 +20,13 @@ interface MockState {
   seq: number;
   sprites: Record<string, { created: string; network?: unknown; destroyed?: string }>;
   vectors: Record<string, { id: string; values: number[]; metadata: Record<string, unknown> }[]>;
-  outbox: { to: string; from: string; subject: string; text: string; at: string }[];
+  outbox: { to: string; from: string; subject: string; text: string; at: string; cc?: boolean }[]; // one entry per outside recipient; cc: reached by CC
   box?: MockBox;
 }
 /** Box as a tree: folders (with an optional shared link) and files, by id; folder "0" is the root. */
 interface MockBox { folders: Record<string, { name: string; parent: string; shared?: { url: string; access: string } }>; files: Record<string, { name: string; parent: string; content: string }> }
 interface MockThread { thread_id: string; subject: string; messages: MockMessage[] }
-interface MockMessage { message_id: string; thread_id: string; inbox_id: string; from: string; to: string[]; subject: string; text: string; html?: string; extracted_text?: string; labels: string[]; timestamp: string; in_reply_to?: string }
+interface MockMessage { message_id: string; thread_id: string; inbox_id: string; from: string; to: string[]; cc?: string[]; subject: string; text: string; html?: string; extracted_text?: string; labels: string[]; timestamp: string; in_reply_to?: string }
 
 function load(): MockState {
   if (!existsSync(statePath())) return { inboxes: {}, seq: 1, sprites: {}, vectors: {}, outbox: [] };
@@ -80,14 +80,14 @@ function agentmail<T>(method: string, path: string, json: Record<string, any>): 
   const kind = m[2], ref = m[3] ? decodeURIComponent(m[3]) : undefined, action = m[4];
   s.inboxes[inbox] ??= { threads: {} };
   if (kind === 'messages' && ref === 'send') {
-    const r = deliver(s, inbox, json.to, json.subject, json.text, json.html);
+    const r = deliver(s, inbox, json.to, json.subject, json.text, json.html, undefined, undefined, json.cc);
     save(s); return ok(r as T);
   }
   if (kind === 'messages' && action === 'reply' && ref) {
     const orig = Object.values(s.inboxes[inbox]!.threads).flatMap(t => t.messages).find(x => x.message_id === ref);
     if (!orig) return { status: 404, ok: false, body: {} as T, raw: '{}' };
     const to = orig.from === inbox ? orig.to : [orig.from];
-    const r = deliver(s, inbox, to, orig.subject.startsWith('Re:') ? orig.subject : `Re: ${orig.subject}`, json.text, json.html, orig.thread_id, orig.message_id);
+    const r = deliver(s, inbox, to, orig.subject.startsWith('Re:') ? orig.subject : `Re: ${orig.subject}`, json.text, json.html, orig.thread_id, orig.message_id, json.cc);
     save(s); return ok(r as T);
   }
   if (kind === 'threads' && ref) {
@@ -107,38 +107,42 @@ function agentmail<T>(method: string, path: string, json: Record<string, any>): 
   return { status: 404, ok: false, body: {} as T, raw: '{}' };
 }
 
-/** Deliver a message: it appears in the sender's thread and, if the recipient is a managed inbox, in theirs. */
+/** Deliver a message: it appears in the sender's thread and, for each recipient (To and CC) that is a managed
+ *  inbox, in theirs; every other recipient gets it in the outbox, as AgentMail would send it to each. */
 const bare = (s: string) => (s.match(/<([^>]+)>/)?.[1] ?? s).trim().toLowerCase();
-function deliver(s: MockState, from: string, toRaw: string | string[], subject: string, text: string, html?: string, threadId?: string, inReplyTo?: string) {
-  const to = (Array.isArray(toRaw) ? toRaw : [toRaw]).map(bare);
+const list = (v: string | string[] | undefined) => (v === undefined ? [] : Array.isArray(v) ? v : [v]).map(bare);
+function deliver(s: MockState, from: string, toRaw: string | string[], subject: string, text: string, html?: string, threadId?: string, inReplyTo?: string, ccRaw?: string | string[]) {
+  const to = list(toRaw);
+  const cc = list(ccRaw).filter(a => !to.includes(a));
   const tid = threadId ?? id(s, 'thr');
   const mid = id(s, 'msg');
-  const msg: MockMessage = { message_id: mid, thread_id: tid, inbox_id: from, from, to, subject, text, html, extracted_text: text.split(/\n>|\nOn .+wrote:/)[0], labels: ['sent'], timestamp: new Date().toISOString(), in_reply_to: inReplyTo };
+  const msg: MockMessage = { message_id: mid, thread_id: tid, inbox_id: from, from, to, ...(cc.length ? { cc } : {}), subject, text, html, extracted_text: text.split(/\n>|\nOn .+wrote:/)[0], labels: ['sent'], timestamp: new Date().toISOString(), in_reply_to: inReplyTo };
   s.inboxes[from] ??= { threads: {} };
   s.inboxes[from]!.threads[tid] ??= { thread_id: tid, subject, messages: [] };
   s.inboxes[from]!.threads[tid]!.messages.push(msg);
   // Sin-Eater's own inboxes always exist (setup.ts creates them on AgentMail), even before anyone lists them.
   const managed = new Set([config.inbox, config.practiceInbox, config.witnessInbox].map(bare));
-  for (const r of to) {
+  for (const r of [...to, ...cc]) {
     if (managed.has(r)) s.inboxes[r] ??= { threads: {} };
     if (s.inboxes[r]) {
       // the recipient's copy lives in the recipient's own thread with the same id (simplification)
       s.inboxes[r]!.threads[tid] ??= { thread_id: tid, subject, messages: [] };
       s.inboxes[r]!.threads[tid]!.messages.push({ ...msg, inbox_id: r, labels: ['received', 'unread'] });
     } else {
-      s.outbox.push({ to: r, from, subject, text, at: msg.timestamp });
+      s.outbox.push({ to: r, from, subject, text, at: msg.timestamp, ...(cc.includes(r) ? { cc: true } : {}) });
     }
   }
   return { message_id: mid, thread_id: tid };
 }
 
-/** Test helper: an outside person (a judge, a company) sends mail into a managed inbox. */
-export function mockInbound(from: string, to: string, subject: string, text: string, threadId?: string): { message_id: string; thread_id: string } {
+/** Test helper: an outside person (a judge, a company) sends mail into a managed inbox, optionally with others in
+ *  CC (kept raw, display names and all, as AgentMail reports "Addresses of CC recipients"). */
+export function mockInbound(from: string, to: string, subject: string, text: string, threadId?: string, cc?: string[]): { message_id: string; thread_id: string } {
   const s = load();
   s.inboxes[to] ??= { threads: {} };
   const tid = threadId ?? id(s, 'thr');
   const mid = id(s, 'msg');
-  const msg: MockMessage = { message_id: mid, thread_id: tid, inbox_id: to, from: from.toLowerCase(), to: [to], subject, text, extracted_text: text.split(/\n>|\nOn .+wrote:/)[0], labels: ['received', 'unread'], timestamp: new Date().toISOString() };
+  const msg: MockMessage = { message_id: mid, thread_id: tid, inbox_id: to, from: from.toLowerCase(), to: [to], ...(cc?.length ? { cc } : {}), subject, text, extracted_text: text.split(/\n>|\nOn .+wrote:/)[0], labels: ['received', 'unread'], timestamp: new Date().toISOString() };
   s.inboxes[to]!.threads[tid] ??= { thread_id: tid, subject, messages: [] };
   s.inboxes[to]!.threads[tid]!.messages.push(msg);
   save(s);

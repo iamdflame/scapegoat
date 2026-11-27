@@ -42,6 +42,7 @@ CREATE INDEX IF NOT EXISTS events_sin ON events(sin_id, id);
 CREATE TABLE IF NOT EXISTS seen (message_id TEXT PRIMARY KEY, ts TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS quota (owner TEXT NOT NULL, day TEXT NOT NULL, sins INTEGER NOT NULL DEFAULT 0, practice INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(owner, day));
 CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS coowners (sin_id TEXT NOT NULL, addr TEXT NOT NULL, PRIMARY KEY(sin_id, addr));
 `);
 
 export type SinState = 'born' | 'drafted' | 'waiting' | 'asked_owner' | 'absolved' | 'dropped' | 'failed';
@@ -110,6 +111,15 @@ export function recentSins(limit = 8): SinStory[] {
   const q = db.prepare("SELECT type, ts, data FROM events WHERE sin_id = ? AND type IN ('eaten','amen','answered_them','held_for_owner','hijack_refused','restored','ran','followed_up','absolved') ORDER BY id");
   return sins.map(s => ({ ...s, events: (q.all(s.id) as { type: string; ts: string; data: string }[]).map(e => ({ type: e.type, ts: e.ts, data: JSON.parse(e.data) as Record<string, unknown> })) }));
 }
+
+/** The household: people the owner put in CC, who hear every step and may act on the sin as the owner would. */
+export function addCoOwners(sinId: string, addrs: string[]) {
+  const q = db.prepare('INSERT OR IGNORE INTO coowners (sin_id, addr) VALUES (?, ?)');
+  for (const a of addrs) q.run(sinId, a);
+}
+export function coOwners(sinId: string): string[] { return (db.prepare('SELECT addr FROM coowners WHERE sin_id = ? ORDER BY rowid').all(sinId) as { addr: string }[]).map(r => r.addr); }
+/** How many people a sin serves (the owner and the household). The only household fact a page may show. */
+export function serves(sinId: string): number { return 1 + (db.prepare('SELECT COUNT(*) AS n FROM coowners WHERE sin_id = ?').get(sinId) as { n: number }).n; }
 
 export function kvGet(k: string): string | undefined { return (db.prepare('SELECT v FROM kv WHERE k = ?').get(k) as { v: string } | undefined)?.v; }
 export function kvSet(k: string, v: string) { db.prepare('INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').run(k, v); }
