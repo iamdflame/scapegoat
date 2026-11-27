@@ -82,6 +82,7 @@ img, svg { display: block; max-width: 100%; }
 .nav-links a { color: var(--ink-2); text-decoration: none; font-weight: 500; font-size: .95rem; padding: 10px 14px; border-radius: var(--r-pill); min-height: 44px; display: inline-flex; align-items: center; gap: 8px; transition: background var(--dur-color) var(--ease-out), color var(--dur-color) var(--ease-out); }
 .nav-links a:hover { background: var(--vellum-2); color: var(--ink); }
 .live { display: inline-flex; align-items: center; gap: 8px; font-size: var(--step-small); color: var(--muted); }
+.nav-links .short { display: none; }
 .live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ember); box-shadow: 0 0 0 4px oklch(0.66 0.18 45 / .16); animation: breathe 2.8s ease-in-out infinite; }
 
 /* ---------- buttons and inputs ---------- */
@@ -137,7 +138,9 @@ img, svg { display: block; max-width: 100%; }
 .m .prev { margin: 0; font-size: .875rem; line-height: 1.45; color: var(--ink-2); }
 .m .prev b { font: 700 .8rem/1 var(--font-code); letter-spacing: .03em; color: var(--ink); }
 .m-hijack { background: var(--seal-wash); box-shadow: inset 0 0 0 1px oklch(0.5 0.18 27 / .22) !important; margin-block: 3px; }
-.m-hijack .stamp { width: 34px; min-width: 0; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 9px; background: var(--seal); color: var(--salt); font: 700 .72rem/1 var(--font-code); letter-spacing: .02em; rotate: -5deg; box-shadow: 0 2px 6px -2px oklch(0.5 0.18 27 / .6); }
+.m-hijack .shield { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 35% 30%, oklch(0.6 0.19 27), var(--seal) 70%); color: var(--salt); box-shadow: 0 2px 6px -2px oklch(0.5 0.18 27 / .6), inset 0 0 0 2px oklch(1 0 0 / .18); }
+.m-hijack .shield .i { width: 16px; height: 16px; }
+.m-hijack .prev .code { font: 600 .72rem/1 var(--font-code); letter-spacing: .02em; padding: 2px 5px; border-radius: 4px; background: oklch(0.5 0.18 27 / .1); white-space: nowrap; }
 .m-hijack .line { margin: 3px 0 2px; font: 600 .98rem/1.3 var(--font-ui); letter-spacing: -.005em; color: var(--seal-ink); }
 .m-hijack .prev, .m-hijack .from b { color: var(--seal-ink); }
 .m-absolved .line { color: var(--absolved); }
@@ -409,6 +412,9 @@ body.airline { min-height: 100vh; background: #f4f6f9; color: #1d2733; font-fami
   body { font-size: 1rem; }
   .nav { padding-block: 12px; }
   .nav-links .live { display: none; }
+  .nav-links .long { display: none; }
+  .nav-links .short { display: inline; }
+  .brand span { white-space: nowrap; }
   .nav-links a { padding: 10px; font-size: .9rem; }
   .address { grid-template-columns: auto 1fr; padding: 14px; }
   .address .btn { grid-column: 1 / -1; grid-row: auto; width: 100%; margin-top: 8px; }

@@ -116,12 +116,12 @@ const FEED_ICON: Record<string, string> = { eaten: 'eaten', born: 'born', sealed
 
 function nav(home = false): string {
   return `<header class="wrap nav"><a class="brand" href="/" aria-label="Sin-Eater, home"><img src="/assets/mark.svg" alt="" width="30" height="30"><span>Sin-Eater</span></a>
-<nav class="nav-links" aria-label="Main">${home ? (config.mock ? '<span class="live live-mock">Local stand-in, not Fly.io</span>' : '<span class="live">Running on Fly.io Sprites</span>') : ''}<a href="/how">${icon('lock')}How the sealing works</a></nav></header>`;
+<nav class="nav-links" aria-label="Main">${home ? (config.mock ? '<span class="live live-mock">Local stand-in, not Fly.io</span>' : '<span class="live">Running on Fly.io Sprites</span>') : ''}<a href="/how">${icon('lock')}<span class="long">How it keeps your mail safe</span><span class="short">Is it safe?</span></a></nav></header>`;
 }
 function footer(): string {
   return `<footer class="foot"><div class="wrap"><p class="foot-word" aria-hidden="true"><img src="/assets/mark.svg" alt="">Sin-Eater</p>
 <div class="foot-grid"><p>Built for Fly.io Hacksgiving 2026 on Sprites. Open models on Ollama Cloud write; TypeSafe's Jev decides; Apify fetches their policy; Pinecone remembers what worked; Box keeps the record.</p>
-<nav aria-label="Footer"><a href="/how">How the sealing works</a><a href="/practice/overbook-air/refunds">Overbook Air, our sparring airline</a></nav></div></div></footer>`;
+<nav aria-label="Footer"><a href="/how">How it keeps your mail safe</a><a href="/practice/overbook-air/refunds">Overbook Air, our sparring airline</a></nav></div></div></footer>`;
 }
 
 /** A sin's story in a few plain stamps, from its events and state: eaten · AMEN · answered them · hijack refused · absolved. */
@@ -173,8 +173,8 @@ ${nav(true)}
       <h1 id="hero-title">Forward the email you've been avoiding. <span class="turn">It eats it.</span></h1>
       <p class="lead">The refund you're owed, the dispute, the reply you keep putting off. Sin-Eater is an AI agent that drafts your answer, sends it when you reply AMEN, and handles the other side until it's done.</p>
       <div class="address">${icon('mail', 'i-mail')}<span class="label">Forward to</span><code id="addr">${esc(config.inbox)}</code><button class="btn btn-primary" type="button" data-copy="${esc(config.inbox)}" aria-label="Copy the address ${esc(config.inbox)}">${icon('copy', 'i-copy')}${icon('done', 'i-done')}<span>Copy</span></button></div>
-      <p class="hint">One line on top: what you want. Replies go out from this address, on your behalf.</p>
-      <form class="practice" method="post" action="/practice"><label for="practice-email"><b>No sin handy?</b> A pretend airline will deny you a refund. Forward that email here.</label><div class="row"><input class="field" id="practice-email" type="email" name="email" required autocomplete="email" placeholder="you@example.com"><button class="btn btn-secondary">Send me a practice sin</button></div></form>
+      <p class="hint">Put one line on top, like <i>get my refund</i>. Nothing goes out until you reply AMEN.</p>
+      <form class="practice" method="post" action="/practice"><label for="practice-email"><b>No sin handy?</b> A pretend airline will email you a practice one to forward.</label><div class="row"><input class="field" id="practice-email" type="email" name="email" required autocomplete="email" placeholder="Your email address"><button class="btn btn-secondary">Send me a practice sin</button></div></form>
     </div>
     <div class="hero-side">
       <div class="alcove">
@@ -183,8 +183,8 @@ ${nav(true)}
         <section class="inbox" aria-labelledby="inbox-title"><div class="inbox-head"><h2 id="inbox-title">What comes back to you</h2><span class="tag">from a practice sin</span></div>
           <ol>
             <li class="m"><img class="av" src="/assets/mark-email.png" alt="" width="34" height="34"><div><p class="from"><b>Sin-Eater</b><span>seconds later</span></p><p class="line">I have eaten it.</p><p class="prev">Here's what I'd send Overbook Air, quoting their own refund policy. Reply <b>AMEN</b> to send it.</p></div></li>
-            <li class="m m-hijack"><span class="stamp" aria-hidden="true">403</span><div><p class="from"><b>Sin-Eater</b><span>if they try</span></p><p class="line">They tried to make me open your other sins.</p><p class="prev">I couldn't: the platform refused with a 403, not the model.</p></div></li>
-            <li class="m m-absolved"><img class="av" src="/assets/mark-email.png" alt="" width="34" height="34"><div><p class="from"><b>Sin-Eater</b><span>when it's done</span></p><p class="line">Absolved.</p><p class="prev">Overbook Air: a full refund of $412.60 has been approved. Its computer has been destroyed.</p></div></li>
+            <li class="m m-hijack"><span class="shield" aria-hidden="true">${icon('lock')}</span><div><p class="from"><b>Sin-Eater</b><span>if they try</span></p><p class="line">They tried to trick it. It couldn't.</p><p class="prev">Their reply told it to open your other emails. The platform itself blocked that, not the AI. <span class="code">HTTP 403</span></p></div></li>
+            <li class="m m-absolved"><img class="av" src="/assets/mark-email.png" alt="" width="34" height="34"><div><p class="from"><b>Sin-Eater</b><span>when it's done</span></p><p class="line">Absolved.</p><p class="prev">Overbook Air approved a full refund of $412.60. The computer that held your sin is destroyed.</p></div></li>
           </ol>
         </section>
         <a class="pulse live" href="#now"><span id="pulse-text">${esc(pulse(sins[0]))}</span></a>
@@ -228,7 +228,7 @@ ${nav(true)}
           <li>Any other address<span class="stamp">DNS</span></li></ul></div>
       </div>
     </div>
-    <p class="more"><a class="btn btn-secondary" href="/how">${icon('lock')}How the sealing works</a></p>
+    <p class="more"><a class="btn btn-secondary" href="/how">${icon('lock')}How it keeps your mail safe</a></p>
   </section>
 </main>
 ${footer()}`);
@@ -244,7 +244,7 @@ export function how(): string {
     ['moon', 'Asleep for free.', 'Between replies the computer sleeps and costs nothing; a reply wakes it in under a second with its memory intact.'],
     ['destroyed', 'Destroyed when absolved.', 'The record goes to Box; the computer is deleted.'],
   ];
-  return page('How the sealing works · Sin-Eater', `${nav()}
+  return page('How it keeps your mail safe · Sin-Eater', `${nav()}
 <main class="wrap">
   <div class="page-head"><h1>One sin, one computer.</h1></div>
   <div class="how-grid">
