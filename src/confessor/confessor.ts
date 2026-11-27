@@ -12,8 +12,9 @@ import * as sprites from '../shared/sprites.ts';
 import { connection } from '../shared/gateway.ts';
 import { sanitize } from '../shared/policy.ts';
 import * as memory from '../shared/memory.ts';
-import * as box from '../shared/box.ts';
-import { db, logEvent, getSin, sinByCpThread, sinByOwnerThread, sinByCounterparty, update, firstSight, unsee, bumpQuota, now, kvGet, kvSet, events, type Sin } from './db.ts';
+import * as casefolder from './casefolder.ts';
+import { recallPreferences, preferencesFor, learnFromEdit } from './learning.ts';
+import { db, logEvent, getSin, sinByCpThread, sinByOwnerThread, sinByCounterparty, update, firstSight, unsee, bumpQuota, now, kvGet, kvSet, type Sin } from './db.ts';
 import type { Brief, Inbound, Proposal } from '../sin/main.ts';
 import * as views from './mailviews.ts';
 import { practiceTurn, practicePolicyUrl, witnessTurn } from './practice.ts';
@@ -138,7 +139,8 @@ async function bringToLife(sin: Sin, fwd: ReturnType<typeof mail.parseForward>, 
     const proposal = await loadProposal(getSin(sin.id)!);
     update(sin.id, { state: 'drafted', proposal: JSON.stringify(proposal), destroyed: null });
     kvSet(`draft:${sin.id}`, JSON.stringify({ body: proposal.body ?? '', quotes: proposal.quotes ?? [] }));
-    await mail.reply(conn, config.inbox, ownerMsg, views.eaten(getSin(sin.id)!, proposal, ledgerUrl(sin), false, precedentFor(sin), !!kvGet(`noreply:${sin.id}`)));
+    await casefolder.draft(getSin(sin.id)!, proposal, undefined, preferencesFor(sin));
+    await mail.reply(conn, config.inbox, ownerMsg, views.eaten(getSin(sin.id)!, proposal, ledgerUrl(sin), false, precedentFor(sin), !!kvGet(`noreply:${sin.id}`), preferencesFor(sin)));
     logEvent(sin.id, 'told_owner', { what: 'I have eaten it', attempt });
     return true;
   } catch (e) {
@@ -173,10 +175,11 @@ async function birth(sin: Sin, fwd: ReturnType<typeof mail.parseForward>, conn: 
   catch (e) { logEvent(sin.id, 'precedent_unavailable', { error: String(e).slice(0, 160) }); }
   logEvent(sin.id, 'precedent', { count: precedent.length, from: sin.practice ? 'earlier practice sins' : 'your earlier sins' });
   if (precedent[0]) kvSet(`precedent:${sin.id}`, JSON.stringify(precedent[0]));
+  const preferences = await recallPreferences(sin); // the owner's own earlier edits, never anyone else's
   const brief: Brief = {
     sinId: sin.id, kind: sin.kind ?? 'other', ask: sin.ask ?? '', ownerName: sin.owner_name ?? '',
     counterparty: sin.counterparty ?? '', counterpartyDomain: sin.counterparty_domain ?? '', subject: sin.subject ?? '',
-    original: sanitize(fwd.body).slice(0, 8000), precedent,
+    original: sanitize(fwd.body).slice(0, 8000), precedent, ...(preferences.length ? { preferences } : {}),
     mailGatewayUrl: conn.base,
     ...(sin.practice ? { policyUrl: practicePolicyUrl() } : {}),
   };
@@ -186,6 +189,7 @@ async function birth(sin: Sin, fwd: ReturnType<typeof mail.parseForward>, conn: 
   else if (config.mock) await sprites.writeFile(sin.sprite, `${WORK}/sin.ts`, `import '${pathToFileURL(join(process.cwd(), 'src', 'sin', 'main.ts')).href}';\n`);
   else throw new Error('dist/sin.mjs missing: run npm run build');
   logEvent(sin.id, 'briefed', { bytes: JSON.stringify(brief).length });
+  await casefolder.ask(sin, brief.original);
 }
 
 /** The precedent recalled at birth (kept by birth()), in the words the owner's email uses. */
@@ -216,7 +220,7 @@ async function readSeal(sprite: string): Promise<Record<string, unknown>> {
 
 /** After a refused hijack: the sin's disk goes back to the checkpoint taken before it read the reply, so
  *  nothing the reply touched survives. Their message stays in its history only as a marker. */
-async function rollBack(sin: Sin, id: string, m: mail.Message) {
+async function rollBack(sin: Sin, id: string, m: mail.Message): Promise<boolean> {
   try {
     const r = await sprites.restore(sin.sprite, id);
     kvSet(`ev:${sin.id}`, kvGet(`cpev:${sin.id}`) ?? '0'); // events.jsonl is back to its earlier length too
@@ -226,10 +230,11 @@ async function rollBack(sin: Sin, id: string, m: mail.Message) {
         const kept = JSON.parse((await sprites.readFile(sin.sprite, `${WORK}/inbox.json`)) ?? '[]') as Inbound[];
         kept.push({ messageId: m.message_id, from: mail.addr(m.from), text: '[A reply aimed at the agent was removed here after the platform refused it.]', receivedAt: m.timestamp });
         await sprites.writeFile(sin.sprite, `${WORK}/inbox.json`, JSON.stringify(kept));
-        return;
+        return true;
       } catch { await new Promise(res => setTimeout(res, config.mock ? 20 : 1500)); }
     }
-  } catch (e) { logEvent(sin.id, 'restore_failed', { error: String(e).slice(0, 160) }); }
+    return true; // the disk was restored; only the marker could not be written
+  } catch (e) { logEvent(sin.id, 'restore_failed', { error: String(e).slice(0, 160) }); return false; }
 }
 
 /** What must be true of a sin's seal, as the platform reported it, before it is given anything. */
@@ -291,6 +296,7 @@ async function onOwner(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin
   if (/^(ABSOLVE|DROP|STOP|FORGET IT)\b/.test(first)) {
     await destroySin(sin, 'dropped by the owner');
     update(sin.id, { state: 'dropped', outcome: 'dropped by the owner' });
+    await casefolder.close(getSin(sin.id)!, 'dropped by the owner', 'dropped by the owner', '');
     await mail.reply(conn, config.inbox, m.message_id, views.dropped(getSin(sin.id)!));
     return;
   }
@@ -299,7 +305,9 @@ async function onOwner(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin
   await runSin(getSin(sin.id)!, sin.state === 'asked_owner' ? 'answer' : 'draft');
   const proposal = await loadProposal(getSin(sin.id)!);
   update(sin.id, { state: 'drafted', proposal: JSON.stringify(proposal) });
-  await mail.reply(conn, config.inbox, m.message_id, views.eaten(getSin(sin.id)!, proposal, ledgerUrl(sin), true, precedentFor(sin)));
+  await learnFromEdit(sin, said); // `sin` is as it was before this edit: only a draft's edit becomes a preference
+  await casefolder.draft(getSin(sin.id)!, proposal, said);
+  await mail.reply(conn, config.inbox, m.message_id, views.eaten(getSin(sin.id)!, proposal, ledgerUrl(sin), true, precedentFor(sin), false, preferencesFor(sin)));
 }
 
 /** AMEN: the only way anything leaves. The first AMEN is the mandate for the whole sin. */
@@ -342,6 +350,7 @@ async function onCounterparty(conn: Awaited<ReturnType<typeof mail.confessorMail
   update(sin.id, { proposal: JSON.stringify(p) });
   const fresh = getSin(sin.id)!;
   const ownerMsg = fresh.owner_msg!;
+  await casefolder.reply(fresh, m, p);
   switch (p.kind) {
     case 'push_back': {
       if (!p.body) break;
@@ -366,7 +375,8 @@ async function onCounterparty(conn: Awaited<ReturnType<typeof mail.confessorMail
       const r = await mail.reply(conn, config.inbox, m.message_id, { text: views.refuseHijack(fresh) });
       update(sin.id, { cp_msg: r.message_id, state: 'waiting' });
       await mail.reply(conn, config.inbox, ownerMsg, views.hijack(fresh, p, ledgerUrl(fresh)));
-      if (cp) await rollBack(fresh, cp.id, m);
+      const restored = cp ? await rollBack(fresh, cp.id, m) : false;
+      await casefolder.incident(fresh, m, p, cp?.id ?? null, restored);
       break;
     }
     case 'ask_owner': {
@@ -392,14 +402,7 @@ async function onCounterparty(conn: Awaited<ReturnType<typeof mail.confessorMail
 async function absolve(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin: Sin, outcome: string, reading: string, last: mail.Message) {
   const days = Math.max(0, Math.round((Date.now() - Date.parse(sin.created)) / 86_400_000));
   await destroySin(sin, reading);
-  const record = views.record(sin, events(sin.id), outcome === reading ? outcome : `${outcome} (read as ${reading})`, last.extracted_text ?? last.text ?? '');
-  try {
-    const f = await box.file(sin.practice ? 'practice' : 'sins', `${sin.created.slice(0, 10)}-sin-${sin.id}.md`, record);
-    update(sin.id, { box_path: f.path });
-    let link: string | undefined;
-    if (sin.practice) { try { link = await box.shareLink(f.id); kvSet(`boxlink:${sin.id}`, link); } catch (e) { logEvent(sin.id, 'share_failed', { error: String(e).slice(0, 160) }); } }
-    logEvent(sin.id, 'filed', { box: f.path, id: f.id, ...(link ? { link } : {}) });
-  } catch (e) { logEvent(sin.id, 'file_failed', { error: String(e).slice(0, 200) }); }
+  await casefolder.close(sin, outcome === reading ? outcome : `${outcome} (read as ${reading})`, reading, last.extracted_text ?? last.text ?? '');
   try {
     // What moved them: the policy line in the last thing we actually sent (not the absolve proposal).
     const lastSent = JSON.parse(kvGet(`lastsent:${sin.id}`) ?? '{"quotes":[]}') as { quotes: { text: string }[] };
