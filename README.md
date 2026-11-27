@@ -82,12 +82,12 @@ An email agent reads hostile mail for a living. Sin-Eater's answer is to make th
 
 ## Run it locally
 
-Node 24 (it runs TypeScript directly and uses `node:sqlite`). No keys needed: `SIN_MOCK=1` replaces the Sprites gateway and every provider with a local stand-in that enforces the same access rules and runs each sin as its own process.
+Node 24 (it runs TypeScript directly and uses `node:sqlite`). No keys needed: `npm run dev` sets `SIN_MOCK=1`, which replaces the Sprites gateway and every provider with a local stand-in that enforces the same access rules and runs each sin as its own process.
 
 ```bash
 npm install
 npm test                                    # the practice arc end to end, the judge, the eval harness
-SIN_MOCK=1 node src/confessor/server.ts     # http://localhost:8080   (PowerShell: $env:SIN_MOCK=1; node src/confessor/server.ts)
+npm run dev                                 # http://localhost:8080, against the local stand-in (any OS)
 npm run judge -- http://localhost:8080 --seed   # in another terminal: drive one practice arc, then check every claim
 ```
 
