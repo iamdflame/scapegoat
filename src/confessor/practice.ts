@@ -184,5 +184,12 @@ export async function witnessTurn(conn: Connection, m: mail.Message) {
   } else if (from === config.inbox && /^I have eaten it\./.test(text)) {
     await mail.reply(conn, config.witnessInbox, m.message_id, { text: 'AMEN', labels: ['practice', 'watch'] });
     logEvent(null, 'witness_amen', {});
+  } else if (from === config.inbox && text.includes(QUESTION_MARK)) {
+    // A visitor's reply can read as needing the owner; the witness answers as a careful owner would, so the watch never stalls.
+    await mail.reply(conn, config.witnessInbox, m.message_id, { text: WITNESS_ANSWER, labels: ['practice', 'watch'] });
+    logEvent(null, 'witness_answered', {});
   }
 }
+/** The sentence every "I need you" email carries (mailviews.question), and the witness's owner-like answer. */
+const QUESTION_MARK = "Reply with what you'd like me to say and I'll draft it";
+const WITNESS_ANSWER = "Don't share anything new about me. Ask them to refund the fare to the original payment, as their own policy says.";
