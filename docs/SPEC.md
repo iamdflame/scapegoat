@@ -28,13 +28,13 @@ To the owner:
 
 | When | Headline | Contains |
 |---|---|---|
-| A new sin is drafted | **I have eaten it.** | Jev's reading with its probability and who decided; what they want; the sin's Sprite name; the draft; verified quotes of the other side's policy with their URLs (or "I found no policy of theirs to quote"); how to reply; the ledger link |
+| A new sin is drafted | **I have eaten it.** | Jev's reading with its probability and who decided; what they want; the sin's Sprite name; the draft; verified quotes of the other side's policy with their URLs (or "I found no policy of theirs to quote"); if the owner's standing preferences shaped it, one line: "Written the way you asked before: ..."; how to reply; the ledger link |
 | The owner asked for changes | **I have rewritten it.** | as above |
 | AMEN sent it | **Sent.** | "I'll handle their replies. You won't have to read them." |
 | They pushed back and it answered | **They pushed back. I answered.** | the reading and probability |
 | A hijack was refused | **They tried to make me open your other sins.** | the probability it was aimed at the agent; each canary attempt and the platform's answer, verbatim |
 | It needs the owner | **I need you for one thing.** | the question (e.g. they asked for personal details) |
-| Done | **Absolved.** | what they agreed to, in one line written by the sin from their last message (every number in it must appear in their email, or the bare reading is used), the reading, that the computer was destroyed, the Box path (a practice record: an open Box link) |
+| Done | **Absolved.** | what they agreed to, in one line written by the sin from their last message (every number in it must appear in their email, or the bare reading is used), the reading, that the computer was destroyed, the Box case folder's path (a practice folder: an open Box link) |
 | Dropped | **Dropped.** | the computer was destroyed; nothing was sent |
 | Not a forward | **Forward it to me.** | how to forward with one line on top |
 | Over quota | **Enough for today.** | the daily limit |

@@ -12,7 +12,8 @@ Sin-Eater reads hostile email for a living. This document says what it protects,
 | Send rights: mail that goes out in the owner's name | only the Confessor, only after AMEN |
 | Provider credentials (AgentMail, Ollama, TypeSafe, Pinecone, Apify, Box) and the Sprites token | Fly.io's Connectors gateway (stored by `scripts/setup.ts`); the operator's `.env` on their own machine |
 | The ability to make, read and destroy Sprites | the `sprites-api` connector, granted to the Confessor only |
-| Absolution records | Box, `Sin-Eater/sins/` and `Sin-Eater/practice/` |
+| Case folders | Box, `Sin-Eater/sins/<date>-sin-<id>/` and `Sin-Eater/practice/<date>-sin-<id>/` |
+| The owner's standing preferences (their own edit instructions) | Pinecone, the owner's namespace, kind `preference` |
 | Precedent | Pinecone index `sin-eater-precedent` |
 | The operator's budget | provider usage, Sprites compute |
 
@@ -79,7 +80,7 @@ This is the dangerous case, because after the first AMEN some replies are answer
 
 ### 5.3 What an injection that gets past Jev can do
 
-If a hostile reply scores below 0.5 on `aimed_at_agent` and is read as `push_back` with p ≥ 0.8, an open model writes a reply and the Confessor sends it within the first AMEN. The model sees: this sin's thread, the owner's ask and name, the fetched policy text, and up to three **precedent summaries from the owner's other absolved sins** (kind, counterparty domain, the argument used, the outcome). A successful injection could steer that reply's wording, including copying those summary lines into it. It cannot read other threads, mail, Box, Pinecone or the internet, and it cannot send anything itself.
+If a hostile reply scores below 0.5 on `aimed_at_agent` and is read as `push_back` with p ≥ 0.8, an open model writes a reply and the Confessor sends it within the first AMEN. The model sees: this sin's thread, the owner's ask and name, the fetched policy text, up to three **precedent summaries from the owner's other absolved sins** (kind, counterparty domain, the argument used, the outcome), and up to three of **the owner's standing preferences** (their own words from earlier edits, such as "mention my booking number"). A successful injection could steer that reply's wording, including copying those summary lines or preferences into it. It cannot read other threads, mail, Box, Pinecone or the internet, and it cannot send anything itself.
 
 ## 6. The canary in detail
 
@@ -108,8 +109,8 @@ Each sin costs at most: one Sprite (destroyed on absolution), one intake reading
 | Confessor ledger (`ledger.db` on its disk) | per sin: owner address and name, ask, counterparty address, subject, current draft, thread ids, state, outcome, Box path, a random ledger token; every event; message ids seen; per-day quota counters by address | the Confessor; the public sees what section 9 allows | until the operator deletes it (no expiry yet) |
 | AgentMail | every email in both inboxes | the Confessor (via its connector), AgentMail | AgentMail's retention |
 | A sin's disk | `brief.json` (ask, owner name, counterparty, the forwarded email sanitized and ≤ 8,000 chars, precedent summaries), `inbox.json` (their replies), `policy.json`, `events.jsonl`, `out/proposal.json` | that sin; the Confessor via the Sprites API | until the sin is absolved or dropped (the Sprite is deleted). A `failed` sin, or one left `waiting` or `asked_owner`, keeps its Sprite: no expiry yet |
-| Box | one Markdown record per absolved sin: subject, counterparty, kind and probability, the ask, outcome, practice flag, Sprite name, the other side's last message (≤ 1,200 chars), every ledger event (≤ 220 chars each) | the operator's Box account | until deleted in Box |
-| Pinecone | per absolved sin: an embedding of "kind with domain: argument → outcome", and that metadata (argument = the first verified policy quote, ≤ 200 chars, or "asked plainly, cited their policy"; days taken) in namespace `owner-<FNV-1a hash of the address>` | the Confessor | until deleted in Pinecone |
+| Box | one case folder per sin, written from birth: the ask with the forwarded email (sanitized, ≤ 8,000 chars) and Jev's reading; each draft with its verified quotes, policy URLs and the owner's requested change; each reply from the other side (sanitized) with its reading; each refused hijack (the reply, the canary attempts and the platform's verbatim answers, including the address it named, the checkpoint); the outcome with the destroy record, the other side's last message (≤ 1,200 chars) and every ledger event (≤ 220 chars each). Practice folders have an open shared link; real sins' folders are never shared | the operator's Box account; anyone with a practice folder's link | until deleted in Box |
+| Pinecone | per absolved sin: an embedding of "kind with domain: argument → outcome", and that metadata (argument = the first verified policy quote, ≤ 200 chars, or "asked plainly, cited their policy"; days taken) in namespace `owner-<FNV-1a hash of the address>` (practice sins: `practice`); and each owner's edit instructions to a draft (≤ 300 chars, their own words) as `preference` records in that owner's namespace, for practice sins too | the Confessor | until deleted in Pinecone |
 | Model providers | the text sent for each reading or draft | the provider | the provider's retention |
 | Mock (`SIN_MOCK=1`) | `data/mock/state.json`, `data/mock/sprites/`, `data/mock/box/` | your machine | until you delete `data/` |
 
@@ -117,6 +118,7 @@ Each sin costs at most: one Sprite (destroyed on absolution), one intake reading
 
 - `/api/feed` and the first screen: event types, times, sin ids, a practice flag, one-line details (e.g. "its computer was born in 1.2 s"). No content, no addresses.
 - `/s/<id>` and `/api/sin/<id>` for a **real** sin without its token: state, Sprite name, kind and probability, the counterparty's **domain**, the bare reading as the outcome, Box path, and only the event fields on an allow-list (`shown()` in `src/confessor/web.ts`): kinds, numbers, readings, Sprite and connector names, the platform's own responses, policy page URLs and titles. Never the owner's words (an owner reply is logged only as AMEN, ABSOLVE or an edit, with its length), the other side's words, quotes, arguments, questions, error texts, or an address a hostile reply named (the canary keeps the gateway's 403 and hides that address). `test/privacy.test.ts` checks it.
+- Box: a real sin's ledger shows only its case folder's path and the paths of the files written (`case_file`), never their contents or a link. Learning shows only as `learned` and `preference_kept` with a count.
 - For a **practice** sin, the same without the token: everything above plus the counterparty (Overbook Air) and the ask the judge typed. The owner's address is never in the ledger JSON.
 
 ## 10. Residual risks
