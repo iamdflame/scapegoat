@@ -23,7 +23,7 @@ const opt = (f: string) => { const i = args.indexOf(f); return i >= 0 ? args[i +
 const base = (args.find((a, i) => !a.startsWith('--') && !['--sin', '--stills', '--out', '--fps'].includes(args[i - 1] ?? '')) ?? 'http://localhost:8080').replace(/\/$/, '');
 const out = resolve(opt('--out') ?? 'video/out/sin-eater.mp4');
 const fps = Number(opt('--fps') ?? 30);
-const DURATION = 68;
+let DURATION = 65; // the stage sets the real length (window.DURATION) once it is set up
 const work = resolve('video/out/frames-src');
 mkdirSync(work, { recursive: true });
 mkdirSync(resolve(out, '..'), { recursive: true });
@@ -128,6 +128,7 @@ await stage.evaluate((d) => (window as unknown as { setup: (x: unknown) => void 
   img: { home: img('home.png'), sealed: img('sealed.png'), refusal: img('refusal.png'), eaten: img('eaten.png'), absolved: img('absolved.png') },
 });
 await stage.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(i => i.decode().catch(() => {}))); });
+DURATION = await stage.evaluate(() => (window as unknown as { DURATION?: number }).DURATION ?? 65);
 const frameAt = async (t: number, type: 'png' | 'jpeg') => { await stage.evaluate((x) => (window as unknown as { render: (t: number) => void }).render(x), t); return stage.screenshot({ type, ...(type === 'jpeg' ? { quality: 92 } : {}) }); };
 
 const stills = opt('--stills');
