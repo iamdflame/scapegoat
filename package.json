@@ -8,13 +8,14 @@
     "node": ">=24"
   },
   "scripts": {
-    "start": "node src/confessor/server.ts",
-    "dev": "SIN_MOCK=1 node --watch src/confessor/server.ts",
-    "sin": "node src/sin/main.ts",
-    "test": "node --test --test-reporter=spec test/",
+    "start": "node dist/confessor.mjs",
+    "dev": "node scripts/dev.ts",
+    "build": "node scripts/build.ts",
+    "setup": "node scripts/setup.ts",
+    "deploy": "node scripts/deploy.ts",
+    "test": "node --test --test-reporter=spec \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "judge": "node scripts/judge.ts",
-    "deploy": "node scripts/deploy.ts",
     "eval": "node evals/run.ts"
   },
   "dependencies": {

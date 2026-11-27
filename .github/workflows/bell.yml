@@ -1,0 +1,18 @@
+# The bell: every 10 minutes, ring the Confessor so follow-ups go out and nothing a webhook missed is
+# left unread. The Confessor sleeps between rings and wakes on the request (Sprites wake on HTTP).
+name: bell
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch: {}
+jobs:
+  ring:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ring the Confessor
+        env:
+          LIVE_URL: ${{ vars.LIVE_URL }}
+        run: |
+          if [ -z "$LIVE_URL" ]; then echo "set the LIVE_URL repository variable"; exit 0; fi
+          curl -fsS -X POST "$LIVE_URL/bell" --max-time 120 || echo "bell did not answer"
+          curl -fsS "$LIVE_URL/health" --max-time 30

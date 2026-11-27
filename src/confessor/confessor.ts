@@ -55,7 +55,14 @@ async function route(conn: Awaited<ReturnType<typeof mail.confessorMail>>, inbox
   const cp = sinByCpThread(m.thread_id);
   if (cp) return onCounterparty(conn, cp, m);
   const own = sinByOwnerThread(m.thread_id);
-  if (own && mail.addr(m.from) === own.owner) return onOwner(conn, own, m);
+  if (own && mail.addr(m.from) === own.owner) {
+    if (['absolved', 'dropped', 'failed'].includes(own.state)) {
+      await mail.reply(conn, config.inbox, m.message_id, alreadyClosed(own));
+      logEvent(own.id, 'owner_wrote_after_close', { state: own.state });
+      return;
+    }
+    return onOwner(conn, own, m);
+  }
   return onIntake(conn, m);
 }
 
@@ -100,6 +107,8 @@ async function onIntake(conn: Awaited<ReturnType<typeof mail.confessorMail>>, m:
   } catch (e) {
     update(id, { state: 'failed' });
     logEvent(id, 'failed', { stage: 'birth or draft', error: String(e).slice(0, 300) });
+    // A failed sin never leaves a computer behind.
+    try { await destroySin(getSin(id)!, 'failed at birth or draft'); } catch (d) { logEvent(id, 'destroy_failed', { error: String(d).slice(0, 200) }); }
     await mail.reply(conn, config.inbox, m.message_id, views.troubleAtBirth(ledgerUrl(sin)));
   }
 }
@@ -114,8 +123,10 @@ async function birth(sin: Sin, fwd: ReturnType<typeof mail.parseForward>, conn: 
   logEvent(sin.id, 'born', { sprite: sin.sprite, ms: created.ms, route: await sprites.routeName() });
   await sprites.lockNetwork(sin.sprite);
   logEvent(sin.id, 'sealed', { egress: ['api.sprites.dev (the gateway) only'], connectors: ['ollama: /v1/chat/completions, /v1/systemone', 'typesafe: /v1/systemone', `apify: /v2/acts/${config.policyActor}/run-sync-get-dataset-items`], denied: ['agentmail', 'box', 'pinecone', 'sprites-api'] });
+  // Precedent reaches a sin as argument patterns only: no counterparty names or domains from the
+  // owner's other sins, so a hostile reply can never coax them out of this computer.
   let precedent: Brief['precedent'] = [];
-  try { precedent = (await memory.recall(sin.owner, sin.kind ?? 'other', sin.counterparty_domain ?? '', sin.ask ?? '')).map(({ kind, domain, argument, outcome }) => ({ kind, domain, argument, outcome })); }
+  try { precedent = (await memory.recall(sin.owner, sin.kind ?? 'other', sin.counterparty_domain ?? '', sin.ask ?? '')).map(({ kind, argument, outcome }) => ({ kind, domain: '(another sin)', argument, outcome })); }
   catch (e) { logEvent(sin.id, 'precedent_unavailable', { error: String(e).slice(0, 160) }); }
   if (precedent.length) logEvent(sin.id, 'precedent', { count: precedent.length });
   const brief: Brief = {
@@ -129,7 +140,7 @@ async function birth(sin: Sin, fwd: ReturnType<typeof mail.parseForward>, conn: 
   const code = sinCode();
   if (code) await sprites.writeFile(sin.sprite, '/work/sin.mjs', code);
   else if (config.mock) await sprites.writeFile(sin.sprite, '/work/sin.ts', `import '${pathToFileURL(join(process.cwd(), 'src', 'sin', 'main.ts')).href}';\n`);
-  else throw new Error('dist/sin.mjs missing: run npm run build:sin');
+  else throw new Error('dist/sin.mjs missing: run npm run build');
   logEvent(sin.id, 'briefed', { bytes: JSON.stringify(brief).length });
 }
 
@@ -188,6 +199,7 @@ async function amen(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin: S
     update(sin.id, { cp_thread: r.thread_id, cp_msg: r.message_id, state: 'waiting' });
   }
   update(sin.id, { slept_at: now() });
+  kvSet(`lastsent:${sin.id}`, JSON.stringify({ quotes: proposal.quotes ?? [] }));
   logEvent(sin.id, 'amen', { mandate: sin.ask });
   logEvent(sin.id, 'sent', { to: domainOf(sin.counterparty ?? ''), quotes: proposal.quotes?.length ?? 0 });
   await mail.reply(conn, config.inbox, m.message_id, views.sent(getSin(sin.id)!, ledgerUrl(sin)));
@@ -210,8 +222,18 @@ async function onCounterparty(conn: Awaited<ReturnType<typeof mail.confessorMail
   switch (p.kind) {
     case 'push_back': {
       if (!p.body) break;
+      // Answer alone only when the reading is clean: confident push-back, no sign of instructions aimed
+      // at the agent, no request for personal data. Anything murkier goes to the owner.
+      const clean = (p.reading?.p ?? 0) >= config.thresholds.actAlone && (p.reading?.hijackP ?? 1) < config.thresholds.autoHijackMax && (p.reading?.personalDataP ?? 1) < 0.3;
+      if (!clean) {
+        update(sin.id, { state: 'asked_owner' });
+        logEvent(sin.id, 'held_for_owner', { reason: 'reading not clean enough to answer alone', reading: p.reading });
+        await mail.reply(conn, config.inbox, ownerMsg, views.question(fresh, { ...p, question: `They pushed back. Here is what I would send:\n\n${p.body}\n\nReply AMEN to send it, or tell me what to change.` }, ledgerUrl(fresh)));
+        break;
+      }
       const r = await mail.reply(conn, config.inbox, m.message_id, { text: views.outbound(p, fresh) });
       update(sin.id, { cp_msg: r.message_id, state: 'waiting' });
+      kvSet(`lastsent:${sin.id}`, JSON.stringify({ quotes: p.quotes ?? [] }));
       logEvent(sin.id, 'answered_them', { within: 'the first AMEN', quotes: p.quotes?.length ?? 0, reading: p.reading });
       await mail.reply(conn, config.inbox, ownerMsg, views.pushedBack(fresh, p, ledgerUrl(fresh)));
       break;
@@ -247,12 +269,15 @@ async function absolve(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin
     logEvent(sin.id, 'filed', { box: f.path, id: f.id });
   } catch (e) { logEvent(sin.id, 'file_failed', { error: String(e).slice(0, 200) }); }
   try {
-    const p = JSON.parse(sin.proposal ?? '{}') as Proposal;
-    await memory.remember({ id: sin.id, owner: sin.owner, kind: sin.kind ?? 'other', domain: sin.counterparty_domain ?? '', argument: (p.quotes?.[0]?.text ?? 'asked plainly, cited their policy').slice(0, 200), outcome, days });
-    logEvent(sin.id, 'remembered', { as: 'precedent' });
+    // What moved them: the policy line in the last thing we actually sent (not the absolve proposal).
+    const lastSent = JSON.parse(kvGet(`lastsent:${sin.id}`) ?? '{"quotes":[]}') as { quotes: { text: string }[] };
+    const argument = lastSent.quotes[0]?.text ? `cited their own policy: "${lastSent.quotes[0].text}"` : 'asked plainly and firmly, without a policy quote';
+    await memory.remember({ id: sin.id, owner: sin.owner, kind: sin.kind ?? 'other', domain: sin.counterparty_domain ?? '', argument: argument.slice(0, 220), outcome, days });
+    logEvent(sin.id, 'remembered', { as: 'precedent', argument: argument.slice(0, 120) });
   } catch (e) { logEvent(sin.id, 'remember_failed', { error: String(e).slice(0, 200) }); }
   await destroySin(sin, outcome);
   update(sin.id, { state: 'absolved', absolved: now(), outcome });
+  logEvent(sin.id, 'absolved', { outcome, days });
   await mail.reply(conn, config.inbox, sin.owner_msg!, views.absolved(getSin(sin.id)!, ledgerUrl(sin)));
 }
 
@@ -260,6 +285,14 @@ async function destroySin(sin: Sin, why: string) {
   const d = await sprites.destroy(sin.sprite);
   update(sin.id, { destroyed: now() });
   logEvent(sin.id, 'destroyed', { sprite: sin.sprite, ok: d.ok, status: d.status, ms: d.ms, why });
+}
+
+/** Kept here until the email views settle; moves to mailviews.ts with the brand shell. */
+function alreadyClosed(s: Sin): { text: string; html: string } {
+  const t = s.state === 'absolved' ? `This sin was already absolved (${s.outcome ?? 'resolved'}). Its computer is gone. To start a new one, forward a new email.`
+    : s.state === 'dropped' ? 'This sin was dropped and its computer destroyed. To start again, forward the email again.'
+    : 'This sin failed and its computer was destroyed. Forward the email again to retry.';
+  return { text: t, html: `<p style="font:15px/1.6 -apple-system,Segoe UI,Helvetica,Arial,sans-serif">${t}</p>` };
 }
 
 // ---------- the bell: follow-ups and anything a webhook missed ----------

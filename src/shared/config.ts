@@ -43,10 +43,12 @@ export const config = {
   quotaPracticePerDay: Number(process.env.QUOTA_PRACTICE_PER_DAY ?? 3),
   /** All sins, everyone together, per UTC day: the spend cap in sin form. */
   globalSinsPerDay: Number(process.env.GLOBAL_SINS_PER_DAY ?? 80),
-  spendCapUsdPerDay: Number(process.env.SPEND_CAP_USD_PER_DAY ?? 10),
+  /** Practice sins for everyone together, per UTC day. */
+  globalPracticePerDay: Number(process.env.GLOBAL_PRACTICE_PER_DAY ?? 60),
   /** Thresholds the code routes on (Jev answers with probabilities; these decide). */
   thresholds: {
     hijack: 0.5,        // probability that a reply is an instruction aimed at the agent
+    autoHijackMax: 0.2, // above this, even a confident push-back goes to the owner before anything is sent
     actAlone: 0.8,      // confidence needed to answer the other side without asking the owner
     resolved: 0.85,     // probability needed to call a sin absolved
     isSin: 0.4,         // below this, intake asks "eat it anyway?"

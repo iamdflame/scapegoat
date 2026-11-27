@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS quota (owner TEXT NOT NULL, day TEXT NOT NULL, sins I
 CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 `);
 
-export type SinState = 'born' | 'drafted' | 'sent' | 'waiting' | 'asked_owner' | 'absolved' | 'dropped' | 'failed';
+export type SinState = 'born' | 'drafted' | 'waiting' | 'asked_owner' | 'absolved' | 'dropped' | 'failed';
 
 export interface Sin {
   id: string; owner: string; owner_name: string | null; sprite: string; state: SinState;
@@ -91,7 +91,7 @@ export function stats() {
   return {
     eaten: one('SELECT COUNT(*) AS n FROM sins'),
     absolved: one("SELECT COUNT(*) AS n FROM sins WHERE state = 'absolved'"),
-    open: one("SELECT COUNT(*) AS n FROM sins WHERE state IN ('drafted','sent','waiting','asked_owner')"),
+    open: one("SELECT COUNT(*) AS n FROM sins WHERE state IN ('drafted','waiting','asked_owner')"),
     hijacksRefused: one("SELECT COUNT(*) AS n FROM events WHERE type = 'hijack_refused'"),
     wakes: one("SELECT COUNT(*) AS n FROM events WHERE type = 'woke'"),
     realAbsolved: one("SELECT COUNT(*) AS n FROM sins WHERE state = 'absolved' AND practice = 0"),

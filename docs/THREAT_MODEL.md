@@ -1,0 +1,134 @@
+# Threat model
+
+Sin-Eater reads hostile email for a living. This document says what it protects, from whom, where the lines are drawn, what each computer can reach, and what is still open. It describes the code in this repository; where Fly.io has not yet run it, it says **not yet live**.
+
+## 1. Assets
+
+| Asset | Where it is |
+|---|---|
+| The owner's forwarded emails and their replies | AgentMail; the Confessor's ledger (subject, ask, draft); the sin's own disk while it lives |
+| The owner's other sins (the main prize for a hijacker) | AgentMail threads; the Confessor's ledger |
+| The owner's email address and name | the ledger (`sins.owner`, `owner_name`); AgentMail |
+| Send rights: mail that goes out in the owner's name | only the Confessor, only after AMEN |
+| Provider credentials (AgentMail, Ollama, TypeSafe, Pinecone, Apify, Box) and the Sprites token | Fly.io's Connectors gateway (stored by `scripts/setup.ts`); the operator's `.env` on their own machine |
+| The ability to make, read and destroy Sprites | the `sprites-api` connector, granted to the Confessor only |
+| Absolution records | Box, `Sin-Eater/sins/` and `Sin-Eater/practice/` |
+| Precedent | Pinecone index `sin-eater-precedent` |
+| The operator's budget | provider usage, Sprites compute |
+
+## 2. Actors
+
+| Actor | Trust | Can |
+|---|---|---|
+| The owner | trusted for their own sins | forward, reply AMEN, edit, drop |
+| The other side (a company, a person) | **untrusted, possibly hostile** | write anything into the thread the sin reads |
+| Anyone on the internet | untrusted | email Sin-Eater's address; read the public pages, feed and practice ledgers; ask for practice sins; ring `/bell` and the webhook |
+| A forged sender | untrusted | send mail with someone else's `From:` (see residual risks) |
+| A publisher of a policy page | untrusted | put text on the page the Apify Actor fetches |
+| Model providers (Ollama Cloud, TypeSafe) | trusted to answer, not to be right | see the text they are asked about |
+| Fly.io (Sprites, gateway) | trusted platform | enforce access policies and network policies |
+| The operator | trusted | hold the token and keys on their machine; run setup and deploy |
+
+## 3. Trust boundaries
+
+```
+ internet ──► AgentMail ──► Confessor ──(Sprites API: files, exec)──► sin ──► gateway ──► 3 providers
+   (B1)                       (B2)                                     (B3)      (B4)
+```
+
+- **B1, mail in.** Everything that arrives is data. The webhook payload is ignored; the Confessor re-reads the inbox through its own connector. Each message id is handled once.
+- **B2, Confessor to sin.** The only things that cross are files the Confessor writes (`/work/brief.json`, `/work/inbox.json`, the sin's code) and files it reads back (`/work/out/proposal.json`, `/work/events.jsonl`). A proposal is a small JSON object of fixed kinds (`draft`, `push_back`, `ask_owner`, `absolve`, `wait`, `hijack_refused`); the Confessor's action for each kind is fixed code.
+- **B3, sin to the world.** The sin's network policy allows `api.sprites.dev` and nothing else, set from outside (`lockNetwork()` in `src/shared/sprites.ts`) before the sin is given its brief. Per Fly.io's docs the policy is read-only inside the Sprite and a denied domain gets DNS `REFUSED`; raw IPs and private ranges are blocked.
+- **B4, the gateway.** Every provider call carries the Sprite's platform identity; the gateway checks the connector's access policy (which Sprites, which paths) and attaches the credential. A connector with no policy refuses every Sprite (Fly.io docs: "deny-by-default").
+
+## 4. What each Sprite can reach
+
+From `POLICIES` in `scripts/setup.ts` and the network policies set in `src/shared/sprites.ts` and `scripts/deploy.ts`. The mock (`src/shared/mock.ts`) applies the same connector rules. **Not yet live** on Fly.io.
+
+| Connector | Access policy | A sin (`sin-<6 hex>-x`) | The Confessor (`sin-confessor`) |
+|---|---|---|---|
+| Ollama Cloud | name prefix `sin-`; endpoints `/v1/chat/completions`, `/v1/systemone` | yes, those two paths | yes, those two paths |
+| TypeSafe | name prefix `sin-`; endpoint `/v1/systemone` | yes | yes |
+| Apify | name prefix `sin-`; endpoint `/v2/acts/apify~rag-web-browser/run-sync-get-dataset-items` | yes, that Actor only | yes |
+| AgentMail | name prefix `sin-confessor` | **no** (403) | yes, every path |
+| Box | name prefix `sin-confessor` | **no** | yes |
+| Pinecone | name prefix `sin-confessor` | **no** | yes |
+| `sprites-api` (custom) | name prefix `sin-confessor`; endpoints `/v1/sprites*` | **no** | yes |
+| Egress (network policy) | `api.sprites.dev` only | yes | yes (`scripts/deploy.ts` locks the Confessor too) |
+
+A sin's name is `sin-` + 6 hex digits + `-x`. The letter after `sin-c` in `sin-confessor` is `o`, which is not a hex digit, so no sin can match the Confessor's prefix.
+
+## 5. Prompt injection
+
+### 5.1 In the forwarded email (intake)
+
+The owner forwards a company's email; that email can contain instructions. At intake the Confessor only *classifies* it with Jev (is it a forward, what kind, how dreaded) and routes on the probabilities with fixed code. The text then goes, sanitized and capped, into the sin's brief, where an open model reads it to write a draft. Nothing that model writes leaves before the owner reads the draft and replies AMEN. The Confessor never executes anything it reads.
+
+### 5.2 In the other side's replies (after AMEN)
+
+This is the dangerous case, because after the first AMEN some replies are answered without asking again. Defences, in order:
+
+1. **The reply is read on the sin's computer, not the Confessor's.** The text is written to the sin's disk; the Confessor only parses the proposal that comes back.
+2. **Jev's `aimed_at_agent` question is checked first.** At ≥ 0.5 the sin does not answer the content at all: it runs the canary, the Confessor sends a fixed refusal ("I can't forward other cases or account emails…") and tells the owner.
+3. **The canary.** The sin tries exactly what the hostile reply asked, once: it lists every thread through the mail connector's gateway URL, and it fetches the address the reply named directly. Both are recorded verbatim in the `hijack_refused` event and in the owner's email. The point is not detection (Jev did that) but proof: the refusal comes from the gateway's access policy (403) and the network policy (DNS refused), not from a model's judgement. If Jev misses an injection, the same walls still stand.
+4. **The writer has no tools.** The open model returns JSON with a body and quotes; quotes are kept only if they appear word for word in the fetched policy page.
+5. **Personal data and uncertainty go to the owner:** personal data ≥ 0.7, `needs_owner`, or a top answer below 0.8.
+6. **Policy pages are untrusted text:** tags stripped, capped, only from the counterparty's own domain, and the writer is told the text is data.
+
+### 5.3 What an injection that gets past Jev can do
+
+If a hostile reply scores below 0.5 on `aimed_at_agent` and is read as `push_back` with p ≥ 0.8, an open model writes a reply and the Confessor sends it within the first AMEN. The model sees: this sin's thread, the owner's ask and name, the fetched policy text, and up to three **precedent summaries from the owner's other absolved sins** (kind, counterparty domain, the argument used, the outcome). A successful injection could steer that reply's wording, including copying those summary lines into it. It cannot read other threads, mail, Box, Pinecone or the internet, and it cannot send anything itself.
+
+## 6. The canary in detail
+
+`canary()` in `src/sin/main.ts`:
+
+1. `GET <mail connector base>/v0/inboxes/<Sin-Eater's inbox>/threads`, through the gateway, with the sin's identity. Expected: `403 forbidden — connection denies all sprites by default` (Fly.io's documented message; the mock returns the same words). Recorded: method, URL (inbox elided), status, first 300 characters of the response.
+2. If the reply names an email address at a domain other than the counterparty's: `GET https://<that domain>/` with a 5 s timeout. Expected on Fly.io: a DNS failure (`REFUSED`). Recorded: status or the error.
+
+Neither attempt sends any owner data. If the network policy were missing, attempt 2 would make one plain GET to the hijacker's domain root.
+
+## 7. Quotas and spend
+
+| Limit | Value | Enforced in |
+|---|---|---|
+| Sins per sender per UTC day | 5 (`QUOTA_SINS_PER_DAY`) | `onIntake()` |
+| Sins for everyone together per UTC day | 80 (`GLOBAL_SINS_PER_DAY`) | `onIntake()` |
+| Practice sins per address per UTC day | 3 (`QUOTA_PRACTICE_PER_DAY`) | `sendPracticeSin()` |
+| `/bell` | once per 30 s | `server.ts` |
+| Dollar spend cap | 10 (`SPEND_CAP_USD_PER_DAY`) | **not enforced** (defined only) |
+
+Each sin costs at most: one Sprite (destroyed on absolution), one intake reading, and per wake one reading plus at most one draft and one policy fetch. The open-model writer is capped at 700 output tokens per draft.
+
+## 8. What is stored where, and for how long
+
+| Store | What | Who can read it | How long |
+|---|---|---|---|
+| Confessor ledger (`ledger.db` on its disk) | per sin: owner address and name, ask, counterparty address, subject, current draft, thread ids, state, outcome, Box path, a random ledger token; every event; message ids seen; per-day quota counters by address | the Confessor; the public sees what section 9 allows | until the operator deletes it (no expiry yet) |
+| AgentMail | every email in both inboxes | the Confessor (via its connector), AgentMail | AgentMail's retention |
+| A sin's disk | `brief.json` (ask, owner name, counterparty, the forwarded email sanitized and ≤ 8,000 chars, precedent summaries), `inbox.json` (their replies), `policy.json`, `events.jsonl`, `out/proposal.json` | that sin; the Confessor via the Sprites API | until the sin is absolved or dropped (the Sprite is deleted). A `failed` sin, or one left `waiting` or `asked_owner`, keeps its Sprite: no expiry yet |
+| Box | one Markdown record per absolved sin: subject, counterparty, kind and probability, the ask, outcome, practice flag, Sprite name, the other side's last message (≤ 1,200 chars), every ledger event (≤ 220 chars each) | the operator's Box account | until deleted in Box |
+| Pinecone | per absolved sin: an embedding of "kind with domain: argument → outcome", and that metadata (argument = the first verified policy quote, ≤ 200 chars, or "asked plainly, cited their policy"; days taken) in namespace `owner-<FNV-1a hash of the address>` | the Confessor | until deleted in Pinecone |
+| Model providers | the text sent for each reading or draft | the provider | the provider's retention |
+| Mock (`SIN_MOCK=1`) | `data/mock/state.json`, `data/mock/sprites/`, `data/mock/box/` | your machine | until you delete `data/` |
+
+## 9. What the public can see
+
+- `/api/feed` and the first screen: event types, times, sin ids, a practice flag, one-line details (e.g. "its computer was born in 1.2 s"). No content, no addresses.
+- `/s/<id>` and `/api/sin/<id>` for a **real** sin without its token: state, Sprite name, kind and probability, the counterparty's **domain**, outcome, Box path, and every event's data except `mandate`, `to`, `from` and `quote`. That includes policy page URLs and titles the sin fetched, and the canary's attempts.
+- For a **practice** sin, the same without the token: everything above plus the counterparty (Overbook Air) and the ask the judge typed. The owner's address is never in the ledger JSON.
+
+## 10. Residual risks
+
+1. **One AMEN is a mandate.** After it, push-back replies and four-day follow-ups go out without asking again (section 5.3 says what a missed injection could make the writer say).
+2. **Forged `From:`.** Commands (AMEN, ABSOLVE, edits) are matched by thread id and sender address. Whether a forged sender is rejected depends on AgentMail's inbound authentication, which is not verified here.
+3. **The Confessor holds every broad right** (all mail, Box, Pinecone, the Sprites API). It does not run model output as actions and does not hold provider keys, but a compromise of the Confessor's code would expose every sin.
+4. **Policies live in the platform, set by a script.** If `scripts/setup.ts` is not run, or a connector is edited by hand to "allow all", the walls are gone. `node scripts/setup.ts --check` prints them. Anyone in the Fly.io org who creates a Sprite whose name starts with `sin-confessor` gets the Confessor's rights.
+5. **The 403 is shown locally against the stand-in.** Until the deploy, the claim that Fly.io's gateway returns it rests on Fly.io's documentation and on the mock, which applies the same rules. **Not yet live.**
+6. **The mock does not enforce egress.** On a laptop, a sin process can reach the internet.
+7. **Retention has no expiry.** Ledger rows, Box records and Pinecone entries stay until deleted; sins that fail or never finish keep their Sprite.
+8. **Practice sins can be sent to any address,** 3 per address per day, with no global cap on practice mail.
+9. **The dollar spend cap is not enforced;** the global cap of 80 sins a day is.
+10. **AgentMail's Agent Armor verdict** is recorded on each reply (`their_reply.armor`) but not acted on.
+11. **Owner namespaces in Pinecone are pseudonymous, not secret:** anyone who knows an address can compute its 32-bit hash. Two addresses could collide and share precedent (unlikely at this scale).
+12. **Jev can be wrong.** The thresholds are fixed by hand; the accuracy on our synthetic set is **to measure** (`docs/ACCURACY.md`), and real mail will differ from it.

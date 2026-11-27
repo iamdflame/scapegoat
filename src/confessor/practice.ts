@@ -24,6 +24,7 @@ export async function sendPracticeSin(conn: Connection, to: string): Promise<{ o
   const owner = mail.addr(to);
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(owner)) return { ok: false, reason: 'That doesn\'t look like an email address.' };
   if (bumpQuota(owner, 'practice') > config.quotaPracticePerDay) return { ok: false, reason: 'That address has had its practice sins for today.' };
+  if (bumpQuota('*', 'practice') > config.globalPracticePerDay) return { ok: false, reason: 'Overbook Air has denied enough refunds for one day. Forward a real sin instead, or come back tomorrow.' };
   const booking = `OB-${Math.floor(1000 + Math.random() * 9000)}`;
   await mail.send(conn, config.practiceInbox, {
     to: owner,
