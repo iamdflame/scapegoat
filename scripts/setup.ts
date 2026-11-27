@@ -6,6 +6,7 @@
 //   node scripts/setup.ts --check    print what exists
 import { E, sprites, agentmail, loadState, saveState } from './fly.ts';
 import { CONNECTOR_POLICIES } from '../src/shared/policies.ts';
+import { INDEX, DIM, API_VERSION } from '../src/shared/memory.ts';
 
 const check = process.argv.includes('--check');
 const state = loadState();
@@ -64,6 +65,39 @@ async function ensureSpritesApiConnector(existing: Conn[]) {
   if (r.ok) state.connectors = { ...(state.connectors ?? {}), 'sprites-api': r.body.connection?.id };
 }
 
+/** The precedent index, and its data-plane host registered as a second connector, "pinecone-index".
+ *  Pinecone serves embeddings and index management from api.pinecone.io, but upsert and query from each
+ *  index's own host (docs.pinecone.io/reference/api/2026-07: describe_index → host; data-plane/upsert, query). */
+async function ensurePineconeIndex(existing: Conn[]) {
+  const key = E('PINECONE_API_KEY', false);
+  if (!key) return console.log('- pinecone-index: no PINECONE_API_KEY in .env, skipped (no precedent)');
+  const H = { 'Api-Key': key, 'X-Pinecone-Api-Version': API_VERSION, 'content-type': 'application/json' };
+  const describe = async () => { const r = await fetch(`https://api.pinecone.io/indexes/${INDEX}`, { headers: H }); return { status: r.status, body: (await r.json().catch(() => ({}))) as { host?: string; status?: { ready?: boolean } } }; };
+  let d = await describe();
+  if (d.status === 404) {
+    if (check) return console.log(`✗ pinecone index ${INDEX} missing`);
+    const c = await fetch('https://api.pinecone.io/indexes', { method: 'POST', headers: H, body: JSON.stringify({ name: INDEX, dimension: DIM, metric: 'cosine', spec: { serverless: { cloud: 'aws', region: 'us-east-1' } } }) });
+    console.log(`${c.ok ? '✓' : '✗'} pinecone index ${INDEX} created ${c.ok ? '' : (await c.text()).slice(0, 200)}`);
+    for (let i = 0; i < 45 && !d.body.status?.ready; i++) { await new Promise(r => setTimeout(r, 2000)); d = await describe(); }
+  }
+  const host = d.body.host;
+  if (!host) return console.log(`✗ pinecone index ${INDEX}: no data-plane host (HTTP ${d.status})`);
+  const have = existing.find(c => JSON.stringify(c).includes('pinecone-index'));
+  if (check) return console.log(have ? `✓ pinecone-index connector ${have.id} → ${host}` : `✗ pinecone-index connector missing (host ${host})`);
+  if (have) {
+    const u = await sprites(`/v1/oauth/connections/${have.id}`, { method: 'PUT', json: { access_policy: CONNECTOR_POLICIES['pinecone-index'] } });
+    console.log(`${u.ok ? '✓' : '✗'} pinecone-index connector ${have.id}: policy set ${u.ok ? '' : u.raw.slice(0, 200)}`);
+    state.connectors = { ...(state.connectors ?? {}), 'pinecone-index': have.id };
+    return;
+  }
+  const r = await sprites<{ connection?: Conn }>('/v1/oauth/connections/custom_api', { json: {
+    name: 'pinecone-index', base_api_url: `https://${host}`, access_token: key, auth_method: 'custom_header', auth_custom_header_name: 'Api-Key',
+    description: 'Sin-Eater: the precedent index (Pinecone data plane)', access_policy: CONNECTOR_POLICIES['pinecone-index'],
+  } });
+  console.log(`${r.ok ? '✓' : '✗'} pinecone-index connector ${r.body?.connection?.id ?? ''} → ${host} ${r.ok ? '' : r.raw.slice(0, 300)}`);
+  if (r.ok) state.connectors = { ...(state.connectors ?? {}), 'pinecone-index': r.body.connection?.id };
+}
+
 async function ensureInbox(usernames: string[], display: string, key: string) {
   if (state[key]) { console.log(`✓ inbox ${state[key]}`); return; }
   if (check) return console.log(`✗ inbox ${key} missing`);
@@ -92,6 +126,7 @@ const box = existing.find(c => c.provider === 'box');
 if (box) { if (!check) { const u = await sprites(`/v1/oauth/connections/${box.id}`, { method: 'PUT', json: { access_policy: POLICIES.box } }); console.log(`${u.ok ? '✓' : '✗'} box connector ${box.id}: policy set`); } else console.log(`✓ box ${box.id}`); }
 else console.log('- box: connect it in the Fly dashboard (Sprites → Connectors → Add → Box), then re-run');
 await ensureSpritesApiConnector(existing);
+await ensurePineconeIndex(existing);
 await ensureInbox(['sineater', 'sin-eater', 'eat-my-sins', 'the-sin-eater'], 'Sin-Eater', 'inbox');
 await ensureInbox(['overbook-air', 'overbook-air-practice', 'overbookair'], 'Overbook Air (practice)', 'practiceInbox');
 await ensureWebhook();

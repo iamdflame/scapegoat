@@ -60,7 +60,8 @@ export async function mockCall<T>(conn: Connection, path: string, init: { method
     case 'typesafe': return ok(jevFake(json) as T);
     case 'ollama': return bare === '/v1/systemone' ? ok(jevFake(json) as T) : ok(ollamaFake(json) as T);
     case 'apify': return ok(apifyFake(json) as T);
-    case 'pinecone': return pineconeFake<T>(bare, json);
+    case 'pinecone':
+    case 'pinecone-index': return pineconeFake<T>(bare, json);
     case 'box': return boxFake<T>(bare, init);
     case 'sprites-api': return spritesFake<T>(method, path, init);
     default: return refuse<T>('unknown provider');
@@ -206,9 +207,9 @@ function cos(a: number[], b: number[]) { let d = 0, x = 0, y = 0; a.forEach((ai,
 function pineconeFake<T>(path: string, json: Record<string, any>): GatewayResponse<T> {
   const s = load();
   if (path === '/embed') return ok({ data: (json.inputs ?? []).map((i: any) => ({ values: bow(i.text) })) } as T);
-  if (path === '/indexes') return ok({ indexes: [{ name: 'sin-eater-precedent' }] } as T);
-  if (path.endsWith('/vectors/upsert')) { (s.vectors[json.namespace] ??= []).push(...json.vectors); save(s); return ok({ upsertedCount: json.vectors.length } as T); }
-  if (path.endsWith('/query')) {
+  if (path === '/indexes') return ok({ indexes: [{ name: 'sin-eater-precedent', host: 'sin-eater-precedent-stand-in.svc.pinecone.io' }] } as T);
+  if (path === '/vectors/upsert') { (s.vectors[json.namespace] ??= []).push(...json.vectors); save(s); return ok({ upsertedCount: json.vectors.length } as T); }
+  if (path === '/query') {
     const list = s.vectors[json.namespace] ?? [];
     const matches = list.map(v => ({ id: v.id, score: cos(json.vector, v.values), metadata: v.metadata })).sort((a, b) => b.score - a.score).slice(0, json.topK ?? 3);
     return ok({ matches } as T);

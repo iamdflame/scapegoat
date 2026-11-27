@@ -43,8 +43,10 @@ const quoteBlock = (t: string) => `<div style="margin:0 0 16px;padding:16px 18px
 /** What the owner can reply, as three rows: the word, then what it does. */
 const replies = (rows: [string, string][]) => `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:4px 0 14px;background:#f7f0e4;border-radius:12px"><tr><td style="padding:6px 14px">${rows.map(([w, t], i) => `<table role="presentation" cellpadding="0" cellspacing="0" width="100%"${i ? ' style="border-top:1px solid #e9dcc6"' : ''}><tr><td width="92" style="padding:10px 0;vertical-align:top"><span style="display:inline-block;padding:5px 9px;border-radius:7px;background:${i === 0 ? '#1f150f' : '#fdfbf7'};color:${i === 0 ? '#fca942' : '#201712'};border:1px solid ${i === 0 ? '#1f150f' : '#e2d4c1'};font:700 12px/1 ${MONO};letter-spacing:.04em">${w}</span></td><td style="padding:10px 0;font:14px/1.5 ${SANS};color:#463b32;vertical-align:top">${t}</td></tr></table>`).join('')}</td></tr></table>`;
 
-export function eaten(sin: Sin, prop: Proposal, ledger: string, revised = false): Mail {
+/** `precedent`: the nearest earlier sin's argument and outcome, recalled from Pinecone (content-free). */
+export function eaten(sin: Sin, prop: Proposal, ledger: string, revised = false, precedent?: { argument: string; outcome: string; from: string }): Mail {
   const quotes = (prop.quotes ?? []).map(q => `"${q.text}" (${q.url})`).join('\n');
+  const before = precedent ? `What worked before (${precedent.from}, remembered in Pinecone): it ${precedent.argument}, and that sin was absolved, read as ${precedent.outcome}.` : '';
   const text = [
     revised ? 'I have rewritten it.' : 'I have eaten it.',
     '',
@@ -56,6 +58,7 @@ export function eaten(sin: Sin, prop: Proposal, ledger: string, revised = false)
     '',
     prop.body ?? '(nothing yet)',
     quotes ? `\nTheir own words, fetched from their site and checked word for word:\n${quotes}` : '\nI found no policy of theirs to quote, so I quoted nothing.',
+    ...(before ? ['', before] : []),
     '',
     'Reply AMEN to send it. Reply with changes and I will rewrite it. Reply ABSOLVE to drop it.',
     `Ledger: ${ledger}`,
@@ -67,6 +70,7 @@ export function eaten(sin: Sin, prop: Proposal, ledger: string, revised = false)
     label2('What I would send them:'),
     quoteBlock(prop.body ?? ''),
     (prop.quotes ?? []).length ? p(`<span style="font-size:14px">Their own words, fetched from their site and checked word for word: ${(prop.quotes ?? []).map(q => `<a href="${esc(q.url)}" style="color:#a63d02">“${esc(q.text)}”</a>`).join(' ')}</span>`) : p('<span style="font-size:14px">I found no policy of theirs to quote, so I quoted nothing.</span>'),
+    before ? p(`<span style="font-size:14px;color:#6e6054">${esc(before)}</span>`) : '',
     replies([['AMEN', '<b style="color:#201712">Reply AMEN</b> to send it.'], ['changes', 'Reply with changes and I will rewrite it.'], ['ABSOLVE', 'Reply ABSOLVE to drop it.']]),
   ].join(''), ledger);
   return { text, html };

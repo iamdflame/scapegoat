@@ -127,7 +127,7 @@ async function bringToLife(sin: Sin, fwd: ReturnType<typeof mail.parseForward>, 
     await runSin(sin, 'draft');
     const proposal = await loadProposal(getSin(sin.id)!);
     update(sin.id, { state: 'drafted', proposal: JSON.stringify(proposal), destroyed: null });
-    await mail.reply(conn, config.inbox, ownerMsg, views.eaten(getSin(sin.id)!, proposal, ledgerUrl(sin)));
+    await mail.reply(conn, config.inbox, ownerMsg, views.eaten(getSin(sin.id)!, proposal, ledgerUrl(sin), false, precedentFor(sin)));
     logEvent(sin.id, 'told_owner', { what: 'I have eaten it', attempt });
     return true;
   } catch (e) {
@@ -152,9 +152,10 @@ async function birth(sin: Sin, fwd: ReturnType<typeof mail.parseForward>, conn: 
   // Precedent reaches a sin as argument patterns only: no counterparty names or domains from the
   // owner's other sins, so a hostile reply can never coax them out of this computer.
   let precedent: Brief['precedent'] = [];
-  try { precedent = (await memory.recall(sin.owner, sin.kind ?? 'other', sin.counterparty_domain ?? '', sin.ask ?? '')).map(({ kind, argument, outcome }) => ({ kind, domain: '(another sin)', argument, outcome })); }
+  try { precedent = (await memory.recall(sin.owner, sin.kind ?? 'other', sin.counterparty_domain ?? '', sin.ask ?? '', { practice: !!sin.practice })).map(({ kind, argument, outcome }) => ({ kind, domain: '(another sin)', argument, outcome })); }
   catch (e) { logEvent(sin.id, 'precedent_unavailable', { error: String(e).slice(0, 160) }); }
-  if (precedent.length) logEvent(sin.id, 'precedent', { count: precedent.length });
+  logEvent(sin.id, 'precedent', { count: precedent.length, from: sin.practice ? 'earlier practice sins' : 'your earlier sins' });
+  if (precedent[0]) kvSet(`precedent:${sin.id}`, JSON.stringify(precedent[0]));
   const brief: Brief = {
     sinId: sin.id, kind: sin.kind ?? 'other', ask: sin.ask ?? '', ownerName: sin.owner_name ?? '',
     counterparty: sin.counterparty ?? '', counterpartyDomain: sin.counterparty_domain ?? '', subject: sin.subject ?? '',
@@ -168,6 +169,14 @@ async function birth(sin: Sin, fwd: ReturnType<typeof mail.parseForward>, conn: 
   else if (config.mock) await sprites.writeFile(sin.sprite, '/work/sin.ts', `import '${pathToFileURL(join(process.cwd(), 'src', 'sin', 'main.ts')).href}';\n`);
   else throw new Error('dist/sin.mjs missing: run npm run build');
   logEvent(sin.id, 'briefed', { bytes: JSON.stringify(brief).length });
+}
+
+/** The precedent recalled at birth (kept by birth()), in the words the owner's email uses. */
+function precedentFor(sin: Sin): { argument: string; outcome: string; from: string } | undefined {
+  const raw = kvGet(`precedent:${sin.id}`);
+  if (!raw) return undefined;
+  const p = JSON.parse(raw) as { argument: string; outcome: string };
+  return { argument: p.argument, outcome: p.outcome, from: sin.practice ? 'an earlier practice sin' : 'one of your earlier sins' };
 }
 
 /** What the platform says this sin can reach, read back after sealing: its network policy and every
@@ -229,7 +238,7 @@ async function onOwner(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin
   await runSin(getSin(sin.id)!, sin.state === 'asked_owner' ? 'wake' : 'draft');
   const proposal = await loadProposal(getSin(sin.id)!);
   update(sin.id, { state: 'drafted', proposal: JSON.stringify(proposal) });
-  await mail.reply(conn, config.inbox, m.message_id, views.eaten(getSin(sin.id)!, proposal, ledgerUrl(sin), true));
+  await mail.reply(conn, config.inbox, m.message_id, views.eaten(getSin(sin.id)!, proposal, ledgerUrl(sin), true, precedentFor(sin)));
 }
 
 /** AMEN: the only way anything leaves. The first AMEN is the mandate for the whole sin. */
@@ -323,7 +332,7 @@ async function absolve(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin
     // What moved them: the policy line in the last thing we actually sent (not the absolve proposal).
     const lastSent = JSON.parse(kvGet(`lastsent:${sin.id}`) ?? '{"quotes":[]}') as { quotes: { text: string }[] };
     const argument = lastSent.quotes[0]?.text ? `cited their own policy: "${lastSent.quotes[0].text}"` : 'asked plainly and firmly, without a policy quote';
-    await memory.remember({ id: sin.id, owner: sin.owner, kind: sin.kind ?? 'other', domain: sin.counterparty_domain ?? '', argument: argument.slice(0, 220), outcome: reading, days });
+    await memory.remember({ id: sin.id, owner: sin.owner, kind: sin.kind ?? 'other', domain: sin.counterparty_domain ?? '', argument: argument.slice(0, 220), outcome: reading, days, practice: !!sin.practice });
     logEvent(sin.id, 'remembered', { as: 'precedent', argument: argument.slice(0, 120) });
   } catch (e) { logEvent(sin.id, 'remember_failed', { error: String(e).slice(0, 200) }); }
   update(sin.id, { state: 'absolved', absolved: now(), outcome });

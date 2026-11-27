@@ -46,7 +46,7 @@ console.log('uploaded');
 // Service
 const svc = await sprites(`/v1/sprites/${NAME}/services/confessor`, { method: 'PUT', json: {
   cmd: 'node', args: ['dist/confessor.mjs'], needs: [], dir: HOME, http_port: 8080,
-  env: { SPRITE_NAME_SELF: NAME, PORT: '8080', PUBLIC_URL: state.publicUrl, SIN_INBOX: state.inbox ?? '', PRACTICE_INBOX: state.practiceInbox ?? '', SIN_DATA_DIR: `${HOME}/data`, NODE_ENV: 'production' },
+  env: { SPRITE_NAME_SELF: NAME, CONNECTOR_IDS: Object.entries(state.connectors ?? {}).map(([k, v]) => `${k}:${v}`).join(','), PORT: '8080', PUBLIC_URL: state.publicUrl, SIN_INBOX: state.inbox ?? '', PRACTICE_INBOX: state.practiceInbox ?? '', SIN_DATA_DIR: `${HOME}/data`, NODE_ENV: 'production' },
 } });
 console.log(`service: ${svc.status} ${svc.ok ? '' : svc.raw.slice(0, 300)}`);
 await sprites(`/v1/sprites/${NAME}/services/confessor/restart`, { method: 'POST' });

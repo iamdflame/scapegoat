@@ -15,6 +15,7 @@ export const CONFESSOR = 'sin-confessor';
 export const CONNECTOR_POLICIES: Record<string, AccessPolicy> = {
   agentmail: { name_prefix: CONFESSOR },
   pinecone: { name_prefix: CONFESSOR },
+  'pinecone-index': { name_prefix: CONFESSOR }, // the precedent index's own data-plane host (setup.ts registers it)
   box: { name_prefix: CONFESSOR },
   'sprites-api': { name_prefix: CONFESSOR, allowed_endpoints: ['/v1/sprites*', '/v1/oauth/connections'] },
   ollama: { name_prefix: config.sinPrefix, allowed_endpoints: ['/v1/chat/completions', '/v1/systemone'] },
