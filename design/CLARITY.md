@@ -21,3 +21,8 @@ Method: a fresh AI viewer with no context sees one screenshot of the first scree
 - **The vocabulary costs a second read.** "Sin", "AMEN" and "Absolved" are the brand and the memory hook, so they stay; the lead and the right panel translate them.
 - **Trust in agentmail.to.** A custom domain (sineater.app) would help, and only the owner can buy one. The honest limit, that mail goes out from Sin-Eater's address on the owner's behalf, stays in the README.
 - **The result panel sits below the fold on a phone.** The address and Copy stay first, because on a phone forwarding is the action.
+
+## The demo video's opening (frames at 0:00, 0:10 and 0:20, three fresh viewers)
+
+- **First cut** (title "every email gets its own sealed computer" at 0:00, the sin's ledger at 0:10, the draft at 0:20): 6, 6 and 6 out of 10 for "would I keep watching". All three understood the product only at 0:20, when they saw the drafted reply quoting the airline's own policy; that is what they said they would repeat. All three found 0:10 an audit log, the machinery before any benefit. The cut rendered against the local stand-in carries a badge saying so, and next to "jev-mock" and "practice" it read as faked. The live cut has no badge.
+- **Changed:** 0:00 now gives the benefit ("Forward the email you've been avoiding. It eats it: an AI agent answers them for you."). 0:10 is the draft, captioned as written on a Fly.io Sprite made for that email. 0:20 is the seal close up, with why it matters: not your mail, not your files, not the internet.
