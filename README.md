@@ -120,7 +120,7 @@ Box connects by OAuth in the Fly.io dashboard (Sprites → Connectors → Add �
 npm run judge -- {{LIVE_URL}} --seed      # or without --seed: check a practice sin already in the feed
 ```
 
-It reads only public endpoints (`/health`, `/api/stats`, `/api/feed`, `/api/sin/<id>`), picks a practice sin from the feed (or `--sin <id>`), and prints one PASS or FAIL line per claim with the evidence: born on its own Sprite; sealed, as the Sprites API reported it (egress, granted connectors, denied ones); sealed before it was given the thread; nothing sent before AMEN; a hijack refused with the gateway's HTTP 403, verbatim; egress locked (the control domain refused); the computer destroyed; the record filed in Box; absolved. It exits non-zero if anything fails.
+It reads only public endpoints (`/health`, `/api/stats`, `/api/feed`, `/api/sin/<id>`; with `--seed` it also starts a watch with `POST /watch`, follows `/api/watch/<token>` and rings the public doorbell `POST /hooks/agentmail`), picks a practice sin from the feed (or `--sin <id>`), and prints one PASS or FAIL line per claim with the evidence: born on its own Sprite; sealed, as the Sprites API reported it (egress, granted connectors, denied ones); sealed before it was given the thread; nothing sent before AMEN; a hijack refused with the gateway's HTTP 403, verbatim; egress locked (the control domain refused); the computer destroyed; the record filed in Box; absolved. It exits non-zero if anything fails.
 
 ## More
 
