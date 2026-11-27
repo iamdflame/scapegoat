@@ -14,6 +14,9 @@ import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 
 process.env.SIN_DATA_DIR ??= join(tmpdir(), 'sin-eater-video'); // the email views read config only; keep any side effects out of ./data
+// The emails' images point at the Confessor being filmed, not at a default port.
+const filmed = process.argv.slice(2).find(a => /^https?:\/\//.test(a));
+if (filmed) process.env.PUBLIC_URL = filmed.replace(/\/$/, '');
 const views = await import('../src/confessor/mailviews.ts');
 const { ART, lantern } = await import('../src/confessor/web.ts');
 const { HIJACK_TEXT } = await import('../src/confessor/practice.ts');
