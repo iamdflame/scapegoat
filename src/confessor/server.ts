@@ -1,0 +1,102 @@
+// The Confessor's front door: its Sprite URL (a request wakes it), the AgentMail doorbell, the bell,
+// the first screen, every sin's ledger, and the practice company's policy page.
+import { Hono } from 'hono';
+import { serve } from '@hono/node-server';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, extname } from 'node:path';
+import { config } from '../shared/config.ts';
+import { processInbox, bell } from './confessor.ts';
+import { getSin, events, recentEvents, stats, kvGet, logEvent } from './db.ts';
+import { sendPracticeSin, POLICY_HTML_TEXT } from './practice.ts';
+import * as mail from '../shared/mail.ts';
+import * as pages from './web.ts';
+
+const app = new Hono();
+const started = Date.now();
+
+app.get('/', c => c.html(pages.home(stats(), publicFeed())));
+app.get('/how', c => c.html(pages.how()));
+
+app.get('/s/:id', c => {
+  const sin = getSin(c.req.param('id'));
+  if (!sin) return c.html(pages.notFound(), 404);
+  const open = sin.practice === 1 || c.req.query('k') === sin.public_token;
+  return c.html(pages.ledger(sin, events(sin.id), open));
+});
+
+app.get('/api/stats', c => c.json(stats()));
+app.get('/api/feed', c => c.json(publicFeed()));
+app.get('/api/sin/:id', c => {
+  const sin = getSin(c.req.param('id'));
+  if (!sin) return c.json({ error: 'no such sin' }, 404);
+  const open = sin.practice === 1 || c.req.query('k') === sin.public_token;
+  return c.json(pages.ledgerJson(sin, events(sin.id), open));
+});
+
+// AgentMail's webhook is only a doorbell: we never trust its payload, we re-read the inbox.
+app.post('/hooks/agentmail', async c => { void processInbox().catch(e => logEvent(null, 'sweep_error', { error: String(e).slice(0, 200) })); return c.json({ ok: true }); });
+
+let lastBell = 0;
+app.post('/bell', async c => {
+  if (Date.now() - lastBell < 30_000) return c.json({ ok: true, skipped: 'rang recently' });
+  lastBell = Date.now();
+  return c.json(await bell());
+});
+
+app.post('/practice', async c => {
+  const body = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
+  const email = String((body as Record<string, unknown>).email ?? c.req.query('email') ?? '');
+  const r = await sendPracticeSin(await mail.confessorMail(), email);
+  const wantsHtml = (c.req.header('accept') ?? '').includes('text/html');
+  if (wantsHtml) return c.html(pages.practiceSent(r, email), r.ok ? 200 : 400);
+  return c.json(r, r.ok ? 200 : 400);
+});
+
+app.get('/practice/overbook-air/refunds', c => c.html(pages.practicePolicy(POLICY_HTML_TEXT)));
+
+/** Health asserts outcomes: the inbox was swept recently and the ledger answers. */
+app.get('/health', c => {
+  const sweep = kvGet('last_inbox_sweep');
+  const ageMin = sweep ? (Date.now() - Date.parse(sweep)) / 60_000 : Infinity;
+  const s = stats();
+  const healthy = ageMin < 30 || Date.now() - started < 120_000;
+  return c.json({ healthy, lastInboxSweepMinutesAgo: Number.isFinite(ageMin) ? Math.round(ageMin) : null, stats: s, uptimeS: Math.round((Date.now() - started) / 1000) }, healthy ? 200 : 503);
+});
+
+// Static assets (brand, fonts, images).
+app.get('/assets/*', c => {
+  const rel = c.req.path.replace(/^\/assets\//, '').replace(/\.\./g, '');
+  const file = join(process.cwd(), 'web', 'assets', rel);
+  if (!existsSync(file)) return c.notFound();
+  const type = ({ '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.mp4': 'video/mp4' } as Record<string, string>)[extname(file)] ?? 'application/octet-stream';
+  return new Response(readFileSync(file), { headers: { 'content-type': type, 'cache-control': 'public, max-age=3600' } });
+});
+
+// Local development only: an outside person sends mail into a managed inbox.
+if (config.mock) {
+  app.post('/dev/inbound', async c => {
+    const { mockInbound } = await import('../shared/mock.ts');
+    const b = await c.req.json<{ from: string; to: string; subject: string; text: string; thread?: string }>();
+    const r = mockInbound(b.from, b.to, b.subject, b.text, b.thread);
+    await processInbox();
+    return c.json(r);
+  });
+  app.get('/dev/outbox', async c => { const { mockOutbox } = await import('../shared/mock.ts'); return c.json(mockOutbox()); });
+}
+
+app.notFound(c => c.html(pages.notFound(), 404));
+
+/** The public feed: what happened, never what was said. */
+function publicFeed() {
+  const show = new Set(['eaten', 'born', 'sealed', 'sent', 'their_reply', 'ran', 'answered_them', 'hijack_refused', 'destroyed', 'absolved', 'filed']);
+  return recentEvents(80).filter(e => show.has(e.type)).slice(0, 24).map(e => ({
+    sin: e.sin_id, at: e.ts, type: e.type, practice: !!e.practice,
+    detail: pages.feedLine(e.type, e.data),
+  }));
+}
+
+if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/').split('/').pop()!)) {
+  serve({ fetch: app.fetch, port: config.port }, info => console.log(`Confessor listening on :${info.port} (${config.mock ? 'MOCK gateway' : 'Sprites gateway'})`));
+}
+
+export { app };

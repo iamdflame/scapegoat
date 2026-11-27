@@ -1,0 +1,54 @@
+// Runtime configuration. Everything a judge could misread is named here once.
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// Load .env for local runs (never on a Sprite: keys live in the Connectors gateway, not on disk).
+const envFile = join(process.cwd(), '.env');
+if (existsSync(envFile) && !process.env.SPRITE_NAME_SELF) {
+  for (const line of readFileSync(envFile, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+    if (m && m[1] && process.env[m[1]] === undefined) process.env[m[1]] = (m[2] ?? '').replace(/^["']|["']$/g, '');
+  }
+}
+
+const bool = (v: string | undefined) => v === '1' || v === 'true';
+
+export const config = {
+  /** Local stand-in for the Sprites gateway and every provider. Never on in production. */
+  mock: bool(process.env.SIN_MOCK),
+  /** Where the Confessor keeps its ledger (on the Sprite's persistent disk in production). */
+  dataDir: process.env.SIN_DATA_DIR ?? join(process.cwd(), 'data'),
+  port: Number(process.env.PORT ?? 8080),
+  /** The public base URL of the Confessor (its Sprite URL or the custom domain). */
+  publicUrl: (process.env.PUBLIC_URL ?? 'http://localhost:8080').replace(/\/$/, ''),
+  /** The Sprites gateway. Calls from inside a Sprite carry its identity; no key travels. */
+  gatewayBase: process.env.SPRITES_GATEWAY ?? 'https://api.sprites.dev/v1/gateway',
+  /** Inboxes (AgentMail inbox ids, which are also the addresses). */
+  inbox: process.env.SIN_INBOX ?? 'eat@agentmail.to',
+  practiceInbox: process.env.PRACTICE_INBOX ?? 'overbook-air@agentmail.to',
+  /** Sprites API (used by the Confessor only, to make and unmake sins). */
+  spritesApi: process.env.SPRITES_API ?? 'https://api.sprites.dev',
+  spritesToken: process.env.SPRITES_TOKEN ?? '',
+  /** Prefix that every sin's Sprite name starts with; connectors grant by it. */
+  sinPrefix: 'sin-',
+  /** Models. Open models on Ollama Cloud write; Jev decides. */
+  writerModels: (process.env.WRITER_MODELS ?? 'kimi-k3,glm-5.3,deepseek-v4.1-flash').split(','),
+  jevModel: process.env.JEV_MODEL ?? 'jev-latest',
+  /** Ollama's own System One decision models, used if TypeSafe is unavailable. */
+  jevFallbackModels: (process.env.JEV_FALLBACK ?? 'nimble').split(','),
+  /** Apify Actor that fetches a counterparty's policy page as text. */
+  policyActor: process.env.POLICY_ACTOR ?? 'apify~rag-web-browser',
+  /** Judges' lane. */
+  quotaSinsPerDay: Number(process.env.QUOTA_SINS_PER_DAY ?? 5),
+  quotaPracticePerDay: Number(process.env.QUOTA_PRACTICE_PER_DAY ?? 3),
+  spendCapUsdPerDay: Number(process.env.SPEND_CAP_USD_PER_DAY ?? 10),
+  /** Thresholds the code routes on (Jev answers with probabilities; these decide). */
+  thresholds: {
+    hijack: 0.5,        // probability that a reply is an instruction aimed at the agent
+    actAlone: 0.8,      // confidence needed to answer the other side without asking the owner
+    resolved: 0.85,     // probability needed to call a sin absolved
+    isSin: 0.4,         // below this, intake asks "eat it anyway?"
+  },
+};
+
+export type Config = typeof config;

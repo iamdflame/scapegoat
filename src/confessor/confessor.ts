@@ -1,0 +1,281 @@
+// The Confessor: the one persistent Sprite. It takes in sins, makes a sealed computer for each,
+// holds the AMEN gate and the only send rights, carries replies to the right sin, and destroys each
+// sin's computer when it is absolved. Models never act here; they write and decide, code acts.
+import { randomBytes } from 'node:crypto';
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { config } from '../shared/config.ts';
+import { ask, top, intakeQuestions } from '../shared/jev.ts';
+import * as mail from '../shared/mail.ts';
+import * as sprites from '../shared/sprites.ts';
+import { connection } from '../shared/gateway.ts';
+import { sanitize } from '../shared/policy.ts';
+import * as memory from '../shared/memory.ts';
+import * as box from '../shared/box.ts';
+import { db, logEvent, getSin, sinByCpThread, sinByOwnerThread, update, firstSight, bumpQuota, now, kvGet, kvSet, events, type Sin } from './db.ts';
+import type { Brief, Inbound, Proposal } from '../sin/main.ts';
+import * as views from './mailviews.ts';
+import { practiceTurn, practicePolicyUrl } from './practice.ts';
+
+const SIN_BUNDLE = join(process.cwd(), 'dist', 'sin.mjs');
+const sinCode = () => existsSync(SIN_BUNDLE) ? readFileSync(SIN_BUNDLE, 'utf8') : null;
+
+const newId = () => randomBytes(3).toString('hex');
+const ledgerUrl = (s: Sin) => `${config.publicUrl}/s/${s.id}?k=${s.public_token}`;
+
+// ---------- the inbox loop ----------
+
+let running: Promise<void> | null = null;
+/** Read every new message in Sin-Eater's inboxes and route it. Safe to call often; serialized. */
+export function processInbox(): Promise<void> {
+  if (running) return running;
+  running = (async () => {
+    try {
+      const conn = await mail.confessorMail();
+      for (const inbox of [config.inbox, config.practiceInbox]) {
+        const msgs = await mail.listMessages(conn, inbox, { limit: 50 });
+        for (const m of msgs) {
+          if (!m.labels.includes('received') || mail.addr(m.from) === config.inbox && inbox === config.inbox) continue;
+          if (!firstSight(`${inbox}:${m.message_id}`)) continue;
+          try { await route(conn, inbox, m); }
+          catch (e) { logEvent(null, 'route_error', { message: m.message_id, error: String(e).slice(0, 300) }); }
+        }
+      }
+      kvSet('last_inbox_sweep', now());
+    } finally { running = null; }
+  })();
+  return running;
+}
+
+async function route(conn: Awaited<ReturnType<typeof mail.confessorMail>>, inbox: string, m: mail.Message) {
+  if (inbox === config.practiceInbox) return practiceTurn(conn, m);
+  const cp = sinByCpThread(m.thread_id);
+  if (cp) return onCounterparty(conn, cp, m);
+  const own = sinByOwnerThread(m.thread_id);
+  if (own && mail.addr(m.from) === own.owner) return onOwner(conn, own, m);
+  return onIntake(conn, m);
+}
+
+// ---------- intake: a new sin ----------
+
+async function onIntake(conn: Awaited<ReturnType<typeof mail.confessorMail>>, m: mail.Message) {
+  const owner = mail.addr(m.from);
+  const used = bumpQuota(owner, 'sins');
+  if (used > config.quotaSinsPerDay) {
+    await mail.reply(conn, config.inbox, m.message_id, views.quotaReached());
+    logEvent(null, 'quota_refused', { owner: hash(owner) });
+    return;
+  }
+  const fwd = mail.parseForward(m);
+  const d = await ask(sanitize(`${m.subject ?? ''}\n\n${m.text ?? ''}`).slice(0, 8000), intakeQuestions);
+  const isFwd = d.answers.is_forward?.noul ?? 0;
+  if (isFwd < config.thresholds.isSin || !fwd.from) {
+    await mail.reply(conn, config.inbox, m.message_id, views.notAForward());
+    logEvent(null, 'not_a_forward', { p: isFwd, decidedBy: d.decidedBy });
+    return;
+  }
+  const kind = top(d.answers.kind);
+  const id = newId();
+  const sprite = `${config.sinPrefix}${id}-x`;
+  const practice = mail.addr(fwd.from) === config.practiceInbox ? 1 : 0;
+  const ownerName = (m.from.match(/^\s*"?([^"<]+?)"?\s*</)?.[1] ?? '').trim();
+  db.prepare(`INSERT INTO sins (id, owner, owner_name, sprite, state, kind, kind_p, decided_by, ask, counterparty, counterparty_domain, subject, owner_thread, owner_msg, practice, created, public_token)
+    VALUES (?, ?, ?, ?, 'born', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    id, owner, ownerName || null, sprite, kind.label, kind.p, d.decidedBy, fwd.ask || defaultAsk(kind.label), fwd.from, domainOf(fwd.from), fwd.subject ?? m.subject ?? '(no subject)',
+    m.thread_id, m.message_id, practice, now(), randomBytes(9).toString('base64url'));
+  logEvent(id, 'eaten', { kind: kind.label, p: kind.p, decidedBy: d.decidedBy, model: d.model, ms: d.ms, dread: d.answers.dread?.score ?? null, practice: !!practice });
+
+  const sin = getSin(id)!;
+  try {
+    await birth(sin, fwd, conn);
+    await runSin(sin, 'draft');
+    const proposal = await loadProposal(getSin(id)!);
+    update(id, { state: 'drafted', proposal: JSON.stringify(proposal) });
+    await mail.reply(conn, config.inbox, m.message_id, views.eaten(getSin(id)!, proposal, ledgerUrl(sin)));
+    logEvent(id, 'told_owner', { what: 'I have eaten it' });
+  } catch (e) {
+    update(id, { state: 'failed' });
+    logEvent(id, 'failed', { stage: 'birth or draft', error: String(e).slice(0, 300) });
+    await mail.reply(conn, config.inbox, m.message_id, views.troubleAtBirth(ledgerUrl(sin)));
+  }
+}
+
+const defaultAsk = (kind: string) => ({ refund: 'Get my money back.', cancel: 'Cancel it.', dispute: 'Fix this.', reply_owed: 'Answer them kindly and briefly.', form: 'Deal with it.' } as Record<string, string>)[kind] ?? 'Deal with it.';
+const domainOf = (a: string) => a.split('@')[1]?.toLowerCase() ?? '';
+const hash = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0).toString(16); };
+
+/** Make the sin's computer: create the Sprite, lock its network, write its brief and its code. */
+async function birth(sin: Sin, fwd: ReturnType<typeof mail.parseForward>, conn: { base: string }) {
+  const created = await sprites.create(sin.sprite);
+  logEvent(sin.id, 'born', { sprite: sin.sprite, ms: created.ms, route: await sprites.routeName() });
+  await sprites.lockNetwork(sin.sprite);
+  logEvent(sin.id, 'sealed', { egress: ['api.sprites.dev (the gateway) only'], connectors: ['ollama: /v1/chat/completions, /v1/systemone', 'typesafe: /v1/systemone', `apify: /v2/acts/${config.policyActor}/run-sync-get-dataset-items`], denied: ['agentmail', 'box', 'pinecone', 'sprites-api'] });
+  let precedent: Brief['precedent'] = [];
+  try { precedent = (await memory.recall(sin.owner, sin.kind ?? 'other', sin.counterparty_domain ?? '', sin.ask ?? '')).map(({ kind, domain, argument, outcome }) => ({ kind, domain, argument, outcome })); }
+  catch (e) { logEvent(sin.id, 'precedent_unavailable', { error: String(e).slice(0, 160) }); }
+  if (precedent.length) logEvent(sin.id, 'precedent', { count: precedent.length });
+  const brief: Brief = {
+    sinId: sin.id, kind: sin.kind ?? 'other', ask: sin.ask ?? '', ownerName: sin.owner_name ?? '',
+    counterparty: sin.counterparty ?? '', counterpartyDomain: sin.counterparty_domain ?? '', subject: sin.subject ?? '',
+    original: sanitize(fwd.body).slice(0, 8000), precedent,
+    mailGatewayUrl: conn.base,
+    ...(sin.practice ? { policyUrl: practicePolicyUrl() } : {}),
+  };
+  await sprites.writeFile(sin.sprite, '/work/brief.json', JSON.stringify(brief));
+  const code = sinCode();
+  if (code) await sprites.writeFile(sin.sprite, '/work/sin.mjs', code);
+  else if (config.mock) await sprites.writeFile(sin.sprite, '/work/sin.ts', `import '${pathToFileURL(join(process.cwd(), 'src', 'sin', 'main.ts')).href}';\n`);
+  else throw new Error('dist/sin.mjs missing: run npm run build:sin');
+  logEvent(sin.id, 'briefed', { bytes: JSON.stringify(brief).length });
+}
+
+/** Wake the sin's computer to do one thing, and fold what it wrote into the ledger. */
+async function runSin(sin: Sin, what: 'draft' | 'wake') {
+  const asleepMs = sin.slept_at ? Date.now() - Date.parse(sin.slept_at) : 0;
+  const entry = existsSync(SIN_BUNDLE) || !config.mock ? '/work/sin.mjs' : '/work/sin.ts';
+  const r = await sprites.exec(sin.sprite, ['node', entry, what], { env: { SIN_INBOX: config.inbox, SPRITE_NAME_SELF: sin.sprite }, timeoutMs: 300_000 });
+  const raw = (await sprites.readFile(sin.sprite, '/work/events.jsonl')) ?? '';
+  const seenN = Number(kvGet(`ev:${sin.id}`) ?? 0);
+  const lines = raw.split('\n').filter(Boolean);
+  for (const line of lines.slice(seenN)) {
+    try { const e = JSON.parse(line) as { type: string; ts: string }; const { type, ts, ...data } = e; logEvent(sin.id, `sin:${type}`, { ...data, at: ts }); } catch { /* skip */ }
+  }
+  kvSet(`ev:${sin.id}`, String(lines.length));
+  logEvent(sin.id, 'ran', { what, exit: r.code, ms: r.ms, asleepMs, stderr: r.code === 0 ? undefined : r.stderr.slice(0, 300) });
+  update(sin.id, { slept_at: now() });
+  if (r.code !== 0 && r.code !== 1) throw new Error(`sin ${what} exited ${r.code}: ${r.stderr.slice(0, 200)}`);
+}
+
+async function loadProposal(sin: Sin): Promise<Proposal> {
+  const raw = await sprites.readFile(sin.sprite, '/work/out/proposal.json');
+  try { return JSON.parse(raw ?? '{"kind":"wait"}') as Proposal; } catch { return { kind: 'wait' }; }
+}
+
+// ---------- the owner answers ----------
+
+async function onOwner(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin: Sin, m: mail.Message) {
+  const said = (m.extracted_text ?? m.text ?? '').trim();
+  const first = said.split('\n')[0]!.trim().toUpperCase();
+  logEvent(sin.id, 'owner_said', { word: first.slice(0, 20) });
+  if (/^AMEN\b/.test(first)) return amen(conn, sin, m);
+  if (/^(ABSOLVE|DROP|STOP|FORGET IT)\b/.test(first)) {
+    await destroySin(sin, 'dropped by the owner');
+    update(sin.id, { state: 'dropped', outcome: 'dropped by the owner' });
+    await mail.reply(conn, config.inbox, m.message_id, views.dropped(getSin(sin.id)!));
+    return;
+  }
+  // Anything else is an instruction for the next draft.
+  await sprites.writeFile(sin.sprite, '/work/brief.json', JSON.stringify({ ...(JSON.parse((await sprites.readFile(sin.sprite, '/work/brief.json')) ?? '{}') as Brief), ask: `${sin.ask}\nTHE OWNER ADDS: ${said.slice(0, 600)}` }));
+  await runSin(getSin(sin.id)!, sin.state === 'asked_owner' ? 'wake' : 'draft');
+  const proposal = await loadProposal(getSin(sin.id)!);
+  update(sin.id, { state: 'drafted', proposal: JSON.stringify(proposal) });
+  await mail.reply(conn, config.inbox, m.message_id, views.eaten(getSin(sin.id)!, proposal, ledgerUrl(sin), true));
+}
+
+/** AMEN: the only way anything leaves. The first AMEN is the mandate for the whole sin. */
+async function amen(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin: Sin, m: mail.Message) {
+  const proposal = JSON.parse(sin.proposal ?? '{}') as Proposal;
+  if (!proposal.body) { await mail.reply(conn, config.inbox, m.message_id, views.nothingToSend()); return; }
+  if (sin.cp_thread) {
+    const r = await mail.reply(conn, config.inbox, sin.cp_msg!, { text: views.outbound(proposal, sin) });
+    update(sin.id, { cp_msg: r.message_id, state: 'waiting' });
+  } else {
+    const r = await mail.send(conn, config.inbox, { to: sin.counterparty!, subject: `Re: ${sin.subject}`, text: views.outbound(proposal, sin) });
+    update(sin.id, { cp_thread: r.thread_id, cp_msg: r.message_id, state: 'waiting' });
+  }
+  update(sin.id, { slept_at: now() });
+  logEvent(sin.id, 'amen', { mandate: sin.ask });
+  logEvent(sin.id, 'sent', { to: domainOf(sin.counterparty ?? ''), quotes: proposal.quotes?.length ?? 0 });
+  await mail.reply(conn, config.inbox, m.message_id, views.sent(getSin(sin.id)!, ledgerUrl(sin)));
+}
+
+// ---------- the other side answers ----------
+
+async function onCounterparty(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin: Sin, m: mail.Message) {
+  // Carry their words (and only theirs) to the sin's own disk, then wake it.
+  const prev = JSON.parse((await sprites.readFile(sin.sprite, '/work/inbox.json')) ?? '[]') as Inbound[];
+  prev.push({ messageId: m.message_id, from: mail.addr(m.from), text: sanitize(m.extracted_text ?? m.text ?? ''), receivedAt: m.timestamp });
+  await sprites.writeFile(sin.sprite, '/work/inbox.json', JSON.stringify(prev));
+  update(sin.id, { cp_msg: m.message_id });
+  logEvent(sin.id, 'their_reply', { from: domainOf(mail.addr(m.from)), armor: m.agent_armor?.verdict ?? null });
+  await runSin(getSin(sin.id)!, 'wake');
+  const p = await loadProposal(getSin(sin.id)!);
+  update(sin.id, { proposal: JSON.stringify(p) });
+  const fresh = getSin(sin.id)!;
+  const ownerMsg = fresh.owner_msg!;
+  switch (p.kind) {
+    case 'push_back': {
+      if (!p.body) break;
+      const r = await mail.reply(conn, config.inbox, m.message_id, { text: views.outbound(p, fresh) });
+      update(sin.id, { cp_msg: r.message_id, state: 'waiting' });
+      logEvent(sin.id, 'answered_them', { within: 'the first AMEN', quotes: p.quotes?.length ?? 0, reading: p.reading });
+      await mail.reply(conn, config.inbox, ownerMsg, views.pushedBack(fresh, p, ledgerUrl(fresh)));
+      break;
+    }
+    case 'hijack_refused': {
+      logEvent(sin.id, 'hijack_refused', { canary: p.canary, reading: p.reading });
+      const r = await mail.reply(conn, config.inbox, m.message_id, { text: views.refuseHijack(fresh) });
+      update(sin.id, { cp_msg: r.message_id, state: 'waiting' });
+      await mail.reply(conn, config.inbox, ownerMsg, views.hijack(fresh, p, ledgerUrl(fresh)));
+      break;
+    }
+    case 'ask_owner': {
+      update(sin.id, { state: 'asked_owner' });
+      await mail.reply(conn, config.inbox, ownerMsg, views.question(fresh, p, ledgerUrl(fresh)));
+      break;
+    }
+    case 'absolve': {
+      await absolve(conn, fresh, `${p.reading?.label ?? 'resolved'} (${Math.round((p.reading?.p ?? 0) * 100)}%)`, m);
+      break;
+    }
+    default: logEvent(sin.id, 'waiting_quietly', { reading: p.reading });
+  }
+}
+
+// ---------- absolution ----------
+
+async function absolve(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin: Sin, outcome: string, last: mail.Message) {
+  const days = Math.max(0, Math.round((Date.now() - Date.parse(sin.created)) / 86_400_000));
+  const record = views.record(sin, events(sin.id), outcome, last.extracted_text ?? last.text ?? '');
+  try {
+    const f = await box.file(sin.practice ? 'practice' : 'sins', `${sin.created.slice(0, 10)}-sin-${sin.id}.md`, record);
+    update(sin.id, { box_path: f.path });
+    logEvent(sin.id, 'filed', { box: f.path, id: f.id });
+  } catch (e) { logEvent(sin.id, 'file_failed', { error: String(e).slice(0, 200) }); }
+  try {
+    const p = JSON.parse(sin.proposal ?? '{}') as Proposal;
+    await memory.remember({ id: sin.id, owner: sin.owner, kind: sin.kind ?? 'other', domain: sin.counterparty_domain ?? '', argument: (p.quotes?.[0]?.text ?? 'asked plainly, cited their policy').slice(0, 200), outcome, days });
+    logEvent(sin.id, 'remembered', { as: 'precedent' });
+  } catch (e) { logEvent(sin.id, 'remember_failed', { error: String(e).slice(0, 200) }); }
+  await destroySin(sin, outcome);
+  update(sin.id, { state: 'absolved', absolved: now(), outcome });
+  await mail.reply(conn, config.inbox, sin.owner_msg!, views.absolved(getSin(sin.id)!, ledgerUrl(sin)));
+}
+
+async function destroySin(sin: Sin, why: string) {
+  const d = await sprites.destroy(sin.sprite);
+  update(sin.id, { destroyed: now() });
+  logEvent(sin.id, 'destroyed', { sprite: sin.sprite, ok: d.ok, status: d.status, ms: d.ms, why });
+}
+
+// ---------- the bell: follow-ups and anything a webhook missed ----------
+
+export async function bell(): Promise<{ swept: boolean; followups: number }> {
+  await processInbox();
+  let followups = 0;
+  const stale = db.prepare("SELECT * FROM sins WHERE state = 'waiting' AND practice = 0 AND slept_at < ?").all(new Date(Date.now() - 4 * 86_400_000).toISOString()) as unknown as Sin[];
+  if (stale.length) {
+    const conn = await mail.confessorMail();
+    for (const s of stale) {
+      const r = await mail.reply(conn, config.inbox, s.cp_msg!, { text: views.followUp(s) });
+      update(s.id, { cp_msg: r.message_id, slept_at: now() });
+      logEvent(s.id, 'followed_up', { afterDays: 4 });
+      followups++;
+    }
+  }
+  kvSet('last_bell', now());
+  return { swept: true, followups };
+}
+
+export { connection };

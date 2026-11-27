@@ -1,0 +1,27 @@
+{
+  "name": "sin-eater",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Forward the email you've been avoiding. It eats it. A personal agent on Fly.io Sprites: every dreaded thread gets its own sealed computer.",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node src/confessor/server.ts",
+    "dev": "SIN_MOCK=1 node --watch src/confessor/server.ts",
+    "sin": "node src/sin/main.ts",
+    "test": "node --test --test-reporter=spec test/",
+    "typecheck": "tsc --noEmit",
+    "judge": "node scripts/judge.ts",
+    "deploy": "node scripts/deploy.ts",
+    "eval": "node evals/run.ts"
+  },
+  "dependencies": {
+    "@fly/sprites": "0.2.5",
+    "@hono/node-server": "^1.14.0",
+    "hono": "^4.7.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.8.0"
+  }
+}

@@ -1,0 +1,109 @@
+// The Sprites Connectors gateway: the only way any Sin-Eater code reaches a provider.
+// Inside a Sprite, a call to https://api.sprites.dev/v1/gateway/<provider>/<connection>/<path>
+// carries the Sprite's platform identity; the gateway checks the connector's access policy
+// (which Sprites, which paths) and attaches the real credential on the way out.
+// No provider key is ever read, written or held by this code.
+import { config } from './config.ts';
+
+export type Provider = 'agentmail' | 'ollama' | 'typesafe' | 'pinecone' | 'apify' | 'box' | 'custom';
+
+export interface GatewayResponse<T = unknown> {
+  status: number;
+  ok: boolean;
+  body: T;
+  raw: string;
+  /** The gateway's own words when it refuses (e.g. "endpoint not allowed"). */
+  refusal?: string;
+}
+
+export interface Connection { provider: string; id: string; base: string; name?: string }
+
+let cache: Connection[] | null = null;
+
+/** Discover what this Sprite may reach. Cached for the life of the process. */
+export async function connections(): Promise<Connection[]> {
+  if (cache) return cache;
+  if (config.mock) {
+    const { mockConnections } = await import('./mock.ts');
+    cache = mockConnections();
+    return cache;
+  }
+  const res = await fetch(`${config.gatewayBase}/list`);
+  const text = await res.text();
+  let json: unknown;
+  try { json = JSON.parse(text); } catch { throw new Error(`gateway list: not JSON (${res.status})`); }
+  cache = parseList(json);
+  return cache;
+}
+
+/** The list response is walked defensively: any object with a gateway base URL counts. */
+export function parseList(json: unknown): Connection[] {
+  const out: Connection[] = [];
+  const walk = (v: unknown) => {
+    if (Array.isArray(v)) { v.forEach(walk); return; }
+    if (v && typeof v === 'object') {
+      const o = v as Record<string, unknown>;
+      const base = (o.gateway_base_url ?? o.gatewayBaseUrl ?? o.base_url) as string | undefined;
+      if (typeof base === 'string' && base.includes('/gateway/')) {
+        const provider = String(o.provider ?? o.provider_id ?? base.split('/gateway/')[1]?.split('/')[0] ?? '');
+        const id = String(o.id ?? o.connection_id ?? base.split('/').filter(Boolean).pop() ?? '');
+        out.push({ provider, id, base: base.replace(/\/$/, ''), name: typeof o.name === 'string' ? o.name : undefined });
+      }
+      Object.values(o).forEach(walk);
+    }
+  };
+  walk(json);
+  // de-duplicate by base
+  return [...new Map(out.map(c => [c.base, c])).values()];
+}
+
+/** Find a connection by provider (and optionally by connector name or id). */
+export async function connection(provider: string, nameOrId?: string): Promise<Connection> {
+  const override = process.env[`GW_${provider.toUpperCase()}`];
+  if (override) return { provider, id: 'override', base: override.replace(/\/$/, '') };
+  const all = await connections();
+  const hit = all.find(c => (c.provider === provider || c.name === provider) && (!nameOrId || c.id === nameOrId || c.name === nameOrId))
+    ?? all.find(c => c.base.includes(`/gateway/${provider}/`) && (!nameOrId || c.base.endsWith(`/${nameOrId}`)));
+  if (!hit) throw new GatewayError(`no connector for ${provider}${nameOrId ? ` (${nameOrId})` : ''} is granted to this Sprite`, 403);
+  return hit;
+}
+
+export class GatewayError extends Error {
+  status: number;
+  constructor(message: string, status: number) { super(message); this.status = status; }
+}
+
+/** Call a provider through the gateway. Retries 429 and 5xx; never retries a 403. */
+export async function call<T = unknown>(
+  conn: Connection, path: string,
+  init: { method?: string; json?: unknown; body?: BodyInit; headers?: Record<string, string>; timeoutMs?: number } = {},
+): Promise<GatewayResponse<T>> {
+  const url = `${conn.base}${path.startsWith('/') ? '' : '/'}${path}`;
+  if (config.mock) {
+    const { mockCall } = await import('./mock.ts');
+    return mockCall<T>(conn, path, init);
+  }
+  const headers: Record<string, string> = { ...(init.headers ?? {}) };
+  let body = init.body;
+  if (init.json !== undefined) { headers['content-type'] = 'application/json'; body = JSON.stringify(init.json); }
+  let last: GatewayResponse<T> | null = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), init.timeoutMs ?? 60_000);
+    try {
+      const res = await fetch(url, { method: init.method ?? (body ? 'POST' : 'GET'), headers, body, signal: ctl.signal });
+      const raw = await res.text();
+      let parsed: unknown = raw;
+      try { parsed = raw ? JSON.parse(raw) : null; } catch { /* keep text */ }
+      last = { status: res.status, ok: res.ok, body: parsed as T, raw, refusal: res.status === 403 ? raw.slice(0, 500) : undefined };
+      if (res.status === 429 || res.status >= 500) { await sleep(500 * 2 ** attempt); continue; }
+      return last;
+    } catch (e) {
+      if (attempt === 3) throw e;
+      await sleep(500 * 2 ** attempt);
+    } finally { clearTimeout(timer); }
+  }
+  return last!;
+}
+
+export const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));

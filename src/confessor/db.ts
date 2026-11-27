@@ -1,0 +1,102 @@
+// The Confessor's ledger: every sin, every event in its life, on the Confessor Sprite's own disk.
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { config } from '../shared/config.ts';
+
+mkdirSync(config.dataDir, { recursive: true });
+export const db = new DatabaseSync(join(config.dataDir, 'ledger.db'));
+db.exec(`
+PRAGMA journal_mode = WAL;
+CREATE TABLE IF NOT EXISTS sins (
+  id TEXT PRIMARY KEY,
+  owner TEXT NOT NULL,
+  owner_name TEXT,
+  sprite TEXT NOT NULL,
+  state TEXT NOT NULL,
+  kind TEXT, kind_p REAL, decided_by TEXT,
+  ask TEXT,
+  counterparty TEXT, counterparty_domain TEXT,
+  subject TEXT,
+  owner_thread TEXT, owner_msg TEXT,
+  cp_thread TEXT, cp_msg TEXT,
+  practice INTEGER NOT NULL DEFAULT 0,
+  proposal TEXT,
+  created TEXT NOT NULL,
+  slept_at TEXT,
+  absolved TEXT, destroyed TEXT,
+  outcome TEXT, box_path TEXT,
+  public_token TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sins_owner ON sins(owner);
+CREATE INDEX IF NOT EXISTS sins_cp_thread ON sins(cp_thread);
+CREATE INDEX IF NOT EXISTS sins_owner_thread ON sins(owner_thread);
+CREATE TABLE IF NOT EXISTS events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  sin_id TEXT,
+  ts TEXT NOT NULL,
+  type TEXT NOT NULL,
+  data TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS events_sin ON events(sin_id, id);
+CREATE TABLE IF NOT EXISTS seen (message_id TEXT PRIMARY KEY, ts TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS quota (owner TEXT NOT NULL, day TEXT NOT NULL, sins INTEGER NOT NULL DEFAULT 0, practice INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(owner, day));
+CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+`);
+
+export type SinState = 'born' | 'drafted' | 'sent' | 'waiting' | 'asked_owner' | 'absolved' | 'dropped' | 'failed';
+
+export interface Sin {
+  id: string; owner: string; owner_name: string | null; sprite: string; state: SinState;
+  kind: string | null; kind_p: number | null; decided_by: string | null; ask: string | null;
+  counterparty: string | null; counterparty_domain: string | null; subject: string | null;
+  owner_thread: string | null; owner_msg: string | null; cp_thread: string | null; cp_msg: string | null;
+  practice: number; proposal: string | null; created: string; slept_at: string | null;
+  absolved: string | null; destroyed: string | null; outcome: string | null; box_path: string | null; public_token: string;
+}
+
+export const now = () => new Date().toISOString();
+
+export function logEvent(sinId: string | null, type: string, data: Record<string, unknown> = {}) {
+  db.prepare('INSERT INTO events (sin_id, ts, type, data) VALUES (?, ?, ?, ?)').run(sinId, now(), type, JSON.stringify(data));
+}
+
+export function getSin(id: string): Sin | undefined { return db.prepare('SELECT * FROM sins WHERE id = ?').get(id) as Sin | undefined; }
+export function sinByCpThread(t: string): Sin | undefined { return db.prepare('SELECT * FROM sins WHERE cp_thread = ?').get(t) as Sin | undefined; }
+export function sinByOwnerThread(t: string): Sin | undefined { return db.prepare("SELECT * FROM sins WHERE owner_thread = ? ORDER BY created DESC").get(t) as Sin | undefined; }
+export function events(sinId: string) { return (db.prepare('SELECT * FROM events WHERE sin_id = ? ORDER BY id').all(sinId) as { id: number; ts: string; type: string; data: string }[]).map(e => ({ ...e, data: JSON.parse(e.data) as Record<string, unknown> })); }
+export function recentEvents(limit = 30) { return (db.prepare('SELECT e.*, s.practice FROM events e LEFT JOIN sins s ON s.id = e.sin_id ORDER BY e.id DESC LIMIT ?').all(limit) as { id: number; sin_id: string; ts: string; type: string; data: string; practice: number }[]).map(e => ({ ...e, data: JSON.parse(e.data) as Record<string, unknown> })); }
+
+export function update(id: string, fields: Partial<Sin>) {
+  const keys = Object.keys(fields);
+  if (!keys.length) return;
+  db.prepare(`UPDATE sins SET ${keys.map(k => `${k} = ?`).join(', ')} WHERE id = ?`).run(...keys.map(k => (fields as Record<string, unknown>)[k] as never), id);
+}
+
+/** Idempotency: true the first time a message id is seen. */
+export function firstSight(messageId: string): boolean {
+  const r = db.prepare('INSERT OR IGNORE INTO seen (message_id, ts) VALUES (?, ?)').run(messageId, now());
+  return r.changes > 0;
+}
+
+export function bumpQuota(owner: string, field: 'sins' | 'practice'): number {
+  const day = now().slice(0, 10);
+  db.prepare(`INSERT INTO quota (owner, day) VALUES (?, ?) ON CONFLICT(owner, day) DO NOTHING`).run(owner, day);
+  db.prepare(`UPDATE quota SET ${field} = ${field} + 1 WHERE owner = ? AND day = ?`).run(owner, day);
+  return (db.prepare(`SELECT ${field} AS n FROM quota WHERE owner = ? AND day = ?`).get(owner, day) as { n: number }).n;
+}
+
+export function stats() {
+  const one = (sql: string) => (db.prepare(sql).get() as { n: number }).n;
+  return {
+    eaten: one('SELECT COUNT(*) AS n FROM sins'),
+    absolved: one("SELECT COUNT(*) AS n FROM sins WHERE state = 'absolved'"),
+    open: one("SELECT COUNT(*) AS n FROM sins WHERE state IN ('drafted','sent','waiting','asked_owner')"),
+    hijacksRefused: one("SELECT COUNT(*) AS n FROM events WHERE type = 'hijack_refused'"),
+    wakes: one("SELECT COUNT(*) AS n FROM events WHERE type = 'woke'"),
+    realAbsolved: one("SELECT COUNT(*) AS n FROM sins WHERE state = 'absolved' AND practice = 0"),
+  };
+}
+
+export function kvGet(k: string): string | undefined { return (db.prepare('SELECT v FROM kv WHERE k = ?').get(k) as { v: string } | undefined)?.v; }
+export function kvSet(k: string, v: string) { db.prepare('INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').run(k, v); }
