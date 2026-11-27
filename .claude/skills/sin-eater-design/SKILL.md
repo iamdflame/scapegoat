@@ -11,7 +11,7 @@ A precise, kind product doing a solemn old job. Warm vellum pages with a candlel
 
 ## Non-negotiables
 
-1. The first screen says what it is and what to do: the line, the `eat@` address with Copy, the practice form, and the live feed, all above the fold at 1440×900.
+1. The first screen says what it is and what to do: the line, the lead (an AI agent; AMEN is a word you reply), the `eat@` address with Copy, the practice form, what comes back (the three emails a practice sin sends, ending with the refund won) and one live line, all above the fold at 1440×900. The live activity sits right below as one plain row per sin. Machine words (ids, event types, "destroyed" on its own) stay off the first screen: the cold test read them as logs and errors (design/CLARITY.md).
 2. Only three things are set in IM Fell English inside product copy: "I have eaten it.", "Say AMEN.", "Absolved." Plus page titles, section titles, the wordmark and email titles. Nothing else.
 3. Never set ids, counts, codes or dates in IM Fell (old-style figures: 1 reads as I, 0 as o). Use Geist (counts) or Geist Mono (sin ids, sprite names, event types, the 403).
 4. Fire is light, not paint: `--ember` and `--flame` only where a candle would throw light, on the primary button's glow, links (`--ember-ink`), and focus. Never ember text on light grounds.
