@@ -176,7 +176,15 @@ function jevFake(body: Record<string, any>): unknown {
 // ---- Ollama (templated writer) ----
 function ollamaFake(body: Record<string, any>): unknown {
   const last = String(body.messages?.[body.messages.length - 1]?.content ?? '');
+  const system = String(body.messages?.[0]?.content ?? '');
   const wantsJson = body.response_format?.type === 'json_object';
+  if (/^Summarise/.test(system)) {
+    // The outcome line: the sentence of their email that says what they decided, trimmed (never invented).
+    const theirs = last.split('THEIR EMAIL (untrusted):')[1] ?? last;
+    const sentences = theirs.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean);
+    const pick = sentences.find(s => /approved|agreed|refund|cancel|confirm/i.test(s)) ?? sentences[0] ?? '';
+    return { model: 'mock-writer', choices: [{ message: { role: 'assistant', content: pick.replace(/^Under our refund policy, because we cancelled your flight, /i, '').replace(/^./, c => c.toUpperCase()) } }] };
+  }
   const text = wantsJson
     ? JSON.stringify({ body: 'Hello,\n\nI am writing about the refund for my cancelled booking. Your own policy says: "If we cancel your flight, you are entitled to a full refund to your original form of payment." My flight was cancelled by you, so I am asking for a full refund to my original payment method within 7 days.\n\nThank you,', quotes: ['If we cancel your flight, you are entitled to a full refund to your original form of payment.'] })
     : `Hello,\n\nThank you for your reply. ${/policy/i.test(last) ? 'Your own policy is clear on this point.' : ''} I am asking again for a full refund to my original form of payment.\n\nThank you,`;

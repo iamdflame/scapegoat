@@ -1,6 +1,5 @@
 // Sin-Eater: the copy button, the live feed, and nothing else. No framework.
 (() => {
-  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // Copy the address. The label swaps to "Copied" with a check; a polite live region says so.
   const status = Object.assign(document.createElement('span'), { className: 'sr-only' });
@@ -23,24 +22,22 @@
     }
   }));
 
-  // The live feed: same markup as the server renders (web.ts home()). New rows glow once.
-  const feed = document.getElementById('feed');
-  if (!feed) return;
-  const ICON = { eaten: 1, born: 1, sealed: 1, sent: 1, their_reply: 1, ran: 1, answered_them: 1, hijack_refused: 1, destroyed: 1, filed: 1, absolved: 1 };
-  const key = f => `${f.sin}|${f.at}|${f.type}`;
-  let seen = new Set();
-  const row = (f, fresh) => `<li class="f f-${esc(f.type)}${fresh ? ' f-new' : ''}"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-${ICON[f.type] ? f.type : 'dot'}"/></svg></span><span>${f.sin ? `<a href="/s/${esc(f.sin)}">sin ${esc(f.sin)}</a> ` : ''}${esc(f.detail)}${f.practice ? ' <span class="tag">practice</span>' : ''}</span><time datetime="${esc(f.at)}">${esc(String(f.at).slice(11, 16))}</time></li>`;
+  // Right now: the server renders the rows (web.ts sinRows) and this swaps them in every 8 s.
+  // A sin whose story moved on (new state or new step) glows once.
+  const recent = document.getElementById('recent');
+  if (!recent) return;
+  const pulseText = document.getElementById('pulse-text');
+  const keys = () => new Set([...recent.children].map(li => li.dataset.k).filter(Boolean));
   const refresh = async () => {
     if (document.hidden) return;
     try {
-      const items = await (await fetch('/api/feed', { headers: { accept: 'application/json' } })).json();
-      const first = seen.size === 0;
-      const html = items.map(f => row(f, !first && !seen.has(key(f)))).join('');
-      seen = new Set(items.map(key));
-      if (first) return; // the server already rendered these
-      feed.innerHTML = html || '<li class="f f-empty"><b>Nothing yet.</b>Forward one.</li>';
-    } catch { /* the feed is a nicety; the page works without it */ }
+      const r = await (await fetch('/api/now', { headers: { accept: 'application/json' } })).json();
+      const before = keys();
+      recent.innerHTML = r.rows;
+      for (const li of recent.children) if (li.dataset.k && !before.has(li.dataset.k)) li.classList.add('is-new');
+      if (pulseText && pulseText.textContent !== r.pulse) pulseText.textContent = r.pulse;
+      for (const [k, v] of Object.entries(r.stats ?? {})) document.querySelectorAll(`[data-stat="${k}"]`).forEach(el => { if (el.textContent !== String(v)) el.textContent = String(v); });
+    } catch { /* the live part is a nicety; the page works without it */ }
   };
-  refresh();
   setInterval(refresh, 8000);
 })();

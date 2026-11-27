@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { config } from '../shared/config.ts';
 import { processInbox, bell } from './confessor.ts';
-import { getSin, events, recentEvents, stats, kvGet, logEvent } from './db.ts';
+import { getSin, events, recentEvents, recentSins, stats, kvGet, logEvent } from './db.ts';
 import { sendPracticeSin, POLICY_HTML_TEXT } from './practice.ts';
 import * as mail from '../shared/mail.ts';
 import * as pages from './web.ts';
@@ -14,7 +14,7 @@ import * as pages from './web.ts';
 const app = new Hono();
 const started = Date.now();
 
-app.get('/', c => c.html(pages.home(stats(), publicFeed())));
+app.get('/', c => c.html(pages.home(stats(), recentSins(8))));
 app.get('/how', c => c.html(pages.how()));
 
 app.get('/s/:id', c => {
@@ -26,6 +26,8 @@ app.get('/s/:id', c => {
 
 app.get('/api/stats', c => c.json(stats()));
 app.get('/api/feed', c => c.json(publicFeed()));
+/** The home page's live part, rendered by the same code as the page (the script swaps it in). */
+app.get('/api/now', c => { const sins = recentSins(8); return c.json({ stats: stats(), pulse: pages.pulse(sins[0]), rows: pages.sinRows(sins) }); });
 app.get('/api/sin/:id', c => {
   const sin = getSin(c.req.param('id'));
   if (!sin) return c.json({ error: 'no such sin' }, 404);

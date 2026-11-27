@@ -19,7 +19,10 @@ import * as views from './mailviews.ts';
 import { practiceTurn, practicePolicyUrl } from './practice.ts';
 
 const SIN_BUNDLE = join(process.cwd(), 'dist', 'sin.mjs');
-const sinCode = () => existsSync(SIN_BUNDLE) ? readFileSync(SIN_BUNDLE, 'utf8') : null;
+// On a Sprite the sin runs the bundle (dist/sin.mjs). Against the local stand-in it runs the source, so a
+// stale build can never hide a change; SIN_USE_BUNDLE=1 runs the bundle locally to test the build itself.
+const useBundle = () => !config.mock || process.env.SIN_USE_BUNDLE === '1';
+const sinCode = () => useBundle() && existsSync(SIN_BUNDLE) ? readFileSync(SIN_BUNDLE, 'utf8') : null;
 
 const newId = () => randomBytes(3).toString('hex');
 const ledgerUrl = (s: Sin) => `${config.publicUrl}/s/${s.id}?k=${s.public_token}`;
@@ -147,7 +150,7 @@ async function birth(sin: Sin, fwd: ReturnType<typeof mail.parseForward>, conn: 
 /** Wake the sin's computer to do one thing, and fold what it wrote into the ledger. */
 async function runSin(sin: Sin, what: 'draft' | 'wake') {
   const asleepMs = sin.slept_at ? Date.now() - Date.parse(sin.slept_at) : 0;
-  const entry = existsSync(SIN_BUNDLE) || !config.mock ? '/work/sin.mjs' : '/work/sin.ts';
+  const entry = useBundle() ? '/work/sin.mjs' : '/work/sin.ts';
   const r = await sprites.exec(sin.sprite, ['node', entry, what], { env: { SIN_INBOX: config.inbox, SPRITE_NAME_SELF: sin.sprite }, timeoutMs: 300_000 });
   const raw = (await sprites.readFile(sin.sprite, '/work/events.jsonl')) ?? '';
   const seenN = Number(kvGet(`ev:${sin.id}`) ?? 0);
@@ -251,7 +254,10 @@ async function onCounterparty(conn: Awaited<ReturnType<typeof mail.confessorMail
       break;
     }
     case 'absolve': {
-      await absolve(conn, fresh, `${p.reading?.label ?? 'resolved'} (${Math.round((p.reading?.p ?? 0) * 100)}%)`, m);
+      const reading = `${p.reading?.label ?? 'resolved'} (${Math.round((p.reading?.p ?? 0) * 100)}%)`;
+      // The sin's one-line summary of what they agreed to (numbers checked against their email inside the sin).
+      const line = String(p.body ?? '').replace(/\s+/g, ' ').trim().slice(0, 220);
+      await absolve(conn, fresh, line || reading, reading, m);
       break;
     }
     default: logEvent(sin.id, 'waiting_quietly', { reading: p.reading });
@@ -260,9 +266,11 @@ async function onCounterparty(conn: Awaited<ReturnType<typeof mail.confessorMail
 
 // ---------- absolution ----------
 
-async function absolve(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin: Sin, outcome: string, last: mail.Message) {
+/** `outcome` is what the owner reads (what they agreed to, or the bare reading); `reading` (e.g. "resolved (90%)")
+ *  is all that goes into public events and precedent, so a private sin's ledger never carries what was said. */
+async function absolve(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin: Sin, outcome: string, reading: string, last: mail.Message) {
   const days = Math.max(0, Math.round((Date.now() - Date.parse(sin.created)) / 86_400_000));
-  const record = views.record(sin, events(sin.id), outcome, last.extracted_text ?? last.text ?? '');
+  const record = views.record(sin, events(sin.id), outcome === reading ? outcome : `${outcome} (read as ${reading})`, last.extracted_text ?? last.text ?? '');
   try {
     const f = await box.file(sin.practice ? 'practice' : 'sins', `${sin.created.slice(0, 10)}-sin-${sin.id}.md`, record);
     update(sin.id, { box_path: f.path });
@@ -272,13 +280,13 @@ async function absolve(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin
     // What moved them: the policy line in the last thing we actually sent (not the absolve proposal).
     const lastSent = JSON.parse(kvGet(`lastsent:${sin.id}`) ?? '{"quotes":[]}') as { quotes: { text: string }[] };
     const argument = lastSent.quotes[0]?.text ? `cited their own policy: "${lastSent.quotes[0].text}"` : 'asked plainly and firmly, without a policy quote';
-    await memory.remember({ id: sin.id, owner: sin.owner, kind: sin.kind ?? 'other', domain: sin.counterparty_domain ?? '', argument: argument.slice(0, 220), outcome, days });
+    await memory.remember({ id: sin.id, owner: sin.owner, kind: sin.kind ?? 'other', domain: sin.counterparty_domain ?? '', argument: argument.slice(0, 220), outcome: reading, days });
     logEvent(sin.id, 'remembered', { as: 'precedent', argument: argument.slice(0, 120) });
   } catch (e) { logEvent(sin.id, 'remember_failed', { error: String(e).slice(0, 200) }); }
-  await destroySin(sin, outcome);
+  await destroySin(sin, reading);
   update(sin.id, { state: 'absolved', absolved: now(), outcome });
-  logEvent(sin.id, 'absolved', { outcome, days });
-  await mail.reply(conn, config.inbox, sin.owner_msg!, views.absolved(getSin(sin.id)!, ledgerUrl(sin)));
+  logEvent(sin.id, 'absolved', { outcome: reading, days, summarised: outcome !== reading });
+  await mail.reply(conn, config.inbox, sin.owner_msg!, views.absolved(getSin(sin.id)!, ledgerUrl(sin), reading));
 }
 
 async function destroySin(sin: Sin, why: string) {

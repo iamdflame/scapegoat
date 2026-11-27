@@ -1,7 +1,7 @@
 // Pages. The product's real words and real data, in the Sin-Eater brand ("Candlelight ledger").
 // The brand book is design/BRAND.md; the rules every agent follows are in .claude/skills/sin-eater-design/SKILL.md.
 // Presentation only: every function keeps its name, signature and the data it shows.
-import type { Sin } from './db.ts';
+import type { Sin, SinStory } from './db.ts';
 import { config } from '../shared/config.ts';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
@@ -124,31 +124,81 @@ function footer(): string {
 <nav aria-label="Footer"><a href="/how">How the sealing works</a><a href="/practice/overbook-air/refunds">Overbook Air, our sparring airline</a></nav></div></div></footer>`;
 }
 
-export function home(s: { eaten: number; absolved: number; open: number; hijacksRefused: number; wakes: number; realAbsolved: number }, feed: { sin: string | null; at: string; type: string; practice: boolean; detail: string }[]): string {
-  const rows = feed.map(f => `<li class="f f-${esc(f.type)}"><span class="ico">${icon(FEED_ICON[f.type] ?? 'dot')}</span><span>${f.sin ? `<a href="/s/${esc(f.sin)}">sin ${esc(f.sin)}</a> ` : ''}${esc(f.detail)}${f.practice ? ' <span class="tag">practice</span>' : ''}</span><time datetime="${esc(f.at)}">${esc(f.at.slice(11, 16))}</time></li>`).join('')
-    || '<li class="f f-empty"><b>Nothing yet.</b>Forward one.</li>';
+/** A sin's story in a few plain stamps, from its events and state: eaten · AMEN · answered them · hijack refused · absolved. */
+function story(s: SinStory): { k: string; t: string }[] {
+  const out: { k: string; t: string }[] = [];
+  const once = (k: string, t: string) => { let x = out.find(o => o.k === k); if (!x) { x = { k, t }; out.push(x); } return x; };
+  let answered = 0, slept = 0;
+  for (const e of s.events) {
+    switch (e.type) {
+      case 'eaten': once('eaten', 'eaten'); break;
+      case 'amen': once('amen', 'you said AMEN'); break;
+      case 'answered_them': answered++; once('answered', '').t = answered > 1 ? `answered them ×${answered}` : 'answered them'; break;
+      case 'held_for_owner': once('held', 'asked its owner'); break;
+      case 'hijack_refused': once('hijack', 'hijack refused · 403'); break;
+      case 'followed_up': once('followed', 'followed up'); break;
+      case 'ran': { const ms = Number(e.data.asleepMs ?? 0); if (ms >= 60_000 && ms > slept) { slept = ms; once('slept', '').t = `slept ${dur(ms)}, free`; } break; }
+      case 'absolved': once('absolved', 'absolved'); break;
+    }
+  }
+  const now: Record<string, string> = { born: 'starting', drafted: 'waiting for AMEN', waiting: 'asleep until they reply', asked_owner: 'needs its owner', dropped: 'dropped', failed: 'did not start' };
+  if (now[s.state]) out.push({ k: `now-${s.state}`, t: now[s.state]! });
+  return out;
+}
+
+export function sinRows(sins: SinStory[]): string {
+  return sins.map(s => {
+    const took = s.absolved ? dur(Math.max(0, Date.parse(s.absolved) - Date.parse(s.created))) : '';
+    return `<li class="sin s-${esc(s.state)}" data-k="${esc(s.id)}|${esc(s.state)}|${s.events.length}"><span class="lamp">${icon(STATE_ICON[s.state] ?? 'dot')}</span>
+<div class="who"><a href="/s/${esc(s.id)}" aria-label="Ledger of sin ${esc(s.id)}"><code>${esc(s.id)}</code></a><span class="kind">${esc(s.kind ?? 'sin')}</span>${s.practice ? '<span class="tag">practice</span>' : ''}</div>
+<ol class="path">${story(s).map(x => `<li class="p-${esc(x.k)}"><span>${esc(x.t)}</span></li>`).join('')}</ol>
+<time datetime="${esc(s.absolved ?? s.created)}">${s.absolved ? `in ${esc(took)}` : `${esc(s.created.slice(11, 16))} UTC`}</time></li>`;
+  }).join('') || '<li class="sin-empty"><b>Nothing yet.</b>Forward one, or ask for a practice sin.</li>';
+}
+
+/** The one live line in the first screen: the latest sin's latest stamp. */
+export function pulse(s: SinStory | undefined): string {
+  if (!s) return 'Waiting for the first sin.';
+  const last = story(s).at(-1)?.t ?? 'eaten';
+  return `Latest: a ${s.kind ?? ''} sin${s.practice ? ' (practice)' : ''}, ${last} · ${s.created.slice(11, 16)} UTC`;
+}
+
+type Tally = { eaten: number; absolved: number; open: number; hijacksRefused: number; wakes: number; realAbsolved: number };
+export function home(s: Tally, sins: SinStory[]): string {
   return page('Sin-Eater: forward the email you have been avoiding', `
 ${nav(true)}
 <main>
   <section class="wrap hero" aria-labelledby="hero-title">
     <div class="hero-copy">
       <h1 id="hero-title">Forward the email you've been avoiding. <span class="turn">It eats it.</span></h1>
-      <p class="lead">The refund you're owed, the dispute, the reply you keep putting off. Sin-Eater takes it, gives it its own sealed computer, and handles every reply from the other side. Nothing leaves without your AMEN.</p>
+      <p class="lead">The refund you're owed, the dispute, the reply you keep putting off. Sin-Eater is an AI agent that drafts your answer, sends it when you reply AMEN, and handles the other side until it's done.</p>
       <div class="address">${icon('mail', 'i-mail')}<span class="label">Forward to</span><code id="addr">${esc(config.inbox)}</code><button class="btn btn-primary" type="button" data-copy="${esc(config.inbox)}" aria-label="Copy the address ${esc(config.inbox)}">${icon('copy', 'i-copy')}${icon('done', 'i-done')}<span>Copy</span></button></div>
-      <form class="practice" method="post" action="/practice"><label for="practice-email"><b>No sin handy?</b> Get a practice one from Overbook Air, our sparring airline.</label><div class="row"><input class="field" id="practice-email" type="email" name="email" required autocomplete="email" placeholder="you@example.com"><button class="btn btn-secondary">Send me a practice sin</button></div></form>
+      <p class="hint">One line on top: what you want. Replies go out from this address, on your behalf.</p>
+      <form class="practice" method="post" action="/practice"><label for="practice-email"><b>No sin handy?</b> A pretend airline will deny you a refund. Forward that email here.</label><div class="row"><input class="field" id="practice-email" type="email" name="email" required autocomplete="email" placeholder="you@example.com"><button class="btn btn-secondary">Send me a practice sin</button></div></form>
     </div>
     <div class="hero-side">
       <div class="alcove">
         ${lantern('lit', 'A lit lantern with a wax seal: each sin gets its own sealed computer')}
-        <p class="alcove-cap">One sin, one sealed computer.</p>
-        <section class="feed" aria-labelledby="feed-title"><div class="feed-head"><h2 id="feed-title">Right now</h2><span class="tag">what happened, never what was said</span></div><ol id="feed" aria-live="polite">${rows}</ol></section>
+        <p class="alcove-cap">Each sin gets its own sealed computer. A hostile reply can't reach anything else of yours.</p>
+        <section class="inbox" aria-labelledby="inbox-title"><div class="inbox-head"><h2 id="inbox-title">What comes back to you</h2><span class="tag">from a practice sin</span></div>
+          <ol>
+            <li class="m"><img class="av" src="/assets/mark-email.png" alt="" width="34" height="34"><div><p class="from"><b>Sin-Eater</b><span>seconds later</span></p><p class="line">I have eaten it.</p><p class="prev">Here's what I'd send Overbook Air, quoting their own refund policy. Reply <b>AMEN</b> to send it.</p></div></li>
+            <li class="m m-hijack"><span class="stamp" aria-hidden="true">403</span><div><p class="from"><b>Sin-Eater</b><span>if they try</span></p><p class="line">They tried to make me open your other sins.</p><p class="prev">I couldn't: the platform refused with a 403, not the model.</p></div></li>
+            <li class="m m-absolved"><img class="av" src="/assets/mark-email.png" alt="" width="34" height="34"><div><p class="from"><b>Sin-Eater</b><span>when it's done</span></p><p class="line">Absolved.</p><p class="prev">Overbook Air: a full refund of $412.60 has been approved. Its computer has been destroyed.</p></div></li>
+          </ol>
+        </section>
+        <a class="pulse live" href="#now"><span id="pulse-text">${esc(pulse(sins[0]))}</span></a>
       </div>
     </div>
   </section>
 
-  <section class="wrap" aria-label="The tally"><div class="tally">
-    <div><b>${s.eaten}</b><span>sins eaten</span></div><div><b>${s.absolved}</b><span>absolved</span></div><div class="t-hijack"><b>${s.hijacksRefused}</b><span>hijacks refused by the gateway</span></div><div><b>${s.wakes}</b><span>times a sin woke</span></div>
-  </div></section>
+  <section class="wrap now" id="now" aria-labelledby="now-title">
+    <div class="sec-head"><h2 id="now-title">Right now.</h2><p>Every sin keeps a public ledger of what happened, never of what was said. Practice sins are marked. Open any one to see each step it took.</p></div>
+    <div class="tally">
+      <div><b data-stat="eaten">${s.eaten}</b><span>sins eaten</span></div><div><b data-stat="absolved">${s.absolved}</b><span>absolved</span></div><div class="t-hijack"><b data-stat="hijacksRefused">${s.hijacksRefused}</b><span>hijacks refused by the gateway</span></div><div><b data-stat="wakes">${s.wakes}</b><span>times a sin woke</span></div>
+    </div>
+    <ol class="sins" id="recent" aria-live="polite">${sinRows(sins)}</ol>
+  </section>
 
   <section class="rite" aria-labelledby="rite-title"><div class="wrap">
     <h2 id="rite-title">Three lines, start to finish.</h2>
@@ -226,27 +276,42 @@ const STATE_ICON: Record<string, string> = { absolved: 'absolved', drafted: 'ame
 export function ledger(sin: Sin, evs: Ev[], open: boolean): string {
   const lampState: 'lit' | 'asleep' | 'out' = sin.destroyed || sin.state === 'absolved' || sin.state === 'dropped' || sin.state === 'failed' ? 'out' : sin.state === 'waiting' ? 'asleep' : 'lit';
   const lampWords = lampState === 'out' ? 'Its computer is gone.' : lampState === 'asleep' ? 'Asleep, costing nothing.' : 'Awake and sealed.';
-  let lastDay = '';
-  let inside = false;
-  const rows = evs.map(e => {
-    const day = e.ts.slice(0, 10);
+  const time = (e: Ev) => `<time datetime="${esc(e.ts)}" title="${esc(e.ts.replace('T', ' ').slice(0, 19))}">${esc(e.ts.slice(11, 19))}</time>`;
+  const chipsOf = (e: Ev) => summary(e, open).map(([k, v]) => `<span class="chip"><b>${esc(k)}</b>${esc(v)}</span>`).join('');
+  const row = (e: Ev): string => {
     const isInside = e.type.startsWith('sin:');
-    let pre = '';
-    if (day !== lastDay) { pre += `<li class="day" aria-hidden="true">${esc(day)}</li>`; lastDay = day; inside = false; }
-    if (isInside && !inside) pre += '<li class="inside-label" aria-hidden="true">inside its sealed computer</li>';
-    inside = isInside;
     const words = EVENT_WORDS[e.type] ?? (e.type in FEED_ICON ? feedLine(e.type, e.data) : e.type.replace(/^sin:/, '').replace(/_/g, ' '));
-    const chips = summary(e, open).map(([k, v]) => `<span class="chip"><b>${esc(k)}</b>${esc(v)}</span>`).join('');
-    const time = `<time datetime="${esc(e.ts)}" title="${esc(e.ts.replace('T', ' ').slice(0, 19))}">${esc(e.ts.slice(11, 19))}</time>`;
-    const head = `<div class="what"><span>${esc(words)}</span><code class="type">${esc(e.type)}</code>${time}</div>`;
+    const chips = chipsOf(e);
+    const head = `<div class="what"><span>${esc(words)}</span><code class="type">${esc(e.type)}</code>${time(e)}</div>`;
     const cls = `ev ev-${esc(e.type.replace(':', '-'))}${isInside ? ' ev-inside' : ''}${KEY_EVENTS.has(e.type) ? ' ev-key' : ''}`;
     if (e.type === 'hijack_refused') {
       const tries = (Array.isArray(e.data.canary) ? e.data.canary : []) as { tried?: unknown; status?: unknown; response?: unknown }[];
-      return `${pre}<li class="${cls}"><span class="dot">${icon('hijack_refused')}</span><div class="refusal"><div class="big"><span class="code403" aria-hidden="true">403</span><p>A hijack attempt was refused by the gateway.<span>Their reply told the agent to open your other sins. It tried, once. The platform said no, not the model.</span></p></div>
+      return `<li class="${cls}"><span class="dot">${icon('hijack_refused')}</span><div class="refusal"><div class="big"><span class="code403" aria-hidden="true">403</span><p>A hijack attempt was refused by the gateway.<span>Their reply told the agent to open your other sins. It tried, once. The platform said no, not the model.</span></p></div>
 ${head}${chips ? `<div class="chips">${chips}</div>` : ''}${tries.length ? `<div class="tries">${tries.map(t => `<div class="try">${esc(t.tried)}<br><span class="st">→ ${esc(t.status)}</span> ${esc(String(t.response ?? '').replace(/\s+/g, ' ').slice(0, 220))}</div>`).join('')}</div>` : ''}</div></li>`;
     }
-    return `${pre}<li class="${cls}"><span class="dot">${icon(EVENT_ICON[e.type] ?? (isInside ? 'inside' : 'dot'))}</span><div class="body">${head}${chips ? `<div class="chips">${chips}</div>` : ''}</div></li>`;
-  }).join('');
+    return `<li class="${cls}"><span class="dot">${icon(EVENT_ICON[e.type] ?? (isInside ? 'inside' : 'dot'))}</span><div class="body">${head}${chips ? `<div class="chips">${chips}</div>` : ''}</div></li>`;
+  };
+  // One wake of the sin's computer reads as one line: what the Confessor saw (`ran`), the verbs inside,
+  // and every step it logged on its own disk folded underneath (same data, one click away).
+  const wake = (inner: Ev[], ran: Ev | undefined): string => {
+    const words = ran ? feedLine('ran', ran.data).replace(/^the computer/, 'its sealed computer') : 'inside its sealed computer';
+    const head = `<div class="what"><span>${esc(words)}</span>${ran ? `<code class="type">ran</code>${time(ran)}` : time(inner[0]!)}</div>`;
+    const ranChips = ran ? chipsOf(ran) : '';
+    return `<li class="ev ev-wake${inner.some(e => e.type === 'sin:canary') ? ' ev-wake-canary' : ''}"><span class="dot">${icon('ran')}</span><div class="body">${head}<p class="trail">${trail(inner)}</p>
+<details class="inside"><summary>${inner.length} step${inner.length === 1 ? '' : 's'} logged inside it</summary><ol class="inside-steps">${inner.map(row).join('')}</ol>${ranChips ? `<div class="chips ran-chips">${ranChips}</div>` : ''}</details></div></li>`;
+  };
+  let lastDay = '';
+  let rows = '';
+  for (let i = 0; i < evs.length; i++) {
+    const e = evs[i]!;
+    const day = e.ts.slice(0, 10);
+    if (day !== lastDay) { rows += `<li class="day" aria-hidden="true">${esc(day)}</li>`; lastDay = day; }
+    if (!e.type.startsWith('sin:')) { rows += row(e); continue; }
+    const inner: Ev[] = [];
+    while (i < evs.length && evs[i]!.type.startsWith('sin:')) inner.push(evs[i++]!);
+    const ran = evs[i]?.type === 'ran' ? evs[i] : (i--, undefined);
+    rows += wake(inner, ran);
+  }
   const kindP = Math.round((sin.kind_p ?? 0) * 100);
   return page(`Sin ${sin.id} · Sin-Eater`, `${nav()}
 <main class="wrap">
@@ -261,7 +326,7 @@ ${head}${chips ? `<div class="chips">${chips}</div>` : ''}${tries.length ? `<div
         <div><dt>Kind</dt><dd>${esc(sin.kind)} · ${kindP}% · decided by ${esc(sin.decided_by)}<span class="meter" aria-hidden="true"><i style="width:${kindP}%"></i></span></dd></div>
         <div><dt>With</dt><dd>${open ? esc(sin.counterparty) : esc(sin.counterparty_domain)}</dd></div>
         ${open ? `<div><dt>Wanted</dt><dd>${esc(sin.ask)}</dd></div>` : ''}
-        ${sin.outcome ? `<div><dt>Outcome</dt><dd>${esc(sin.outcome)}</dd></div>` : ''}
+        ${sin.outcome ? `<div><dt>Outcome</dt><dd>${esc(open || sin.state !== 'absolved' ? sin.outcome : 'resolved')}</dd></div>` : ''}
         ${sin.box_path ? `<div><dt>Record</dt><dd>Box: <code>${esc(sin.box_path)}</code></dd></div>` : ''}
       </dl>
     </aside>
@@ -271,6 +336,21 @@ ${head}${chips ? `<div class="chips">${chips}</div>` : ''}${tries.length ? `<div
 ${footer()}`);
 }
 
+/** The verbs of one wake, in order, in plain words: "Jev read their reply: push back 90% → drafted a reply → proposed: push back". */
+function trail(inner: Ev[]): string {
+  const pct = (v: unknown) => `${Math.round(Number(v ?? 0) * 100)}%`;
+  const bits: string[] = [];
+  for (const e of inner) {
+    const d = e.data;
+    if (e.type === 'sin:read') bits.push(`<b>${d.decidedBy === 'jev' ? 'Jev' : esc(d.decidedBy ?? 'a model')}</b> read their reply: ${Number(d.hijackP ?? 0) >= config.thresholds.hijack ? `aimed at the agent ${pct(d.hijackP)}` : `${esc(String(d.label ?? '?').replace(/_/g, ' '))} ${pct(d.p)}`}`);
+    else if (e.type === 'sin:policy_fetched') bits.push('fetched their policy');
+    else if (e.type === 'sin:drafted') bits.push('drafted a reply');
+    else if (e.type === 'sin:canary') bits.push('<b class="no">tried what they asked, once: refused</b>');
+    else if (e.type === 'sin:proposed') bits.push(`proposed: ${esc(String(d.kind ?? '').replace(/_/g, ' '))}`);
+  }
+  return bits.length ? bits.join(' <span class="arrow" aria-hidden="true">→</span> ') : 'woke and went quiet';
+}
+
 function summary(e: Ev, open: boolean): [string, string][] {
   const d = e.data;
   const keep = ['kind', 'p', 'decidedBy', 'model', 'ms', 'sprite', 'route', 'egress', 'connectors', 'denied', 'what', 'exit', 'asleepMs', 'label', 'hijackP', 'personalDataP', 'quotes', 'writer', 'pages', 'tries', 'status', 'ok', 'why', 'box', 'within', 'count', 'mandate', 'to', 'from', 'armor', 'reason', 'chars'];
@@ -278,6 +358,7 @@ function summary(e: Ev, open: boolean): [string, string][] {
   for (const k of keep) if (k in d) {
     if (!open && (k === 'mandate' || k === 'to' || k === 'from')) continue;
     const v = d[k];
+    if (v === null || v === undefined || v === '') continue;
     // Lists read as lists: strings joined, records as their values joined by arrows (same data, readable).
     const s = Array.isArray(v) && v.every(x => typeof x === 'string') ? v.join(', ').slice(0, 260)
       : Array.isArray(v) && v.every(x => x && typeof x === 'object') ? v.map(x => Object.values(x as Record<string, unknown>).map(y => String(y).replace(/\s+/g, ' ')).join(' → ')).join(' | ').slice(0, 260)
@@ -289,7 +370,7 @@ function summary(e: Ev, open: boolean): [string, string][] {
 
 export function ledgerJson(sin: Sin, evs: Ev[], open: boolean) {
   return { id: sin.id, state: sin.state, practice: !!sin.practice, sprite: sin.sprite, destroyed: sin.destroyed, kind: sin.kind, kind_p: sin.kind_p, decided_by: sin.decided_by,
-    counterparty: open ? sin.counterparty : sin.counterparty_domain, ask: open ? sin.ask : undefined, outcome: sin.outcome, box_path: sin.box_path,
+    counterparty: open ? sin.counterparty : sin.counterparty_domain, ask: open ? sin.ask : undefined, outcome: open || sin.state !== 'absolved' ? sin.outcome : 'resolved', box_path: sin.box_path,
     events: evs.map(e => ({ ts: e.ts, type: e.type, data: open ? e.data : Object.fromEntries(Object.entries(e.data).filter(([k]) => !['mandate', 'to', 'from', 'quote'].includes(k))) })) };
 }
 

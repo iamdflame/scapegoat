@@ -99,9 +99,13 @@ export function question(sin: Sin, prop: Proposal, ledger: string): Mail {
   return { text, html: shell('I need you for one thing.', p(esc(prop.question ?? '')) + p('Reply with what you\'d like me to say. Reply ABSOLVE to drop it.'), ledger) };
 }
 
-export function absolved(sin: Sin, ledger: string): Mail {
-  const text = `Absolved.\n\n${sin.counterparty}: ${sin.outcome}.\nThe computer that held it has been destroyed. ${sin.box_path ? `Its record is filed in Box: ${sin.box_path}.` : ''}\n\nLedger: ${ledger}`;
-  return { text, html: shell('Absolved.', p(`<b>${esc(sin.counterparty ?? '')}</b>: ${esc(sin.outcome ?? '')}.`) + p(`The computer that held it has been destroyed.${sin.box_path ? ` Its record is filed in Box at <code style="font:600 13px ${MONO};color:#41684f;background:#e0f0e3;padding:2px 6px;border-radius:5px">${esc(sin.box_path)}</code>.` : ''}`), ledger) };
+/** `reading` is how their last reply was read (e.g. "resolved (90%)"); sin.outcome is what they agreed to when
+ *  the sin could say it in one line with every number found in their email, else that same reading. */
+export function absolved(sin: Sin, ledger: string, reading = ''): Mail {
+  const said = (sin.outcome ?? '').replace(/[.\s]+$/, '');
+  const how = reading && reading !== sin.outcome ? ` I read their reply as ${reading}.` : '';
+  const text = `Absolved.\n\n${sin.counterparty}: ${said}.${how}\nThe computer that held it has been destroyed. ${sin.box_path ? `Its record is filed in Box: ${sin.box_path}.` : ''}\n\nLedger: ${ledger}`;
+  return { text, html: shell('Absolved.', p(`<b>${esc(sin.counterparty ?? '')}</b>: ${esc(said)}.${esc(how)}`) + p(`The computer that held it has been destroyed.${sin.box_path ? ` Its record is filed in Box at <code style="font:600 13px ${MONO};color:#41684f;background:#e0f0e3;padding:2px 6px;border-radius:5px">${esc(sin.box_path)}</code>.` : ''}`), ledger) };
 }
 
 export function dropped(sin: Sin): Mail {
