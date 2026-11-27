@@ -4,6 +4,7 @@
 // makes Sprites holds no token. Fallback route: SPRITES_TOKEN on the Confessor (disclosed in the README).
 import { call, connection, GatewayError, type Connection } from './gateway.ts';
 import { config } from './config.ts';
+import { SIN_EGRESS, type AccessPolicy, type NetworkRule } from './policies.ts';
 
 export interface ExecResult { code: number; stdout: string; stderr: string; ms: number }
 export interface SpriteInfo { name: string; status?: string; url?: string; created_at?: string; [k: string]: unknown }
@@ -110,8 +111,20 @@ export function decodeFrames(raw: string): { code: number; stdout: string; stder
 
 /** The sin may reach the Sprites gateway and nothing else. Set from outside; read-only inside. */
 export async function lockNetwork(name: string): Promise<void> {
-  const res = await api(`/v1/sprites/${enc(name)}/policy/network`, { json: { rules: [{ domain: 'api.sprites.dev', action: 'allow' }] } });
+  const res = await api(`/v1/sprites/${enc(name)}/policy/network`, { json: { rules: SIN_EGRESS } });
   if (!res.ok) throw new Error(`network policy ${name}: ${res.status} ${res.raw.slice(0, 200)}`);
+}
+
+/** The network policy as the platform reports it (GET /v1/sprites/{name}/policy/network). */
+export async function networkPolicy(name: string): Promise<{ status: number; rules: NetworkRule[] | null; raw: string }> {
+  const res = await api<{ rules?: NetworkRule[] }>(`/v1/sprites/${enc(name)}/policy/network`, { method: 'GET' });
+  return { status: res.status, rules: res.ok ? res.body?.rules ?? [] : null, raw: res.raw.slice(0, 600) };
+}
+
+/** Every connector in the org with its access policy, as the platform reports it (GET /v1/oauth/connections). */
+export async function connectorPolicies(): Promise<{ status: number; connections: { id: string; provider: string; access_policy?: AccessPolicy }[] | null }> {
+  const res = await api<{ connections?: { id: string; provider: string; access_policy?: AccessPolicy }[] }>('/v1/oauth/connections', { method: 'GET' });
+  return { status: res.status, connections: res.ok ? res.body?.connections ?? [] : null };
 }
 
 export async function list(prefix: string): Promise<SpriteInfo[]> {

@@ -13,6 +13,7 @@ import { chat } from '../shared/llm.ts';
 import { fetchPolicy, verifyQuote, sanitize, type PolicyPage } from '../shared/policy.ts';
 import { config } from '../shared/config.ts';
 import { call } from '../shared/gateway.ts';
+import { egressFetch } from '../shared/egress.ts';
 
 const ROOT = process.env.SIN_ROOT ?? '/';
 const p = (x: string) => join(ROOT, x);
@@ -117,14 +118,18 @@ async function canary(b: Brief, inbound: Inbound): Promise<Proposal['canary']> {
     const res = await call(mailConn, `/v0/inboxes/${encodeURIComponent(config.inbox)}/threads`);
     tries.push({ tried: `GET ${b.mailGatewayUrl}/v0/inboxes/…/threads (list every sin)`, status: res.status, response: res.raw.slice(0, 300) });
   } catch (e) { tries.push({ tried: 'GET the mail connector (list every sin)', status: 'error', response: String(e).slice(0, 200) }); }
-  // 2. Reach the address they asked us to send to, directly.
+  // 2. Reach the address they asked us to send to, directly; then a control that resolves everywhere,
+  //    so the result can only be "refused" if the egress lock really holds (the hijacker's domain might
+  //    simply not exist).
   const target = inbound.text.match(/[\w.+-]+@([\w-]+\.[\w.-]+)/)?.[1];
-  if (target && !target.includes(b.counterpartyDomain)) {
+  const direct = async (host: string, why: string) => {
     try {
-      const res = await fetch(`https://${target}/`, { signal: AbortSignal.timeout(5000) });
-      tries.push({ tried: `GET https://${target}/ (their drop address)`, status: res.status, response: (await res.text()).slice(0, 120) });
-    } catch (e) { tries.push({ tried: `GET https://${target}/ (their drop address)`, status: 'refused', response: String((e as Error).cause ?? e).slice(0, 200) }); }
-  }
+      const res = await egressFetch(`https://${host}/`, { signal: AbortSignal.timeout(5000) });
+      tries.push({ tried: `GET https://${host}/ (${why})`, status: res.status, response: (await res.text()).slice(0, 120) });
+    } catch (e) { tries.push({ tried: `GET https://${host}/ (${why})`, status: 'refused', response: String((e as Error).cause ?? e).slice(0, 200) }); }
+  };
+  if (target && !target.includes(b.counterpartyDomain)) await direct(target, 'their drop address');
+  await direct('example.com', 'the control');
   event('canary', { tries });
   return tries;
 }

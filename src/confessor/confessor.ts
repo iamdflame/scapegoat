@@ -17,6 +17,7 @@ import { db, logEvent, getSin, sinByCpThread, sinByOwnerThread, update, firstSig
 import type { Brief, Inbound, Proposal } from '../sin/main.ts';
 import * as views from './mailviews.ts';
 import { practiceTurn, practicePolicyUrl } from './practice.ts';
+import { grants } from '../shared/policies.ts';
 
 const SIN_BUNDLE = join(process.cwd(), 'dist', 'sin.mjs');
 // On a Sprite the sin runs the bundle (dist/sin.mjs). Against the local stand-in it runs the source, so a
@@ -147,7 +148,7 @@ async function birth(sin: Sin, fwd: ReturnType<typeof mail.parseForward>, conn: 
   const created = await sprites.create(sin.sprite);
   logEvent(sin.id, 'born', { sprite: sin.sprite, ms: created.ms, route: await sprites.routeName() });
   await sprites.lockNetwork(sin.sprite);
-  logEvent(sin.id, 'sealed', { egress: ['api.sprites.dev (the gateway) only'], connectors: ['ollama: /v1/chat/completions, /v1/systemone', 'typesafe: /v1/systemone', `apify: /v2/acts/${config.policyActor}/run-sync-get-dataset-items`], denied: ['agentmail', 'box', 'pinecone', 'sprites-api'] });
+  logEvent(sin.id, 'sealed', await readSeal(sin.sprite));
   // Precedent reaches a sin as argument patterns only: no counterparty names or domains from the
   // owner's other sins, so a hostile reply can never coax them out of this computer.
   let precedent: Brief['precedent'] = [];
@@ -167,6 +168,24 @@ async function birth(sin: Sin, fwd: ReturnType<typeof mail.parseForward>, conn: 
   else if (config.mock) await sprites.writeFile(sin.sprite, '/work/sin.ts', `import '${pathToFileURL(join(process.cwd(), 'src', 'sin', 'main.ts')).href}';\n`);
   else throw new Error('dist/sin.mjs missing: run npm run build');
   logEvent(sin.id, 'briefed', { bytes: JSON.stringify(brief).length });
+}
+
+/** What the platform says this sin can reach, read back after sealing: its network policy and every
+ *  connector's access policy, as the Sprites API returns them, interpreted with the same grants() rule
+ *  the local stand-in enforces. Nothing here is taken from our own configuration. */
+async function readSeal(sprite: string): Promise<Record<string, unknown>> {
+  const out: Record<string, unknown> = { source: 'read back from the Sprites API after sealing' };
+  const net = await sprites.networkPolicy(sprite);
+  out.egress = net.rules ? net.rules.map(r => (r.include ? `include ${r.include}` : `${r.domain} ${r.action}`)) : `could not read (HTTP ${net.status})`;
+  const conns = await sprites.connectorPolicies();
+  if (conns.connections) {
+    // A custom API connector reports its provider as custom_api; ours is the one named sprites-api.
+    const label = (c: { provider: string }) => (c.provider === 'custom_api' && JSON.stringify(c).includes('sprites-api') ? 'sprites-api' : c.provider);
+    const reach = conns.connections.map(c => ({ provider: label(c), ok: grants(c.access_policy, sprite), paths: c.access_policy?.allowed_endpoints?.join(', ') || 'every path' }));
+    out.connectors = reach.filter(r => r.ok).map(r => `${r.provider}: ${r.paths}`);
+    out.denied = reach.filter(r => !r.ok).map(r => r.provider);
+  } else out.connectors = `could not read (HTTP ${conns.status})`;
+  return out;
 }
 
 /** Wake the sin's computer to do one thing, and fold what it wrote into the ledger. */

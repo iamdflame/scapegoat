@@ -5,9 +5,8 @@
 //   node scripts/setup.ts            create or update everything
 //   node scripts/setup.ts --check    print what exists
 import { E, sprites, agentmail, loadState, saveState } from './fly.ts';
+import { CONNECTOR_POLICIES } from '../src/shared/policies.ts';
 
-const CONFESSOR = 'sin-confessor';
-const ACTOR = 'apify~rag-web-browser';
 const check = process.argv.includes('--check');
 const state = loadState();
 
@@ -20,14 +19,8 @@ async function listConnectors(): Promise<Conn[]> {
 }
 
 /** Who may use what. Sins (sin-<hex>-x) get three endpoints; the Confessor gets mail, files, memory, Sprites. */
-const POLICIES: Record<string, Record<string, unknown>> = {
-  agentmail: { name_prefix: CONFESSOR },
-  pinecone: { name_prefix: CONFESSOR },
-  box: { name_prefix: CONFESSOR },
-  ollama: { name_prefix: 'sin-', allowed_endpoints: ['/v1/chat/completions', '/v1/systemone'] },
-  typesafe: { name_prefix: 'sin-', allowed_endpoints: ['/v1/systemone'] },
-  apify: { name_prefix: 'sin-', allowed_endpoints: [`/v2/acts/${ACTOR}/run-sync-get-dataset-items`] },
-};
+// The one table of access rules (src/shared/policies.ts): what this script sets is what the stand-in enforces.
+const POLICIES = CONNECTOR_POLICIES;
 const KEYS: Record<string, string> = { agentmail: 'AGENTMAIL_API_KEY', ollama: 'OLLAMA_API_KEY', typesafe: 'TYPESAFE_API_KEY', pinecone: 'PINECONE_API_KEY', apify: 'APIFY_TOKEN' };
 const PROVIDER_ALIASES: Record<string, string[]> = { typesafe: ['typesafe', 'typesafeai', 'typesafe_ai'], ollama: ['ollama', 'ollama_cloud'], agentmail: ['agentmail'], pinecone: ['pinecone'], apify: ['apify'] };
 
@@ -57,10 +50,16 @@ async function ensureSpritesApiConnector(existing: Conn[]) {
   const body = {
     name: 'sprites-api', base_api_url: 'https://api.sprites.dev', access_token: E('SPRITES_TOKEN'), auth_method: 'header', auth_header_prefix: 'Bearer',
     test_url: 'https://api.sprites.dev/v1/sprites', description: 'Sin-Eater: lets the Confessor make and destroy sins without holding the token',
-    access_policy: { name_prefix: CONFESSOR, allowed_endpoints: ['/v1/sprites*'] },
+    access_policy: CONNECTOR_POLICIES['sprites-api'],
   };
-  if (check) return console.log(have ? `✓ sprites-api connector ${have.id}` : '✗ sprites-api connector missing');
-  const r = await sprites<{ connection?: Conn }>('/v1/oauth/connections/custom_api', { json: body }); // same name updates in place
+  if (check) return console.log(have ? `✓ sprites-api connector ${have.id} policy ${JSON.stringify(have.access_policy)}` : '✗ sprites-api connector missing');
+  if (have) { // keep it, and make its access policy the one in src/shared/policies.ts
+    const u = await sprites(`/v1/oauth/connections/${have.id}`, { method: 'PUT', json: { access_policy: body.access_policy } });
+    console.log(`${u.ok ? '✓' : '✗'} sprites-api connector ${have.id}: policy set ${u.ok ? '' : u.raw.slice(0, 200)}`);
+    state.connectors = { ...(state.connectors ?? {}), 'sprites-api': have.id };
+    return;
+  }
+  const r = await sprites<{ connection?: Conn }>('/v1/oauth/connections/custom_api', { json: body });
   console.log(`${r.ok ? '✓' : '✗'} sprites-api connector ${r.body?.connection?.id ?? ''} ${r.ok ? '' : r.raw.slice(0, 300)}`);
   if (r.ok) state.connectors = { ...(state.connectors ?? {}), 'sprites-api': r.body.connection?.id };
 }

@@ -7,10 +7,13 @@ import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { config } from './config.ts';
 import type { Connection, GatewayResponse } from './gateway.ts';
+import { CONFESSOR, CONNECTOR_POLICIES, grants, pathAllowed, egressAllows, type NetworkRule } from './policies.ts';
 
 const root = () => join(config.dataDir, 'mock');
 const statePath = () => join(root(), 'state.json');
-const self = () => process.env.SPRITE_NAME_SELF ?? 'confessor';
+// The caller's identity, as the gateway would see it: a sin's process carries its Sprite name; the
+// Confessor runs as its production name, so the same name-prefix rules decide here as on Fly.io.
+const self = () => process.env.SPRITE_NAME_SELF ?? CONFESSOR;
 
 interface MockState {
   inboxes: Record<string, { threads: Record<string, MockThread> }>;
@@ -29,30 +32,27 @@ function load(): MockState {
 function save(s: MockState) { mkdirSync(root(), { recursive: true }); writeFileSync(statePath(), JSON.stringify(s, null, 1)); }
 function id(s: MockState, p: string) { return `${p}_${(s.seq++).toString(36).padStart(5, '0')}`; }
 
-// ---- Who may use what (mirrors the access policies scripts/setup-connectors.ts creates on Fly.io) ----
-const POLICY: Record<string, { allow: (sprite: string) => boolean; endpoints?: string[] }> = {
-  agentmail: { allow: s => s === 'confessor' },
-  box: { allow: s => s === 'confessor' },
-  pinecone: { allow: s => s === 'confessor' },
-  'sprites-api': { allow: s => s === 'confessor' },
-  ollama: { allow: s => s === 'confessor' || s.startsWith(config.sinPrefix), endpoints: ['/v1/chat/completions', '/v1/systemone'] },
-  typesafe: { allow: s => s === 'confessor' || s.startsWith(config.sinPrefix), endpoints: ['/v1/systemone'] },
-  apify: { allow: s => s === 'confessor' || s.startsWith(config.sinPrefix), endpoints: [`/v2/acts/${config.policyActor}/run-sync-get-dataset-items`] },
-};
-
+// ---- Who may use what: the same table scripts/setup.ts puts on Fly.io (src/shared/policies.ts) ----
 export function mockConnections(): Connection[] {
-  return Object.keys(POLICY).map(p => ({ provider: p, id: `conn_${p}`, base: `https://api.sprites.dev/v1/gateway/${p}/conn_${p}`, name: p }));
+  return Object.keys(CONNECTOR_POLICIES).map(p => ({ provider: p, id: `conn_${p}`, base: `https://api.sprites.dev/v1/gateway/${p}/conn_${p}`, name: p }));
+}
+
+/** The stand-in's DNS: may this Sprite reach this host under the network policy set on it? (Fly: DNS REFUSED.) */
+export function mockEgressAllowed(sprite: string, host: string): boolean {
+  if (!sprite) return true; // the Confessor itself has no network policy in this design
+  const rules = (load().sprites[sprite]?.network as { rules?: NetworkRule[] } | undefined)?.rules;
+  return egressAllows(rules, host);
 }
 
 const refuse = <T>(msg: string): GatewayResponse<T> => ({ status: 403, ok: false, body: { error: 'forbidden', message: msg } as T, raw: JSON.stringify({ error: 'forbidden', message: msg }), refusal: msg });
 const ok = <T>(body: T, status = 200): GatewayResponse<T> => ({ status, ok: true, body, raw: typeof body === 'string' ? body : JSON.stringify(body) });
 
 export async function mockCall<T>(conn: Connection, path: string, init: { method?: string; json?: unknown; body?: BodyInit } = {}): Promise<GatewayResponse<T>> {
-  const p = POLICY[conn.provider];
+  const p = CONNECTOR_POLICIES[conn.provider];
   const me = self();
-  if (!p || !p.allow(me)) return refuse<T>('connection denies all sprites by default');
+  if (!p || !grants(p, me)) return refuse<T>('connection denies all sprites by default');
   const bare = path.split('?')[0]!;
-  if (p.endpoints && !p.endpoints.some(e => (e.endsWith('*') ? bare.startsWith(e.slice(0, -1)) : bare === e))) return refuse<T>('endpoint not allowed');
+  if (!pathAllowed(p, bare)) return refuse<T>('endpoint not allowed');
   const json = (init.json ?? {}) as Record<string, any>;
   const method = init.method ?? (init.json !== undefined || init.body !== undefined ? 'POST' : 'GET');
   switch (conn.provider) {
@@ -242,6 +242,7 @@ function spritesFake<T>(method: string, path: string, init: { body?: BodyInit; j
   const s = load();
   const [bare, qs] = path.split('?');
   const q = new URLSearchParams(qs ?? '');
+  if (bare === '/v1/oauth/connections') return ok({ connections: Object.entries(CONNECTOR_POLICIES).map(([p, ap]) => ({ id: `conn_${p}`, provider: p, connection_type: 'api_key', access_policy: ap })) } as T);
   if (bare === '/v1/sprites' && method === 'POST') {
     if (failCreates > 0) { failCreates--; return { status: 422, ok: false, body: {} as T, raw: 'stand-in: this Sprite could not be started' }; }
     const name = (init.json as { name: string }).name;
@@ -269,6 +270,7 @@ function spritesFake<T>(method: string, path: string, init: { body?: BodyInit; j
     const file = join(dir, q.get('path')!);
     return existsSync(file) ? ok(readFileSync(file, 'utf8') as T) : { status: 404, ok: false, body: '' as T, raw: '' };
   }
+  if (sub === '/policy/network' && method === 'GET') return ok({ rules: (s.sprites[name]!.network as { rules?: NetworkRule[] } | undefined)?.rules ?? [] } as T);
   if (sub === '/policy/network') { s.sprites[name]!.network = init.json; save(s); return ok(init.json as T); }
   if (sub === '/exec') {
     const cmd = q.getAll('cmd');

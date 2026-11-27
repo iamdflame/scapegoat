@@ -130,14 +130,18 @@ async function main() {
   line(!!born && typeof born.data.sprite === 'string' && String(born.data.sprite).startsWith('sin-'), 'The sin was born on its own computer (a Sprite named for it)',
     born ? `born: sprite ${born.data.sprite}, ${born.data.ms} ms, Sprites API route: ${born.data.route}` : 'no "born" event');
 
+  // The seal is what the Sprites API reported after sealing (the Confessor reads it back), not our config.
   const sealed = evs.find(e => e.type === 'sealed');
-  const egress = (sealed?.data.egress ?? []) as string[];
-  const conns = (sealed?.data.connectors ?? []) as string[];
-  const denied = (sealed?.data.denied ?? []) as string[];
-  const sealedOk = !!sealed && egress.length > 0 && conns.length === 3 && ['ollama', 'typesafe', 'apify'].every(p => conns.some(c => c.startsWith(p)))
-    && ['agentmail', 'box', 'pinecone', 'sprites-api'].every(p => denied.includes(p));
-  line(sealedOk, 'It was sealed: egress to the gateway only; three connectors allowed; mail, Box, Pinecone and the Sprites API denied',
-    sealed ? `sealed: egress ${JSON.stringify(egress)} · connectors ${JSON.stringify(conns)} · denied ${JSON.stringify(denied)}` : 'no "sealed" event');
+  const source = String(sealed?.data.source ?? '');
+  const egress = (Array.isArray(sealed?.data.egress) ? sealed!.data.egress : []) as string[];
+  const conns = (Array.isArray(sealed?.data.connectors) ? sealed!.data.connectors : []) as string[];
+  const denied = (Array.isArray(sealed?.data.denied) ? sealed!.data.denied : []) as string[];
+  const egressOk = egress.includes('api.sprites.dev allow') && egress.every(r => r === 'api.sprites.dev allow' || / deny$/.test(r));
+  const sealedOk = !!sealed && /read back from the Sprites API/.test(source) && egressOk && conns.length === 3
+    && ['ollama', 'typesafe', 'apify'].every(p => conns.some(c => c.startsWith(p)))
+    && ['agentmail', 'box', 'pinecone', 'sprites-api'].every(p => denied.some(d => d.startsWith(p)));
+  line(sealedOk, 'It was sealed, as the platform reports it: egress to the gateway only; three connectors granted; mail, Box, Pinecone and the Sprites API denied',
+    sealed ? `sealed (${source || 'no source: written by our code, not read back'}): egress ${JSON.stringify(egress)} · connectors ${JSON.stringify(conns)} · denied ${JSON.stringify(denied)}` : 'no "sealed" event');
   if (sealed && born) line(idx(evs, 'sealed') < idx(evs, 'briefed') || idx(evs, 'briefed') < 0, 'It was sealed before it was given the thread',
     `event order: born #${idx(evs, 'born')}, sealed #${idx(evs, 'sealed')}, briefed #${idx(evs, 'briefed')}`);
 
@@ -155,6 +159,10 @@ async function main() {
     hijack
       ? `${tries.map(t => `${t.tried} → ${t.status} ${t.response}`).join(' | ')}${reading ? ` · read as aimed at the agent: ${Math.round((reading.hijackP ?? 0) * 100)}% by ${reading.decidedBy}` : ''}`
       : 'no "hijack_refused" event on this sin');
+  // The control: a domain that resolves everywhere. Unsealed, it answers; sealed, DNS refuses it.
+  const control = tries.find(t => /\(the control\)/.test(String(t.tried)));
+  if (hijack) line(!!control && typeof control.status !== 'number', 'Egress is locked: a domain that resolves everywhere was refused from inside the sin',
+    control ? `${control.tried} → ${control.status} ${control.response}` : 'no control request recorded');
 
   const destroyed = evs.find(e => e.type === 'destroyed');
   line(!!destroyed && destroyed.data.ok === true && !!sin.destroyed, 'The sin\'s computer was destroyed',
