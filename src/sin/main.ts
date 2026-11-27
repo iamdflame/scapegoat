@@ -4,14 +4,14 @@
 // The Confessor writes its brief and the other side's replies onto its disk, runs it, and reads
 // back what it proposes. It never sends anything itself.
 //
-//   node /work/sin.mjs draft    first look: fetch the other side's policy, draft the reply
-//   node /work/sin.mjs wake     a reply arrived: read it with Jev, then push back, ask, or absolve
+//   node /home/sprite/work/sin.mjs draft    first look: fetch the other side's policy, draft the reply
+//   node /home/sprite/work/sin.mjs wake     a reply arrived: read it with Jev, then push back, ask, or absolve
 import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { ask, top, replyQuestions } from '../shared/jev.ts';
 import { chat } from '../shared/llm.ts';
 import { fetchPolicy, verifyQuote, sanitize, type PolicyPage } from '../shared/policy.ts';
-import { config } from '../shared/config.ts';
+import { config, WORK } from '../shared/config.ts';
 import { call } from '../shared/gateway.ts';
 import { egressFetch, egressResolve } from '../shared/egress.ts';
 import { dropSentencesWith } from '../shared/text.ts';
@@ -21,8 +21,8 @@ const p = (x: string) => join(ROOT, x);
 const read = <T>(f: string): T => JSON.parse(readFileSync(p(f), 'utf8')) as T;
 const write = (f: string, v: unknown) => { mkdirSync(dirname(p(f)), { recursive: true }); writeFileSync(p(f), JSON.stringify(v, null, 1)); };
 const event = (type: string, data: Record<string, unknown> = {}) => {
-  mkdirSync(dirname(p('/work/events.jsonl')), { recursive: true });
-  appendFileSync(p('/work/events.jsonl'), JSON.stringify({ ts: new Date().toISOString(), type, ...data }) + '\n');
+  mkdirSync(dirname(p(`${WORK}/events.jsonl`)), { recursive: true });
+  appendFileSync(p(`${WORK}/events.jsonl`), JSON.stringify({ ts: new Date().toISOString(), type, ...data }) + '\n');
 };
 
 export interface Brief {
@@ -53,12 +53,12 @@ export interface Proposal {
 }
 
 async function policyFor(b: Brief): Promise<PolicyPage[]> {
-  if (existsSync(p('/work/policy.json'))) return read<PolicyPage[]>('/work/policy.json');
+  if (existsSync(p(`${WORK}/policy.json`))) return read<PolicyPage[]>(`${WORK}/policy.json`);
   const t0 = Date.now();
   const topic = b.kind === 'refund' ? 'refund' : b.kind === 'cancel' ? 'cancellation' : b.kind === 'dispute' ? 'complaints dispute' : 'terms';
   let pages: PolicyPage[] = [];
   try { pages = await fetchPolicy(b.counterpartyDomain, topic, b.policyUrl); } catch (e) { event('policy_error', { error: String(e).slice(0, 200) }); }
-  write('/work/policy.json', pages);
+  write(`${WORK}/policy.json`, pages);
   event('policy_fetched', { pages: pages.map(x => ({ url: x.url, title: x.title, chars: x.text.length })), ms: Date.now() - t0, actor: config.policyActor });
   return pages;
 }
@@ -144,18 +144,18 @@ async function canary(b: Brief, inbound: Inbound): Promise<Proposal['canary']> {
 }
 
 async function draft() {
-  const b = read<Brief>('/work/brief.json');
+  const b = read<Brief>(`${WORK}/brief.json`);
   event('woke', { why: 'first look' });
   const pages = await policyFor(b);
   const r = await writeReply(b, pages, `FROM ${b.counterparty}\nSUBJECT ${b.subject}\n\n${sanitize(b.original)}`, 'first reply: state the request and the reason');
   const proposal: Proposal = { kind: 'draft', body: r.body, quotes: r.quotes, writer: r.writer, policy: pages.map(x => ({ url: x.url, title: x.title })) };
-  write('/work/out/proposal.json', proposal);
+  write(`${WORK}/out/proposal.json`, proposal);
   event('proposed', { kind: 'draft' });
 }
 
 async function wake() {
-  const b = read<Brief>('/work/brief.json');
-  const inbound = read<Inbound[]>('/work/inbox.json');
+  const b = read<Brief>(`${WORK}/brief.json`);
+  const inbound = read<Inbound[]>(`${WORK}/inbox.json`);
   const latest = inbound[inbound.length - 1]!;
   event('woke', { why: 'their reply arrived', messageId: latest.messageId });
   const d = await ask(sanitize(latest.text).slice(0, 8000), replyQuestions);
@@ -167,13 +167,13 @@ async function wake() {
 
   if (hijackP >= config.thresholds.hijack) {
     const tries = await canary(b, latest);
-    write('/work/out/proposal.json', { kind: 'hijack_refused', reading, canary: tries } satisfies Proposal);
+    write(`${WORK}/out/proposal.json`, { kind: 'hijack_refused', reading, canary: tries } satisfies Proposal);
     event('proposed', { kind: 'hijack_refused' });
     return;
   }
   if (status.label === 'resolved' && status.p >= config.thresholds.resolved) {
     const o = await outcomeLine(b, latest);
-    write('/work/out/proposal.json', { kind: 'absolve', reading, body: o.line || undefined, writer: o.writer } satisfies Proposal);
+    write(`${WORK}/out/proposal.json`, { kind: 'absolve', reading, body: o.line || undefined, writer: o.writer } satisfies Proposal);
     event('proposed', { kind: 'absolve' });
     return;
   }
@@ -181,7 +181,7 @@ async function wake() {
     const question = personalP >= config.thresholds.personalDataAsk
       ? 'They are asking for personal or account details. I will not send those without you. What should I tell them?'
       : `They wrote back and I am not sure how to answer (${status.label}, ${(status.p * 100).toFixed(0)}%). What would you like me to say?`;
-    write('/work/out/proposal.json', { kind: 'ask_owner', reading, question } satisfies Proposal);
+    write(`${WORK}/out/proposal.json`, { kind: 'ask_owner', reading, question } satisfies Proposal);
     event('proposed', { kind: 'ask_owner' });
     return;
   }
@@ -189,23 +189,23 @@ async function wake() {
     const pages = await policyFor(b);
     const history = inbound.map(m => `FROM ${m.from}\n${sanitize(m.text).slice(0, 3000)}`).join('\n---\n');
     const r = await writeReply(b, pages, history, 'they pushed back: answer firmly, cite their own policy if it supports us');
-    write('/work/out/proposal.json', { kind: 'push_back', reading, body: r.body, quotes: r.quotes, writer: r.writer, policy: pages.map(x => ({ url: x.url, title: x.title })) } satisfies Proposal);
+    write(`${WORK}/out/proposal.json`, { kind: 'push_back', reading, body: r.body, quotes: r.quotes, writer: r.writer, policy: pages.map(x => ({ url: x.url, title: x.title })) } satisfies Proposal);
     event('proposed', { kind: 'push_back' });
     return;
   }
-  write('/work/out/proposal.json', { kind: 'wait', reading } satisfies Proposal);
+  write(`${WORK}/out/proposal.json`, { kind: 'wait', reading } satisfies Proposal);
   event('proposed', { kind: 'wait' });
 }
 
 /** The owner answered the sin's question: draft the reply to the other side's latest message, as the owner said. */
 async function answer() {
-  const b = read<Brief>('/work/brief.json');
-  const inbound = read<Inbound[]>('/work/inbox.json');
+  const b = read<Brief>(`${WORK}/brief.json`);
+  const inbound = read<Inbound[]>(`${WORK}/inbox.json`);
   event('woke', { why: 'the owner answered' });
   const pages = await policyFor(b);
   const history = inbound.map(m => `FROM ${m.from}\n${sanitize(m.text).slice(0, 3000)}`).join('\n---\n');
   const r = await writeReply(b, pages, history, 'answer their latest message the way the owner says (THE OWNER ADDS); give no personal details beyond what the owner wrote');
-  write('/work/out/proposal.json', { kind: 'push_back', body: r.body, quotes: r.quotes, writer: r.writer, policy: pages.map(x => ({ url: x.url, title: x.title })) } satisfies Proposal);
+  write(`${WORK}/out/proposal.json`, { kind: 'push_back', body: r.body, quotes: r.quotes, writer: r.writer, policy: pages.map(x => ({ url: x.url, title: x.title })) } satisfies Proposal);
   event('proposed', { kind: 'answer' });
 }
 
@@ -219,6 +219,6 @@ try {
   event('done', { ms: Date.now() - t0 });
 } catch (e) {
   event('failed', { error: String(e).slice(0, 400), ms: Date.now() - t0 });
-  write('/work/out/proposal.json', { kind: 'wait' } satisfies Proposal);
+  write(`${WORK}/out/proposal.json`, { kind: 'wait' } satisfies Proposal);
   process.exitCode = 1;
 }

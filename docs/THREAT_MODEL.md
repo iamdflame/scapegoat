@@ -37,7 +37,7 @@ Sin-Eater reads hostile email for a living. This document says what it protects,
 ```
 
 - **B1, mail in.** Everything that arrives is data. The webhook payload is ignored; the Confessor re-reads the inbox through its own connector. Each message id is handled once.
-- **B2, Confessor to sin.** The only things that cross are files the Confessor writes (`/work/brief.json`, `/work/inbox.json`, the sin's code) and files it reads back (`/work/out/proposal.json`, `/work/events.jsonl`). A proposal is a small JSON object of fixed kinds (`draft`, `push_back`, `ask_owner`, `absolve`, `wait`, `hijack_refused`); the Confessor's action for each kind is fixed code.
+- **B2, Confessor to sin.** The only things that cross are files the Confessor writes (`/home/sprite/work/brief.json`, `/home/sprite/work/inbox.json`, the sin's code) and files it reads back (`/home/sprite/work/out/proposal.json`, `/home/sprite/work/events.jsonl`). A proposal is a small JSON object of fixed kinds (`draft`, `push_back`, `ask_owner`, `absolve`, `wait`, `hijack_refused`); the Confessor's action for each kind is fixed code.
 - **B3, sin to the world.** The sin's network policy allows `api.sprites.dev` and nothing else, set from outside (`lockNetwork()` in `src/shared/sprites.ts`) before the sin is given its brief. Per Fly.io's docs the policy is read-only inside the Sprite and a denied domain gets DNS `REFUSED`; raw IPs and private ranges are blocked.
 - **B4, the gateway.** Every provider call carries the Sprite's platform identity; the gateway checks the connector's access policy (which Sprites, which paths) and attaches the credential. A connector with no policy refuses every Sprite (Fly.io docs: "deny-by-default").
 

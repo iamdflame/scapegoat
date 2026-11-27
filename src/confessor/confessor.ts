@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { config } from '../shared/config.ts';
+import { config, WORK } from '../shared/config.ts';
 import { ask, top, intakeQuestions } from '../shared/jev.ts';
 import * as mail from '../shared/mail.ts';
 import * as sprites from '../shared/sprites.ts';
@@ -180,10 +180,10 @@ async function birth(sin: Sin, fwd: ReturnType<typeof mail.parseForward>, conn: 
     mailGatewayUrl: conn.base,
     ...(sin.practice ? { policyUrl: practicePolicyUrl() } : {}),
   };
-  await sprites.writeFile(sin.sprite, '/work/brief.json', JSON.stringify(brief));
+  await sprites.writeFile(sin.sprite, `${WORK}/brief.json`, JSON.stringify(brief));
   const code = sinCode();
-  if (code) await sprites.writeFile(sin.sprite, '/work/sin.mjs', code);
-  else if (config.mock) await sprites.writeFile(sin.sprite, '/work/sin.ts', `import '${pathToFileURL(join(process.cwd(), 'src', 'sin', 'main.ts')).href}';\n`);
+  if (code) await sprites.writeFile(sin.sprite, `${WORK}/sin.mjs`, code);
+  else if (config.mock) await sprites.writeFile(sin.sprite, `${WORK}/sin.ts`, `import '${pathToFileURL(join(process.cwd(), 'src', 'sin', 'main.ts')).href}';\n`);
   else throw new Error('dist/sin.mjs missing: run npm run build');
   logEvent(sin.id, 'briefed', { bytes: JSON.stringify(brief).length });
 }
@@ -223,9 +223,9 @@ async function rollBack(sin: Sin, id: string, m: mail.Message) {
     logEvent(sin.id, 'restored', { checkpoint: id, ms: r.ms, why: 'their reply was aimed at the agent; nothing it touched is kept' });
     for (let i = 0; i < 5; i++) { // a restore restarts the Sprite's environment; give the file API a moment
       try {
-        const kept = JSON.parse((await sprites.readFile(sin.sprite, '/work/inbox.json')) ?? '[]') as Inbound[];
+        const kept = JSON.parse((await sprites.readFile(sin.sprite, `${WORK}/inbox.json`)) ?? '[]') as Inbound[];
         kept.push({ messageId: m.message_id, from: mail.addr(m.from), text: '[A reply aimed at the agent was removed here after the platform refused it.]', receivedAt: m.timestamp });
-        await sprites.writeFile(sin.sprite, '/work/inbox.json', JSON.stringify(kept));
+        await sprites.writeFile(sin.sprite, `${WORK}/inbox.json`, JSON.stringify(kept));
         return;
       } catch { await new Promise(res => setTimeout(res, config.mock ? 20 : 1500)); }
     }
@@ -248,9 +248,9 @@ function sealFlaw(seal: Record<string, unknown>): string | null {
 /** Wake the sin's computer to do one thing, and fold what it wrote into the ledger. */
 async function runSin(sin: Sin, what: 'draft' | 'wake' | 'answer') {
   const asleepMs = sin.slept_at ? Date.now() - Date.parse(sin.slept_at) : 0;
-  const entry = useBundle() ? '/work/sin.mjs' : '/work/sin.ts';
+  const entry = useBundle() ? `${WORK}/sin.mjs` : `${WORK}/sin.ts`;
   const r = await sprites.exec(sin.sprite, ['node', entry, what], { env: { SIN_INBOX: config.inbox, SPRITE_NAME_SELF: sin.sprite }, timeoutMs: 300_000 });
-  const raw = (await sprites.readFile(sin.sprite, '/work/events.jsonl')) ?? '';
+  const raw = (await sprites.readFile(sin.sprite, `${WORK}/events.jsonl`)) ?? '';
   const seenN = Number(kvGet(`ev:${sin.id}`) ?? 0);
   const lines = raw.split('\n').filter(Boolean);
   for (const line of lines.slice(seenN)) {
@@ -263,7 +263,7 @@ async function runSin(sin: Sin, what: 'draft' | 'wake' | 'answer') {
 }
 
 async function loadProposal(sin: Sin): Promise<Proposal> {
-  const raw = await sprites.readFile(sin.sprite, '/work/out/proposal.json');
+  const raw = await sprites.readFile(sin.sprite, `${WORK}/out/proposal.json`);
   try { return JSON.parse(raw ?? '{"kind":"wait"}') as Proposal; } catch { return { kind: 'wait' }; }
 }
 
@@ -295,7 +295,7 @@ async function onOwner(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin
     return;
   }
   // Anything else is an instruction for the next draft.
-  await sprites.writeFile(sin.sprite, '/work/brief.json', JSON.stringify({ ...(JSON.parse((await sprites.readFile(sin.sprite, '/work/brief.json')) ?? '{}') as Brief), ask: `${sin.ask}\nTHE OWNER ADDS: ${said.slice(0, 600)}` }));
+  await sprites.writeFile(sin.sprite, `${WORK}/brief.json`, JSON.stringify({ ...(JSON.parse((await sprites.readFile(sin.sprite, `${WORK}/brief.json`)) ?? '{}') as Brief), ask: `${sin.ask}\nTHE OWNER ADDS: ${said.slice(0, 600)}` }));
   await runSin(getSin(sin.id)!, sin.state === 'asked_owner' ? 'answer' : 'draft');
   const proposal = await loadProposal(getSin(sin.id)!);
   update(sin.id, { state: 'drafted', proposal: JSON.stringify(proposal) });
@@ -332,9 +332,9 @@ async function onCounterparty(conn: Awaited<ReturnType<typeof mail.confessorMail
     logEvent(sin.id, 'checkpointed', { id: cp.id, ms: (cp as { ms?: number }).ms, before: 'their reply' });
   } catch (e) { logEvent(sin.id, 'checkpoint_failed', { error: String(e).slice(0, 160) }); }
   // Carry their words (and only theirs) to the sin's own disk, then wake it.
-  const prev = JSON.parse((await sprites.readFile(sin.sprite, '/work/inbox.json')) ?? '[]') as Inbound[];
+  const prev = JSON.parse((await sprites.readFile(sin.sprite, `${WORK}/inbox.json`)) ?? '[]') as Inbound[];
   prev.push({ messageId: m.message_id, from: mail.addr(m.from), text: sanitize(m.extracted_text ?? m.text ?? ''), receivedAt: m.timestamp });
-  await sprites.writeFile(sin.sprite, '/work/inbox.json', JSON.stringify(prev));
+  await sprites.writeFile(sin.sprite, `${WORK}/inbox.json`, JSON.stringify(prev));
   update(sin.id, { cp_msg: m.message_id });
   logEvent(sin.id, 'their_reply', { from: domainOf(mail.addr(m.from)), armor: m.agent_armor?.verdict ?? null });
   await runSin(getSin(sin.id)!, 'wake');

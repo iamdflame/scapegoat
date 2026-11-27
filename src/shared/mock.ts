@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, renameSync, cpSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { config } from './config.ts';
+import { config, WORK } from './config.ts';
 import type { Connection, GatewayResponse } from './gateway.ts';
 import { CONFESSOR, CONNECTOR_POLICIES, grants, pathAllowed, egressAllows, type NetworkRule } from './policies.ts';
 
@@ -297,8 +297,8 @@ function spritesFake<T>(method: string, path: string, init: { body?: BodyInit; j
     const cmd = q.getAll('cmd');
     const env: Record<string, string> = { ...process.env as Record<string, string>, SIN_MOCK: '1', SPRITE_NAME_SELF: name, SIN_ROOT: dir, SIN_DATA_DIR: config.dataDir };
     for (const kv of q.getAll('env')) { const i = kv.indexOf('='); env[kv.slice(0, i)] = kv.slice(i + 1); }
-    // The sin's code lives at /work/sin.ts on its own disk; run it from there.
-    const args = cmd.slice(1).map(a => (a.startsWith('/work/') ? join(dir, a) : a));
+    // The sin's code lives in its work directory on its own disk; run it from there.
+    const args = cmd.slice(1).map(a => (a.startsWith(`${WORK}/`) ? join(dir, a) : a));
     const r = spawnSync(cmd[0] === 'node' ? process.execPath : cmd[0]!, args, { env, encoding: 'utf8', timeout: 120_000 });
     const frames = `\u0001${r.stdout ?? ''}${r.stderr ? `\u0002${r.stderr}` : ''}\u0003${String.fromCharCode(r.status ?? 1)}`;
     return ok(frames as T);

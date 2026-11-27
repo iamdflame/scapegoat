@@ -63,4 +63,8 @@ export const config = {
   },
 };
 
+/** Where a sin keeps its brief, its inbox, its events and its proposal, on its own disk. The home directory,
+ *  which Fly's docs give to you ("put your stuff here"), so the sin's own process can always write there. */
+export const WORK = '/home/sprite/work';
+
 export type Config = typeof config;

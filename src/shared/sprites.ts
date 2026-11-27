@@ -61,7 +61,7 @@ export async function destroy(name: string): Promise<{ ok: boolean; status: numb
 }
 
 export async function writeFile(name: string, path: string, content: string): Promise<void> {
-  const q = new URLSearchParams({ path, workingDir: '/', mode: '0644' });
+  const q = new URLSearchParams({ path, workingDir: '/', mode: '0644', mkdir: 'true' }); // a fresh Sprite has no /work yet
   const res = await api(`/v1/sprites/${enc(name)}/fs/write?${q}`, {
     method: 'PUT', body: content, headers: { 'content-type': 'application/octet-stream' },
   });
