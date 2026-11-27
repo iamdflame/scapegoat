@@ -231,9 +231,10 @@ function styledDraft(prompt: string): string | null {
 
 // ---- Apify (a fixture page for the practice company; nothing for anyone else) ----
 function apifyFake(body: Record<string, any>): unknown {
-  const q = String(body.query ?? '');
+  // Policy Finder takes { domain, topic, url }; RAG Web Browser (the old Actor) takes { query }.
+  const q = String(body.url ?? body.query ?? '');
   if (q.includes('/practice/overbook-air/refunds')) {
-    return [{ metadata: { url: q, title: 'Refunds | Overbook Air (practice)' }, markdown: '# Refunds\n\nIf we cancel your flight, you are entitled to a full refund to your original form of payment.\n\nRefunds are processed within 7 business days of approval.\n\nTravel vouchers may be offered as an alternative, but a voucher is never required in place of a refund when we cancel.' }];
+    return [{ metadata: { url: q, title: 'Refunds | Overbook Air (practice)' }, markdown: '## Refunds\nIf we cancel your flight, you are entitled to a full refund to your original form of payment.\nRefunds are processed within 7 business days of approval.\nTravel vouchers may be offered as an alternative, but a voucher is never required in place of a refund when we cancel.', topic: String(body.topic ?? 'refund'), onTopic: true, checks: { droppedAgentDirectedLines: 0, truncated: false, maxChars: Number(body.maxCharsPerPage ?? 6000), sameDomain: true } }];
   }
   return [];
 }

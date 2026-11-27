@@ -44,7 +44,8 @@ export const config = {
   /** Ollama's own System One decision models, used if TypeSafe is unavailable. */
   jevFallbackModels: (process.env.JEV_FALLBACK ?? 'clef').split(','),
   /** Apify Actor that fetches a counterparty's policy page as text. */
-  policyActor: process.env.POLICY_ACTOR ?? 'apify~rag-web-browser',
+  // Our own Actor, Policy Finder (actors/policy-finder): the counterparty's own policy, bounded and defanged.
+  policyActor: process.env.POLICY_ACTOR ?? 'maturer_quantity~policy-finder',
   /** Judges' lane. */
   quotaSinsPerDay: Number(process.env.QUOTA_SINS_PER_DAY ?? 5),
   quotaPracticePerDay: Number(process.env.QUOTA_PRACTICE_PER_DAY ?? 3),

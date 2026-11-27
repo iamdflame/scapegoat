@@ -1,0 +1,22 @@
+{
+  "actorSpecification": 1,
+  "fields": {},
+  "views": {
+    "overview": {
+      "title": "Policy passages",
+      "transformation": { "fields": ["metadata", "topic", "onTopic", "matched", "markdown", "checks", "fetchedAt"] },
+      "display": {
+        "component": "table",
+        "properties": {
+          "metadata": { "label": "Page (url, title)", "format": "object" },
+          "topic": { "label": "Topic", "format": "text" },
+          "onTopic": { "label": "On topic", "format": "boolean" },
+          "matched": { "label": "Words found", "format": "array" },
+          "markdown": { "label": "Policy text (defanged)", "format": "text" },
+          "checks": { "label": "Checks", "format": "object" },
+          "fetchedAt": { "label": "Fetched", "format": "date" }
+        }
+      }
+    }
+  }
+}

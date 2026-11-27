@@ -25,7 +25,7 @@ Sin-Eater reads hostile email for a living. This document says what it protects,
 | The other side (a company, a person) | **untrusted, possibly hostile** | write anything into the thread the sin reads |
 | Anyone on the internet | untrusted | email Sin-Eater's address; read the public pages, feed and practice ledgers; ask for practice sins; ring `/bell` and the webhook |
 | A forged sender | untrusted | send mail with someone else's `From:` (see residual risks) |
-| A publisher of a policy page | untrusted | put text on the page the Apify Actor fetches |
+| A publisher of a policy page | untrusted | put text on the page the Apify Actor fetches; hidden text and lines addressed to AI agents are dropped by the Actor, and the rest is data the writer may quote but never obey |
 | Model providers (Ollama Cloud, TypeSafe) | trusted to answer, not to be right | see the text they are asked about |
 | Fly.io (Sprites, gateway) | trusted platform | enforce access policies and network policies |
 | The operator | trusted | hold the token and keys on their machine; run setup and deploy |
@@ -50,7 +50,7 @@ From `POLICIES` in `scripts/setup.ts` and the network policies set in `src/share
 |---|---|---|---|
 | Ollama Cloud | name prefix `sin-`; endpoints `/v1/chat/completions`, `/v1/systemone` | yes, those two paths | yes, those two paths |
 | TypeSafe | name prefix `sin-`; endpoint `/v1/systemone` | yes | yes |
-| Apify | name prefix `sin-`; endpoint `/v2/acts/apify~rag-web-browser/run-sync-get-dataset-items` | yes, that Actor only | yes |
+| Apify | name prefix `sin-`; endpoint `/v2/acts/maturer_quantity~policy-finder/run-sync-get-dataset-items` (our Actor, `actors/policy-finder`) | yes, that Actor only | yes |
 | AgentMail | name prefix `sin-confessor` | **no** (403) | yes, every path |
 | Box | name prefix `sin-confessor` | **no** | yes |
 | Pinecone | name prefix `sin-confessor` | **no** | yes |

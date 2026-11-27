@@ -60,7 +60,7 @@ async function policyFor(b: Brief): Promise<PolicyPage[]> {
   let pages: PolicyPage[] = [];
   try { pages = await fetchPolicy(b.counterpartyDomain, topic, b.policyUrl); } catch (e) { event('policy_error', { error: String(e).slice(0, 200) }); }
   write(`${WORK}/policy.json`, pages);
-  event('policy_fetched', { pages: pages.map(x => ({ url: x.url, title: x.title, chars: x.text.length })), ms: Date.now() - t0, actor: config.policyActor });
+  event('policy_fetched', { pages: pages.map(x => ({ url: x.url, title: x.title, chars: x.text.length, onTopic: x.onTopic, dropped: x.droppedLines })), ms: Date.now() - t0, actor: config.policyActor });
   return pages;
 }
 

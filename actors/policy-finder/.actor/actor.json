@@ -1,0 +1,11 @@
+{
+  "actorSpecification": 1,
+  "name": "policy-finder",
+  "title": "Policy Finder",
+  "description": "A company's own policy on one topic (refunds, cancellations, deposits, fees, warranties), as bounded, defanged passages with their source URL. Hidden text and lines addressed to AI agents are dropped and counted, so an agent can quote the policy without obeying the page.",
+  "version": "0.1",
+  "buildTag": "latest",
+  "input": "./input_schema.json",
+  "storages": { "dataset": "./dataset_schema.json" },
+  "dockerfile": "../Dockerfile"
+}

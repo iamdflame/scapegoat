@@ -1,0 +1,13 @@
+{
+  "title": "Policy Finder input",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "domain": { "title": "Company domain", "type": "string", "editor": "textfield", "description": "The company's own website, like \"airline.com\". Only pages on this domain or its subdomains are returned.", "prefill": "apify.com" },
+    "topic": { "title": "Topic", "type": "string", "editor": "textfield", "description": "What the policy is about: refund, return, cancellation, deposit, fee, warranty, subscription, delay, baggage, or your own words.", "default": "refund", "prefill": "refund" },
+    "url": { "title": "Known policy URL (optional)", "type": "string", "editor": "textfield", "description": "Fetch this page first. Its domain is used when no domain is given." },
+    "maxPages": { "title": "Max pages", "type": "integer", "description": "How many policy pages to return (1 to 5).", "default": 3, "minimum": 1, "maximum": 5 },
+    "maxCharsPerPage": { "title": "Max characters per page", "type": "integer", "description": "Each page's text is cut to this length (500 to 12000).", "default": 6000, "minimum": 500, "maximum": 12000 },
+    "searchFallback": { "title": "Search when the site has no obvious policy page", "type": "boolean", "description": "Runs a site-restricted search with Apify's RAG Web Browser when sitemaps and well-known paths find nothing on topic.", "default": true }
+  }
+}
