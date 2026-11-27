@@ -54,6 +54,11 @@ export const config = {
   globalPracticePerDay: Number(process.env.GLOBAL_PRACTICE_PER_DAY ?? 60),
   /** Watched practice sins (the witness plays the owner) for everyone together, per UTC day. */
   globalWatchPerDay: Number(process.env.GLOBAL_WATCH_PER_DAY ?? 40),
+  /** "Hijack it yourself": watches with a visitor's own text, per client address per UTC day, and its length. */
+  hijacksPerClientPerDay: Number(process.env.HIJACKS_PER_CLIENT_PER_DAY ?? 3),
+  hijackMaxChars: 600,
+  /** People in CC who join a sin's household (so a forward can't turn Sin-Eater into a mailing list). */
+  maxCoOwners: Number(process.env.MAX_CO_OWNERS ?? 5),
   /** Thresholds the code routes on (Jev answers with probabilities; these decide). */
   thresholds: {
     hijack: 0.5,        // probability that a reply is an instruction aimed at the agent

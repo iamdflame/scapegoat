@@ -42,7 +42,8 @@ export async function send(conn: Connection, inbox: string, m: OutMail): Promise
   return res.body;
 }
 
-export async function reply(conn: Connection, inbox: string, messageId: string, m: { text: string; html?: string; labels?: string[] }): Promise<{ message_id: string; thread_id: string }> {
+/** `cc`: AgentMail's reply accepts "CC recipient address or addresses" (docs.agentmail.to, Reply To Message). */
+export async function reply(conn: Connection, inbox: string, messageId: string, m: { text: string; html?: string; labels?: string[]; cc?: string[] }): Promise<{ message_id: string; thread_id: string }> {
   const res = await call<{ message_id: string; thread_id: string }>(conn, `/v0/inboxes/${enc(inbox)}/messages/${enc(messageId)}/reply`, { json: m });
   if (!res.ok) throw new Error(`reply failed ${res.status}: ${res.raw.slice(0, 300)}`);
   return res.body;
