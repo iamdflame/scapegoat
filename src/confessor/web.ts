@@ -136,6 +136,7 @@ function story(s: SinStory): { k: string; t: string }[] {
       case 'answered_them': answered++; once('answered', '').t = answered > 1 ? `answered them ×${answered}` : 'answered them'; break;
       case 'held_for_owner': once('held', 'asked its owner'); break;
       case 'hijack_refused': once('hijack', 'hijack refused · 403'); break;
+      case 'restored': once('restored', 'disk rolled back'); break;
       case 'followed_up': once('followed', 'followed up'); break;
       case 'ran': { const ms = Number(e.data.asleepMs ?? 0); if (ms >= 60_000 && ms > slept) { slept = ms; once('slept', '').t = `slept ${dur(ms)}, free`; } break; }
       case 'absolved': once('absolved', 'absolved'); break;
@@ -265,11 +266,11 @@ ${footer()}`);
 const EVENT_WORDS: Record<string, string> = {
   briefed: 'the Confessor carried the thread onto its disk', told_owner: 'told you', owner_said: 'you replied', amen: 'you said AMEN',
   remembered: 'what worked was remembered', precedent: 'it looked for what worked before', precedent_unavailable: 'no precedent to hand',
-  followed_up: 'it followed up with them', waiting_quietly: 'it waited quietly', failed: 'its computer did not start cleanly', file_failed: 'the record could not be filed yet', remember_failed: 'the precedent could not be saved yet',
+  followed_up: 'it followed up with them', checkpointed: 'a checkpoint of its disk, before it read their reply', restored: 'its disk rolled back to that checkpoint: nothing their reply touched is kept', waiting_quietly: 'it waited quietly', failed: 'its computer did not start cleanly', file_failed: 'the record could not be filed yet', remember_failed: 'the precedent could not be saved yet',
   'sin:woke': 'it woke', 'sin:policy_fetched': 'it fetched their policy', 'sin:drafted': 'it drafted a reply', 'sin:read': 'Jev read their reply', 'sin:canary': 'it tried exactly what they asked, once',
   'sin:proposed': 'it proposed to the Confessor', 'sin:done': 'it finished and went quiet',
 };
-const EVENT_ICON: Record<string, string> = { ...FEED_ICON, briefed: 'box', told_owner: 'mail', owner_said: 'their_reply', amen: 'amen', remembered: 'read', 'sin:woke': 'ran', 'sin:policy_fetched': 'route', 'sin:drafted': 'answered_them', 'sin:read': 'read', 'sin:canary': 'hijack_refused', 'sin:proposed': 'sent', 'sin:done': 'moon' };
+const EVENT_ICON: Record<string, string> = { ...FEED_ICON, checkpointed: 'box', restored: 'route', briefed: 'box', told_owner: 'mail', owner_said: 'their_reply', amen: 'amen', remembered: 'read', 'sin:woke': 'ran', 'sin:policy_fetched': 'route', 'sin:drafted': 'answered_them', 'sin:read': 'read', 'sin:canary': 'hijack_refused', 'sin:proposed': 'sent', 'sin:done': 'moon' };
 const KEY_EVENTS = new Set(['eaten', 'amen', 'sent', 'born', 'sealed']);
 const STATE_WORDS: Record<string, string> = { born: 'Just born', drafted: 'Waiting for your AMEN', sent: 'Sent', waiting: 'Asleep until they reply', asked_owner: 'Needs you', absolved: 'Absolved', dropped: 'Dropped', failed: 'Did not start' };
 const STATE_ICON: Record<string, string> = { absolved: 'absolved', drafted: 'amen', waiting: 'moon', sent: 'sent', asked_owner: 'mail', dropped: 'destroyed', failed: 'destroyed', born: 'born' };
@@ -361,7 +362,7 @@ function trail(inner: Ev[]): string {
  *  arguments, questions, drafts, error texts or addresses taken from a message. */
 const PRIVATE_SAFE = new Set(['kind', 'p', 'decidedBy', 'model', 'ms', 'dread', 'practice', 'sprite', 'route', 'egress', 'connectors', 'denied', 'policy', 'source',
   'bytes', 'what', 'exit', 'asleepMs', 'attempt', 'as', 'chars', 'quotes', 'within', 'from', 'armor', 'box', 'id', 'ok', 'status', 'why', 'outcome', 'days',
-  'summarised', 'stage', 'afterDays', 'label', 'hijackP', 'personalDataP', 'writer', 'actor', 'count', 'skipped', 'canary', 'tries', 'pages', 'retried']);
+  'summarised', 'stage', 'afterDays', 'label', 'hijackP', 'personalDataP', 'writer', 'actor', 'count', 'skipped', 'canary', 'tries', 'pages', 'retried', 'checkpoint', 'before']);
 type Try = { tried?: unknown; status?: unknown; response?: unknown };
 /** The canary's tries for a private sin: the platform's answers stay, any address the hostile reply named is hidden. */
 const redactTries = (v: unknown) => Array.isArray(v) ? (v as Try[]).map(t => ({ tried: String(t.tried ?? '').replace(/https?:\/\/(?!api\.sprites\.dev)[^\s/]+/g, 'https://<the address they named>'), status: t.status, response: t.response })) : v;

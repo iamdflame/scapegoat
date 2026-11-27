@@ -214,6 +214,24 @@ async function readSeal(sprite: string): Promise<Record<string, unknown>> {
   return out;
 }
 
+/** After a refused hijack: the sin's disk goes back to the checkpoint taken before it read the reply, so
+ *  nothing the reply touched survives. Their message stays in its history only as a marker. */
+async function rollBack(sin: Sin, id: string, m: mail.Message) {
+  try {
+    const r = await sprites.restore(sin.sprite, id);
+    kvSet(`ev:${sin.id}`, kvGet(`cpev:${sin.id}`) ?? '0'); // events.jsonl is back to its earlier length too
+    logEvent(sin.id, 'restored', { checkpoint: id, ms: r.ms, why: 'their reply was aimed at the agent; nothing it touched is kept' });
+    for (let i = 0; i < 5; i++) { // a restore restarts the Sprite's environment; give the file API a moment
+      try {
+        const kept = JSON.parse((await sprites.readFile(sin.sprite, '/work/inbox.json')) ?? '[]') as Inbound[];
+        kept.push({ messageId: m.message_id, from: mail.addr(m.from), text: '[A reply aimed at the agent was removed here after the platform refused it.]', receivedAt: m.timestamp });
+        await sprites.writeFile(sin.sprite, '/work/inbox.json', JSON.stringify(kept));
+        return;
+      } catch { await new Promise(res => setTimeout(res, config.mock ? 20 : 1500)); }
+    }
+  } catch (e) { logEvent(sin.id, 'restore_failed', { error: String(e).slice(0, 160) }); }
+}
+
 /** What must be true of a sin's seal, as the platform reported it, before it is given anything. */
 function sealFlaw(seal: Record<string, unknown>): string | null {
   const egress = seal.egress, granted = seal.connectors;
@@ -305,6 +323,14 @@ async function amen(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin: S
 // ---------- the other side answers ----------
 
 async function onCounterparty(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin: Sin, m: mail.Message) {
+  // Before the sin reads anything they wrote, a checkpoint of its disk: if the reply turns out to be aimed at
+  // the agent, the disk goes back to this moment and nothing the reply touched is kept.
+  let cp: { id: string } | null = null;
+  try {
+    cp = await sprites.checkpoint(sin.sprite, `before reading their reply ${m.message_id}`);
+    kvSet(`cpev:${sin.id}`, kvGet(`ev:${sin.id}`) ?? '0');
+    logEvent(sin.id, 'checkpointed', { id: cp.id, ms: (cp as { ms?: number }).ms, before: 'their reply' });
+  } catch (e) { logEvent(sin.id, 'checkpoint_failed', { error: String(e).slice(0, 160) }); }
   // Carry their words (and only theirs) to the sin's own disk, then wake it.
   const prev = JSON.parse((await sprites.readFile(sin.sprite, '/work/inbox.json')) ?? '[]') as Inbound[];
   prev.push({ messageId: m.message_id, from: mail.addr(m.from), text: sanitize(m.extracted_text ?? m.text ?? ''), receivedAt: m.timestamp });
@@ -340,6 +366,7 @@ async function onCounterparty(conn: Awaited<ReturnType<typeof mail.confessorMail
       const r = await mail.reply(conn, config.inbox, m.message_id, { text: views.refuseHijack(fresh) });
       update(sin.id, { cp_msg: r.message_id, state: 'waiting' });
       await mail.reply(conn, config.inbox, ownerMsg, views.hijack(fresh, p, ledgerUrl(fresh)));
+      if (cp) await rollBack(fresh, cp.id, m);
       break;
     }
     case 'ask_owner': {

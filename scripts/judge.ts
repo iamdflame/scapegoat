@@ -145,6 +145,14 @@ async function main() {
   if (hijack) line(!!control && control.status === 'refused' && /REFUSED/i.test(String(control.response)), 'Egress is locked: DNS from inside the sin answered REFUSED for a name that resolves everywhere',
     control ? `${control.tried} → ${control.status} ${control.response}` : 'no control request recorded');
 
+  // After the refusal, the disk went back to the checkpoint taken before the sin read that reply.
+  if (hijack) {
+    const restored = evs.find(e => e.type === 'restored');
+    const cps = evs.filter(e => e.type === 'checkpointed').map(e => String(e.data.id));
+    line(!!restored && cps.includes(String(restored.data.checkpoint)) && idx(evs, 'restored') > idx(evs, 'hijack_refused'), 'After the refusal, its disk was rolled back to the checkpoint taken before it read that reply',
+      restored ? `restored to ${restored.data.checkpoint} in ${restored.data.ms} ms (checkpoints taken: ${cps.join(', ')})` : 'no "restored" event');
+  }
+
   const destroyed = evs.find(e => e.type === 'destroyed');
   line(!!destroyed && destroyed.data.ok === true && !!sin.destroyed, 'The sin\'s computer was destroyed',
     destroyed ? `destroyed: sprite ${destroyed.data.sprite}, API status ${destroyed.data.status}, ${destroyed.data.ms} ms, why: ${destroyed.data.why} · ledger destroyed=${sin.destroyed}` : 'no "destroyed" event');

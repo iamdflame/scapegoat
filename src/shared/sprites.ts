@@ -115,6 +115,35 @@ export async function lockNetwork(name: string): Promise<void> {
   if (!res.ok) throw new Error(`network policy ${name}: ${res.status} ${res.raw.slice(0, 200)}`);
 }
 
+/** The streamed NDJSON a checkpoint or restore answers with: its final "complete" line, or the error. */
+function streamEnd(raw: string): { ok: boolean; data: string } {
+  const lines = raw.split('\n').map(l => l.trim()).filter(Boolean).map(l => { try { return JSON.parse(l) as { type?: string; data?: string }; } catch { return { type: 'info', data: l }; } });
+  const err = lines.find(l => l.type === 'error');
+  if (err) return { ok: false, data: String(err.data ?? 'error') };
+  const done = [...lines].reverse().find(l => l.type === 'complete');
+  return done ? { ok: true, data: String(done.data ?? '') } : { ok: false, data: 'no completion line' };
+}
+
+/** A checkpoint of the Sprite's disk (copy-on-write, about a second): POST /v1/sprites/{name}/checkpoint. */
+export async function checkpoint(name: string, comment: string): Promise<{ id: string; ms: number }> {
+  const t0 = Date.now();
+  const res = await api(`/v1/sprites/${enc(name)}/checkpoint`, { json: { comment } });
+  const end = streamEnd(res.raw);
+  if (!res.ok || !end.ok) throw new Error(`checkpoint ${name}: ${res.status} ${end.data.slice(0, 200)}`);
+  const id = end.data.match(/\bv\d+\b/)?.[0];
+  if (!id) throw new Error(`checkpoint ${name}: no id in "${end.data.slice(0, 120)}"`);
+  return { id, ms: Date.now() - t0 };
+}
+
+/** Roll the Sprite's disk back to a checkpoint: POST /v1/sprites/{name}/checkpoints/{id}/restore. */
+export async function restore(name: string, id: string): Promise<{ ms: number; said: string }> {
+  const t0 = Date.now();
+  const res = await api(`/v1/sprites/${enc(name)}/checkpoints/${enc(id)}/restore`, { method: 'POST' });
+  const end = streamEnd(res.raw);
+  if (!res.ok || !end.ok) throw new Error(`restore ${name} ${id}: ${res.status} ${end.data.slice(0, 200)}`);
+  return { ms: Date.now() - t0, said: end.data.slice(0, 120) };
+}
+
 /** The network policy as the platform reports it (GET /v1/sprites/{name}/policy/network). */
 export async function networkPolicy(name: string): Promise<{ status: number; rules: NetworkRule[] | null; raw: string }> {
   const res = await api<{ rules?: NetworkRule[] }>(`/v1/sprites/${enc(name)}/policy/network`, { method: 'GET' });

@@ -2,7 +2,7 @@
 // It enforces the same access rules the real gateway does (which Sprite may use which connector,
 // and which paths), so the isolation can be tested on a laptop before it is shown on Fly.io.
 // State lives in data/mock/state.json so the Confessor and each sin (separate processes) share it.
-import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, renameSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, renameSync, cpSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { config } from './config.ts';
@@ -275,6 +275,21 @@ function spritesFake<T>(method: string, path: string, init: { body?: BodyInit; j
   if (sub === '/fs/read') {
     const file = join(dir, q.get('path')!);
     return existsSync(file) ? ok(readFileSync(file, 'utf8') as T) : { status: 404, ok: false, body: '' as T, raw: '' };
+  }
+  if (sub === '/checkpoint' && method === 'POST') {
+    const cps = join(root(), 'checkpoints', name);
+    mkdirSync(cps, { recursive: true });
+    const n = readdirSync(cps).length;
+    cpSync(dir, join(cps, `v${n}`), { recursive: true });
+    return ok([{ type: 'info', data: 'Creating checkpoint...' }, { type: 'complete', data: `Checkpoint v${n} created` }].map(l => JSON.stringify(l)).join('\n') as T);
+  }
+  const rs = sub.match(/^\/checkpoints\/(v\d+)\/restore$/);
+  if (rs && method === 'POST') {
+    const src = join(root(), 'checkpoints', name, rs[1]!);
+    if (!existsSync(src)) return { status: 404, ok: false, body: {} as T, raw: 'no such checkpoint' };
+    rmSync(dir, { recursive: true, force: true });
+    cpSync(src, dir, { recursive: true });
+    return ok([{ type: 'info', data: `Restoring to checkpoint ${rs[1]}...` }, { type: 'complete', data: `Restored to ${rs[1]}` }].map(l => JSON.stringify(l)).join('\n') as T);
   }
   if (sub === '/policy/network' && method === 'GET') return ok({ rules: (s.sprites[name]!.network as { rules?: NetworkRule[] } | undefined)?.rules ?? [] } as T);
   if (sub === '/policy/network') { s.sprites[name]!.network = init.json; save(s); return ok(init.json as T); }
