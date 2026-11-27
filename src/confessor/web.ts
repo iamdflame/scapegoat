@@ -243,6 +243,8 @@ export function how(): string {
     ['lock', 'No way out.', 'Its egress allows the Sprites gateway and nothing else; any other address is refused at DNS. The sin can\'t change that: the policy is set from outside.'],
     ['key', 'No keys.', 'Credentials live in the gateway and are attached on the way out. There is nothing on the computer to steal.'],
     ['amen', 'No sending.', 'A sin only proposes. The Confessor sends, and only within your AMEN.'],
+    ['sealed', 'Read back, not assumed.', 'After sealing, the Confessor reads the network policy and every connector\'s access policy back from the Sprites API. A sin whose seal is not exactly this is never given the thread.'],
+    ['box', 'Rolled back after an attack.', 'Before a sin reads anything the other side wrote, its disk is checkpointed. If the reply was aimed at the agent, after the refusal the disk goes back to that checkpoint, so nothing the reply touched survives.'],
     ['moon', 'Asleep for free.', 'Between replies the computer sleeps and costs nothing; a reply wakes it in under a second with its memory intact.'],
     ['destroyed', 'Destroyed when absolved.', 'The record goes to Box; the computer is deleted.'],
   ];
