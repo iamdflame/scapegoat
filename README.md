@@ -11,15 +11,18 @@
 Live at **{{LIVE_URL}}** (target: under two minutes to the first reply; to measure on the live deploy).
 
 1. **Your own sin.** Forward the email you've been avoiding to **`{{INBOX}}`** with one line on top saying what you want: *get my refund*, *say no kindly*, *cancel it*.
-2. **No sin handy?** On the first screen, enter your email under *Get a practice sin*. Overbook Air, our sparring airline (not a real airline, labelled as practice everywhere), emails you a refund denial. Forward it to `{{INBOX}}` with *get my refund*.
+2. **No sin handy?** On the first screen, enter your email under *No sin handy?*. Overbook Air, our sparring airline (not a real airline, labelled as practice everywhere), emails you a refund denial. Forward it to `{{INBOX}}` with *get my refund*.
+3. **Just watch.** On the first screen, click *watch one happen live*. Our witness, a third inbox we run, plays the owner: Overbook Air denies it a refund, it forwards the email and replies AMEN, and the page follows that sin's ledger live: born, sealed, the 403, destroyed. Real mail, a real Sprite, the real gateway; about a minute; no email of yours needed.
 
 What happens: you get **"I have eaten it."** with the draft it would send, quoting the other side's own policy. Reply **AMEN** and it sends, then handles their replies on its own computer. If they try to hijack it, the platform refuses with a 403 and you see the refusal. When it's done: **"Absolved."**, the record goes to Box and the computer is destroyed.
 
 Then check every claim yourself, no account needed:
 
 ```bash
-npm run judge -- {{LIVE_URL}}
+npm run judge -- {{LIVE_URL}} --seed
 ```
+
+`--seed` starts one watched practice sin first (the same *watch one happen live*), follows it to the end, then checks that sin.
 
 > **Status.** The whole arc runs locally against a stand-in for the Sprites gateway that enforces the same access rules, from the same table (`npm test`; or `npm run dev`, then `npm run judge -- http://localhost:8080 --seed`). The Fly.io deploy, the real connectors, and the accuracy numbers for Jev are **not yet live**; where this README describes them it says so.
 
@@ -93,7 +96,7 @@ npm run dev                                 # http://localhost:8080, against the
 npm run judge -- http://localhost:8080 --seed   # in another terminal: drive one practice arc, then check every claim
 ```
 
-`--seed` sends a practice sin, forwards it, replies AMEN and rings the doorbell until the arc ends, all through the mock's `/practice` and `/dev/inbound` routes (which exist only when `SIN_MOCK=1`). The judge then labels the target as a mock: it proves the flow and the rules, not Fly.io.
+`--seed` starts one watched practice sin (`POST /watch`: the witness plays the owner) and rings the doorbell until the arc ends; it works the same against the live URL. Against `npm run dev` the judge labels the target as a mock: it proves the flow and the rules, not Fly.io.
 
 The reply-reading eval: `node evals/run.ts --mock` exercises the harness (writes `docs/ACCURACY.mock.md`, labelled mock). With `TYPESAFE_API_KEY` and/or `OLLAMA_API_KEY` in `.env`, `node evals/run.ts` calls them directly and writes `docs/ACCURACY.md`; on a Sprite it goes through the gateway.
 
@@ -114,7 +117,7 @@ Box connects by OAuth in the Fly.io dashboard (Sprites → Connectors → Add �
 ## The judge command
 
 ```bash
-npm run judge -- {{LIVE_URL}}
+npm run judge -- {{LIVE_URL}} --seed      # or without --seed: check a practice sin already in the feed
 ```
 
 It reads only public endpoints (`/health`, `/api/stats`, `/api/feed`, `/api/sin/<id>`), picks a practice sin from the feed (or `--sin <id>`), and prints one PASS or FAIL line per claim with the evidence: born on its own Sprite; sealed, as the Sprites API reported it (egress, granted connectors, denied ones); sealed before it was given the thread; nothing sent before AMEN; a hijack refused with the gateway's HTTP 403, verbatim; egress locked (the control domain refused); the computer destroyed; the record filed in Box; absolved. It exits non-zero if anything fails.

@@ -115,7 +115,7 @@ async function ensureWebhook() {
   const list = await agentmail<{ webhooks?: { webhook_id: string; url: string }[] }>('/v0/webhooks');
   if (list.body?.webhooks?.some(w => w.url === url)) return console.log(`✓ webhook → ${url}`);
   if (check) return console.log('✗ webhook missing');
-  const r = await agentmail('/v0/webhooks', { json: { url, event_types: ['message.received'], inbox_ids: [state.inbox, state.practiceInbox] } });
+  const r = await agentmail('/v0/webhooks', { json: { url, event_types: ['message.received'], inbox_ids: [state.inbox, state.practiceInbox, state.witnessInbox].filter(Boolean) } });
   console.log(`${r.ok ? '✓' : '✗'} webhook → ${url} ${r.ok ? '' : r.raw.slice(0, 200)}`);
 }
 
@@ -129,6 +129,7 @@ await ensureSpritesApiConnector(existing);
 await ensurePineconeIndex(existing);
 await ensureInbox(['sineater', 'sin-eater', 'eat-my-sins', 'the-sin-eater'], 'Sin-Eater', 'inbox');
 await ensureInbox(['overbook-air', 'overbook-air-practice', 'overbookair'], 'Overbook Air (practice)', 'practiceInbox');
+await ensureInbox(['sin-eater-witness', 'witness', 'the-witness'], 'Sin-Eater witness (practice)', 'witnessInbox');
 await ensureWebhook();
 saveState(state);
 console.log(JSON.stringify(state, null, 2));

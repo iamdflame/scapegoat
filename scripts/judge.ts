@@ -3,8 +3,8 @@
 //   npm run judge -- [base-url] [--seed] [--sin <id>]
 //
 //   base-url   the Confessor to check (default http://localhost:8080)
-//   --seed     local mock server only: drive one practice arc first (practice sin → forward → AMEN →
-//              the other side's replies) the way test/e2e.mock.test.ts does, then check that sin
+//   --seed     start one watched practice sin first (POST /watch: the witness plays the owner, on a live
+//              deploy or a local one), follow it to the end, then check that sin
 //   --sin id   check this practice sin instead of picking one from the feed
 //
 // It reads only public endpoints (/health, /api/stats, /api/feed, /api/sin/<id>) and prints one
@@ -50,45 +50,26 @@ async function post<T>(path: string, json?: unknown): Promise<{ status: number; 
   return { status: res.status, body, raw };
 }
 
-// ---------- --seed: one practice arc against the local mock ----------
+// ---------- --seed: one watched practice sin, on any Confessor (live or local) ----------
+// POST /watch starts the same arc anyone can watch from the first screen: Overbook Air denies the witness
+// (a third inbox Sin-Eater runs) a refund, the witness forwards it and says AMEN, and the arc plays out with
+// real mail, a real Sprite and the real gateway. This only follows it, then checks that sin.
 
 async function seed(): Promise<string> {
-  const host = new URL(base).hostname;
-  if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(host)) throw new Error(`--seed only runs against a local mock server (got ${host})`);
-  const probe = await get<unknown[]>('/dev/outbox');
-  if (probe.status !== 200 || !Array.isArray(probe.body)) throw new Error('--seed needs a mock server: start one with npm run dev (it listens on http://localhost:8080; PORT=8090 npm run dev for another port)');
-
-  type Out = { to: string; from: string; subject: string; text: string; at: string };
-  const outbox = async () => ((await get<Out[]>('/dev/outbox')).body ?? []);
-  const judge = `judge-${Date.now().toString(36)}@example.com`;
-  console.log(`seed: asking Overbook Air (practice) for a refund denial to ${judge}`);
-  const pr = await post<{ ok: boolean; reason?: string }>(`/practice?email=${encodeURIComponent(judge)}`);
-  if (!pr.body?.ok) throw new Error(`/practice refused: ${pr.raw.slice(0, 200)}`);
-  const denial = (await outbox()).filter(m => m.to === judge).at(-1);
-  if (!denial) throw new Error('no practice denial in the mock outbox');
-  const inbox = denial.text.match(/Forward it to (\S+) with/)?.[1];
-  if (!inbox) throw new Error('could not find Sin-Eater\'s address in the practice email');
-
-  console.log(`seed: forwarding it to ${inbox} with "get my refund"`);
-  const fwd = await post<{ message_id: string; thread_id: string }>('/dev/inbound', {
-    from: `Judge Person <${judge}>`, to: inbox, subject: `Fwd: ${denial.subject}`,
-    text: `get my refund\n\n---------- Forwarded message ---------\nFrom: Overbook Air (practice) <${denial.from}>\nSubject: ${denial.subject}\n\n${denial.text}`,
-  });
-  if (!fwd.body?.thread_id) throw new Error(`/dev/inbound failed: ${fwd.raw.slice(0, 200)}`);
-  const eaten = (await outbox()).filter(m => m.to === judge).at(-1);
-  const id = eaten?.text.match(/\/s\/([0-9a-f]+)\?k=/)?.[1];
-  if (!eaten || !/^I have eaten it\./.test(eaten.text) || !id) throw new Error(`no "I have eaten it." reply: ${eaten?.text.slice(0, 200) ?? 'nothing'}`);
-  console.log(`seed: "I have eaten it." (sin ${id}); replying AMEN`);
-  await post('/dev/inbound', { from: judge, to: inbox, subject: `Re: ${eaten.subject}`, text: 'AMEN', thread: fwd.body.thread_id });
-
-  // The rest of the arc arrives as mail; ring the doorbell the way AgentMail's webhook does.
-  for (let i = 0; i < 120; i++) {
-    const s = await get<Ledger>(`/api/sin/${id}`);
-    if (s.body && ['absolved', 'dropped', 'failed'].includes(s.body.state)) { console.log(`seed: sin ${id} is ${s.body.state}\n`); return id; }
-    await post('/hooks/agentmail');
-    await sleep(500);
+  console.log('seed: starting a watched practice sin (POST /watch)');
+  const w = await post<{ ok: boolean; token?: string; booking?: string; reason?: string }>('/watch');
+  if (!w.body?.ok || !w.body.token) throw new Error(`/watch refused: ${w.raw.slice(0, 200)}`);
+  console.log(`seed: booking ${w.body.booking}; following it`);
+  let last = '';
+  for (let i = 0; i < 400; i++) {                     // up to ~6.5 minutes on a live deploy
+    const s = await get<{ sin: string | null; state: string }>(`/api/watch/${w.body.token}`);
+    const now = `${s.body?.sin ?? '-'} ${s.body?.state ?? s.status}`;
+    if (now !== last) { console.log(`seed: ${s.body?.sin ? `sin ${s.body.sin}` : 'no sin yet'}, ${s.body?.state ?? `HTTP ${s.status}`}`); last = now; }
+    if (s.body?.sin && ['absolved', 'dropped', 'failed'].includes(s.body.state)) { console.log(''); return s.body.sin; }
+    await post('/hooks/agentmail');                   // the doorbell AgentMail's webhook rings; harmless to ring again
+    await sleep(1000);
   }
-  throw new Error(`sin ${id} did not finish its arc within 60 s`);
+  throw new Error('the watched sin did not finish its arc in time');
 }
 
 // ---------- the checks ----------

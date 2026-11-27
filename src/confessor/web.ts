@@ -175,6 +175,7 @@ ${nav(true)}
       <div class="address">${icon('mail', 'i-mail')}<span class="label">Forward to</span><code id="addr">${esc(config.inbox)}</code><button class="btn btn-primary" type="button" data-copy="${esc(config.inbox)}" aria-label="Copy the address ${esc(config.inbox)}">${icon('copy', 'i-copy')}${icon('done', 'i-done')}<span>Copy</span></button></div>
       <p class="hint">Put one line on top, like <i>get my refund</i>. Nothing goes out until you reply AMEN.</p>
       <form class="practice" method="post" action="/practice"><label for="practice-email"><b>No sin handy?</b> A pretend airline will email you a practice one to forward.</label><div class="row"><input class="field" id="practice-email" type="email" name="email" required autocomplete="email" placeholder="Your email address"><button class="btn btn-secondary">Send me a practice sin</button></div></form>
+      <form class="watch" method="post" action="/watch"><button class="watch-btn" type="submit">${icon('eye')}<span>Or watch one happen live, right here</span></button><span class="watch-note">no email needed, about a minute</span></form>
     </div>
     <div class="hero-side">
       <div class="alcove">
@@ -273,7 +274,7 @@ const KEY_EVENTS = new Set(['eaten', 'amen', 'sent', 'born', 'sealed']);
 const STATE_WORDS: Record<string, string> = { born: 'Just born', drafted: 'Waiting for your AMEN', sent: 'Sent', waiting: 'Asleep until they reply', asked_owner: 'Needs you', absolved: 'Absolved', dropped: 'Dropped', failed: 'Did not start' };
 const STATE_ICON: Record<string, string> = { absolved: 'absolved', drafted: 'amen', waiting: 'moon', sent: 'sent', asked_owner: 'mail', dropped: 'destroyed', failed: 'destroyed', born: 'born' };
 
-export function ledger(sin: Sin, evs: Ev[], open: boolean): string {
+export function ledger(sin: Sin, evs: Ev[], open: boolean, live = false): string {
   const lampState: 'lit' | 'asleep' | 'out' = sin.destroyed || sin.state === 'absolved' || sin.state === 'dropped' || sin.state === 'failed' ? 'out' : sin.state === 'waiting' ? 'asleep' : 'lit';
   const lampWords = lampState === 'out' ? 'Its computer is gone.' : lampState === 'asleep' ? 'Asleep, costing nothing.' : 'Awake and sealed.';
   const time = (e: Ev) => `<time datetime="${esc(e.ts)}" title="${esc(e.ts.replace('T', ' ').slice(0, 19))}">${esc(e.ts.slice(11, 19))}</time>`;
@@ -321,6 +322,7 @@ ${head}${chips ? `<div class="chips">${chips}</div>` : ''}${tries.length ? `<div
   <header class="ledger-head"><h1><span>Sin <span class="sid">${esc(sin.id)}</span></span></h1>
     <div class="badges"><span class="state state-${esc(sin.state)}">${icon(STATE_ICON[sin.state] ?? 'dot')}${esc(STATE_WORDS[sin.state] ?? sin.state)}${(STATE_WORDS[sin.state] ?? '').toLowerCase() === sin.state ? '' : `<small>${esc(sin.state)}</small>`}</span>${sin.practice ? '<span class="tag">practice</span>' : ''}</div></header>
   ${open ? '' : `<p class="note private">${icon('eye')}<span>This is a real person's sin: what was said stays private. You see what happened.</span></p>`}
+  ${live && !['absolved', 'dropped', 'failed'].includes(sin.state) ? `<p class="note live-note" id="live" data-live="1"><span class="live">Live: this page follows the sin as it happens.</span></p>` : ''}
   <div class="ledger-grid">
     <aside class="relic" aria-label="The sin">
       <div class="alcove">${lantern(lampState, lampWords)}<code>${esc(sin.sprite)}</code><span class="status">${esc(lampWords)}</span></div>
@@ -405,6 +407,21 @@ export function practiceSent(r: { ok: boolean; reason?: string }, email: string)
     : `<h1>Not this time.</h1><p class="err">${esc(r.reason)}</p><div class="cta-row"><a class="btn btn-primary" href="/">Back</a></div>`}</div>
 <div class="alcove">${lantern(r.ok ? 'lit' : 'asleep')}</div></main>${footer()}`);
 }
+/** The first seconds of a watched sin: the witness hasn't forwarded the denial yet. Refreshes itself. */
+export function watchWaiting(booking: string): string {
+  const steps: [string, string][] = [
+    ['mail', 'Overbook Air, a pretend airline, denies our witness a refund.'],
+    ['their_reply', 'The witness forwards it to Sin-Eater with one line on top: get my refund.'],
+    ['born', 'Sin-Eater gives it a sealed computer of its own and drafts a reply.'],
+    ['amen', 'The witness replies AMEN. Then you watch the rest: the push-back, the hijack, the refund.'],
+  ];
+  return page('Watching a sin · Sin-Eater', `${nav()}<main class="wrap notice"><div><h1>The witness is on it.</h1>
+<p>Booking <code>${esc(booking)}</code>. This page moves to the sin's ledger as soon as Sin-Eater has eaten it, usually within a minute, and follows it live from there.</p>
+<ol class="steps">${steps.map(([, t], i) => `<li><span class="n">${i + 1}</span><span>${esc(t)}</span></li>`).join('')}</ol>
+<p class="watch-note">Real mail, a real Sprite, the real gateway. The witness is a third inbox we run that plays the owner.</p></div>
+<div class="alcove">${lantern('lit')}</div></main>${footer()}<meta http-equiv="refresh" content="2">`);
+}
+
 export function notFound(): string {
   return page('Not here · Sin-Eater', `${nav()}<main class="wrap notice"><div><h1>Nothing here.</h1><p>If you followed a ledger link, the sin may have been absolved and its page closed.</p><div class="cta-row"><a class="btn btn-primary" href="/">Back</a></div></div><div class="alcove">${lantern('out', 'A lantern, put out')}</div></main>${footer()}`);
 }

@@ -16,7 +16,7 @@ import * as box from '../shared/box.ts';
 import { db, logEvent, getSin, sinByCpThread, sinByOwnerThread, update, firstSight, unsee, bumpQuota, now, kvGet, kvSet, events, type Sin } from './db.ts';
 import type { Brief, Inbound, Proposal } from '../sin/main.ts';
 import * as views from './mailviews.ts';
-import { practiceTurn, practicePolicyUrl } from './practice.ts';
+import { practiceTurn, practicePolicyUrl, witnessTurn } from './practice.ts';
 import { grants } from '../shared/policies.ts';
 
 const SIN_BUNDLE = join(process.cwd(), 'dist', 'sin.mjs');
@@ -37,8 +37,10 @@ export function processInbox(): Promise<void> {
   running = (async () => {
     try {
       const conn = await mail.confessorMail();
-      for (const inbox of [config.inbox, config.practiceInbox]) {
-        const msgs = await mail.listMessages(conn, inbox, { limit: 50 });
+      for (const inbox of [config.inbox, config.practiceInbox, config.witnessInbox]) {
+        let msgs: mail.Message[];
+        try { msgs = await mail.listMessages(conn, inbox, { limit: 50 }); }
+        catch (e) { logEvent(null, 'sweep_error', { inbox, error: String(e).slice(0, 200) }); continue; } // one missing inbox never stops the others
         for (const m of msgs) {
           if (!m.labels.includes('received') || mail.addr(m.from) === config.inbox && inbox === config.inbox) continue;
           const key = `${inbox}:${m.message_id}`;
@@ -63,6 +65,7 @@ export function processInbox(): Promise<void> {
 
 async function route(conn: Awaited<ReturnType<typeof mail.confessorMail>>, inbox: string, m: mail.Message) {
   if (inbox === config.practiceInbox) return practiceTurn(conn, m);
+  if (inbox === config.witnessInbox) return witnessTurn(conn, m);
   const from = mail.addr(m.from);
   if (from === config.inbox || /mailer-daemon|postmaster|no-?reply@agentmail/i.test(from)) { logEvent(null, 'ignored', { reason: 'from ourselves or a mail daemon' }); return; }
   const cp = sinByCpThread(m.thread_id);
@@ -85,7 +88,8 @@ async function onIntake(conn: Awaited<ReturnType<typeof mail.confessorMail>>, m:
   const owner = mail.addr(m.from);
   const used = bumpQuota(owner, 'sins');
   const todayAll = bumpQuota('*', 'sins');
-  if (used > config.quotaSinsPerDay || todayAll > config.globalSinsPerDay) {
+  // The witness is capped where a watch starts (globalWatchPerDay), not as one sender.
+  if ((owner !== config.witnessInbox && used > config.quotaSinsPerDay) || todayAll > config.globalSinsPerDay) {
     await mail.reply(conn, config.inbox, m.message_id, views.quotaReached());
     logEvent(null, 'quota_refused', { owner: hash(owner) });
     return;

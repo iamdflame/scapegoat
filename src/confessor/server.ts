@@ -6,8 +6,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { config } from '../shared/config.ts';
 import { processInbox, bell } from './confessor.ts';
-import { getSin, events, recentEvents, recentSins, stats, kvGet, logEvent } from './db.ts';
-import { sendPracticeSin, POLICY_HTML_TEXT } from './practice.ts';
+import { getSin, events, recentEvents, recentSins, sinBySubject, stats, kvGet, logEvent } from './db.ts';
+import { sendPracticeSin, startWatch, watchBooking, POLICY_HTML_TEXT } from './practice.ts';
 import * as mail from '../shared/mail.ts';
 import * as pages from './web.ts';
 
@@ -21,7 +21,7 @@ app.get('/s/:id', c => {
   const sin = getSin(c.req.param('id'));
   if (!sin) return c.html(pages.notFound(), 404);
   const open = sin.practice === 1 || c.req.query('k') === sin.public_token;
-  return c.html(pages.ledger(sin, events(sin.id), open));
+  return c.html(pages.ledger(sin, events(sin.id), open, c.req.query('live') === '1'));
 });
 
 app.get('/api/stats', c => c.json(stats()));
@@ -55,6 +55,28 @@ app.post('/practice', async c => {
 });
 
 app.get('/practice/overbook-air/refunds', c => c.html(pages.practicePolicy(POLICY_HTML_TEXT)));
+
+// "Watch one now": the witness plays the owner; the page follows the sin live. Same arc as by email.
+app.post('/watch', async c => {
+  const r = await startWatch(await mail.confessorMail());
+  void processInbox(); // the witness's mail is already waiting
+  if ((c.req.header('accept') ?? '').includes('text/html')) return r.ok ? c.redirect(`/watch/${r.token}`, 303) : c.html(pages.practiceSent({ ok: false, reason: r.reason }, ''), 429);
+  return c.json(r, r.ok ? 200 : 429);
+});
+function watchState(token: string) {
+  const booking = watchBooking(token);
+  if (!booking) return null;
+  const sin = sinBySubject(booking);
+  return { token, booking, sin: sin?.id ?? null, state: sin?.state ?? 'waiting for the witness' };
+}
+app.get('/api/watch/:token', c => { const w = watchState(c.req.param('token')); return w ? c.json(w) : c.json({ error: 'no such watch' }, 404); });
+app.get('/watch/:token', c => {
+  const w = watchState(c.req.param('token'));
+  if (!w) return c.html(pages.notFound(), 404);
+  if (w.sin) return c.redirect(`/s/${w.sin}?live=1`, 303);
+  void processInbox();
+  return c.html(pages.watchWaiting(w.booking));
+});
 
 /** Health asserts outcomes: the inbox was swept recently and the ledger answers. */
 app.get('/health', c => {

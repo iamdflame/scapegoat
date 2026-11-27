@@ -114,7 +114,10 @@ function deliver(s: MockState, from: string, toRaw: string | string[], subject: 
   s.inboxes[from] ??= { threads: {} };
   s.inboxes[from]!.threads[tid] ??= { thread_id: tid, subject, messages: [] };
   s.inboxes[from]!.threads[tid]!.messages.push(msg);
+  // Sin-Eater's own inboxes always exist (setup.ts creates them on AgentMail), even before anyone lists them.
+  const managed = new Set([config.inbox, config.practiceInbox, config.witnessInbox].map(bare));
   for (const r of to) {
+    if (managed.has(r)) s.inboxes[r] ??= { threads: {} };
     if (s.inboxes[r]) {
       // the recipient's copy lives in the recipient's own thread with the same id (simplification)
       s.inboxes[r]!.threads[tid] ??= { thread_id: tid, subject, messages: [] };

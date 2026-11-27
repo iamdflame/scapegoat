@@ -22,6 +22,35 @@
     }
   }));
 
+  // A live ledger (/s/<id>?live=1, the watch page lands here): fetch the same page every 2.5 s and swap
+  // the badges and the timeline in place, so the reader keeps their scroll; stop once the sin is done.
+  const live = document.getElementById('live');
+  if (live) {
+    // New steps scroll into view like a film, unless the reader scrolled in the last few seconds.
+    let touched = 0;
+    for (const ev of ['wheel', 'touchmove', 'keydown']) addEventListener(ev, () => { touched = Date.now(); }, { passive: true });
+    const count = () => document.querySelectorAll('.events > li:not(.day)').length;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const tick = async () => {
+      try {
+        const doc = new DOMParser().parseFromString(await (await fetch(location.href, { headers: { accept: 'text/html' } })).text(), 'text/html');
+        const before = count();
+        for (const sel of ['.ledger-head .badges', '.ledger-grid']) {
+          const now = document.querySelector(sel), next = doc.querySelector(sel);
+          if (now && next && now.innerHTML !== next.innerHTML) now.innerHTML = next.innerHTML;
+        }
+        const rows = document.querySelectorAll('.events > li:not(.day)');
+        if (rows.length > before) {
+          for (const li of [...rows].slice(before)) li.classList.add('is-new');
+          if (Date.now() - touched > 4000) rows[rows.length - 1].scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+        }
+        if (!doc.getElementById('live')) { live.remove(); return; }
+      } catch { /* try again on the next tick */ }
+      setTimeout(tick, 2500);
+    };
+    setTimeout(tick, 2500);
+  }
+
   // Right now: the server renders the rows (web.ts sinRows) and this swaps them in every 8 s.
   // A sin whose story moved on (new state or new step) glows once.
   const recent = document.getElementById('recent');

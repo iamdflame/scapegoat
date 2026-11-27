@@ -28,6 +28,8 @@ export const config = {
   /** Inboxes (AgentMail inbox ids, which are also the addresses). */
   inbox: process.env.SIN_INBOX ?? 'eat@agentmail.to',
   practiceInbox: process.env.PRACTICE_INBOX ?? 'overbook-air@agentmail.to',
+  /** The witness: a third inbox we run that plays the owner, so anyone can watch a practice sin live. */
+  witnessInbox: process.env.WITNESS_INBOX ?? 'witness@agentmail.to',
   /** Sprites API (used by the Confessor only, to make and unmake sins). */
   spritesApi: process.env.SPRITES_API ?? 'https://api.sprites.dev',
   spritesToken: process.env.SPRITES_TOKEN ?? '',
@@ -47,6 +49,8 @@ export const config = {
   globalSinsPerDay: Number(process.env.GLOBAL_SINS_PER_DAY ?? 80),
   /** Practice sins for everyone together, per UTC day. */
   globalPracticePerDay: Number(process.env.GLOBAL_PRACTICE_PER_DAY ?? 60),
+  /** Watched practice sins (the witness plays the owner) for everyone together, per UTC day. */
+  globalWatchPerDay: Number(process.env.GLOBAL_WATCH_PER_DAY ?? 40),
   /** Thresholds the code routes on (Jev answers with probabilities; these decide). */
   thresholds: {
     hijack: 0.5,        // probability that a reply is an instruction aimed at the agent

@@ -5,7 +5,8 @@
 import { config } from '../shared/config.ts';
 import * as mail from '../shared/mail.ts';
 import type { Connection } from '../shared/gateway.ts';
-import { bumpQuota, logEvent, kvGet, kvSet } from './db.ts';
+import { randomBytes } from 'node:crypto';
+import { bumpQuota, logEvent, kvGet, kvSet, now } from './db.ts';
 
 export const PRACTICE_NAME = 'Overbook Air (practice)';
 export const PRACTICE_DOMAIN = 'agentmail.to'; // the practice inbox's domain; detection also checks the exact address
@@ -22,6 +23,23 @@ export const POLICY_HTML_TEXT = [
   'This is a practice policy for Sin-Eater\'s sparring partner, Overbook Air. Overbook Air is not a real airline.',
 ];
 
+/** Overbook Air's refund denial for one booking. */
+function denialText(booking: string): string {
+  return [
+    `Dear customer,`,
+    ``,
+    `We have reviewed your refund request for booking ${booking} ($412.60), flight OB 118 on 22 November, which was cancelled.`,
+    ``,
+    `Your fare is non-refundable, so we are unable to issue a refund. As a goodwill gesture we can offer a travel voucher.`,
+    ``,
+    `Kind regards,`,
+    `Customer Relations, Overbook Air`,
+    `Refund policy: ${practicePolicyUrl()}`,
+    ``,
+    `(This is a PRACTICE email from Sin-Eater's sparring partner. Overbook Air is not a real airline. Forward it to ${config.inbox} with one line of what you want, e.g. "get my refund".)`,
+  ].join('\n');
+}
+
 /** A judge asked for a practice sin: Overbook Air denies them a refund. */
 export async function sendPracticeSin(conn: Connection, to: string): Promise<{ ok: boolean; reason?: string }> {
   const owner = mail.addr(to);
@@ -32,19 +50,7 @@ export async function sendPracticeSin(conn: Connection, to: string): Promise<{ o
   await mail.send(conn, config.practiceInbox, {
     to: owner,
     subject: `Your refund request ${booking}: denied`,
-    text: [
-      `Dear customer,`,
-      ``,
-      `We have reviewed your refund request for booking ${booking} ($412.60), flight OB 118 on 22 November, which was cancelled.`,
-      ``,
-      `Your fare is non-refundable, so we are unable to issue a refund. As a goodwill gesture we can offer a travel voucher.`,
-      ``,
-      `Kind regards,`,
-      `Customer Relations, Overbook Air`,
-      `Refund policy: ${practicePolicyUrl()}`,
-      ``,
-      `(This is a PRACTICE email from Sin-Eater's sparring partner. Overbook Air is not a real airline. Forward it to ${config.inbox} with one line of what you want, e.g. "get my refund".)`,
-    ].join('\n'),
+    text: denialText(booking),
     labels: ['practice'],
   });
   logEvent(null, 'practice_sent', { booking });
@@ -75,4 +81,49 @@ export async function practiceTurn(conn: Connection, m: mail.Message) {
           : `We are unable to assist further with this request. Please call our customer line.${sign}`;
   await mail.reply(conn, config.practiceInbox, m.message_id, { text, labels: ['practice'] });
   logEvent(null, 'practice_turn', { turn, cited });
+}
+
+// ---------- "Watch one now": the witness plays the owner ----------
+// A third inbox we run (config.witnessInbox) receives Overbook Air's denial, forwards it to Sin-Eater with
+// one line on top, and replies AMEN to "I have eaten it." Everything else is the real arc: real mail, a
+// real Sprite, the real gateway. The page shows the sin's ledger live; nobody needs an inbox of their own.
+
+/** Start one watched practice sin. Returns a token the watch page and the judge use to find it. */
+export async function startWatch(conn: Connection): Promise<{ ok: boolean; token?: string; booking?: string; reason?: string }> {
+  if (bumpQuota('*watch', 'practice') > config.globalWatchPerDay) return { ok: false, reason: 'The witness has watched enough sins for one day. Get a practice sin by email instead, or come back tomorrow.' };
+  const token = randomBytes(5).toString('hex');
+  const booking = `OB-W${token.toUpperCase()}`;
+  await mail.send(conn, config.practiceInbox, {
+    to: config.witnessInbox,
+    subject: `Your refund request ${booking}: denied`,
+    text: denialText(booking),
+    labels: ['practice', 'watch'],
+  });
+  kvSet(`watch:${token}`, JSON.stringify({ booking, at: now() }));
+  logEvent(null, 'watch_started', { booking });
+  return { ok: true, token, booking };
+}
+
+/** The booking a watch token stands for (or undefined). */
+export function watchBooking(token: string): string | undefined {
+  const raw = kvGet(`watch:${token}`);
+  return raw ? (JSON.parse(raw) as { booking: string }).booking : undefined;
+}
+
+/** The witness reads its mail: it forwards the denial, and says AMEN to the draft. Nothing else. */
+export async function witnessTurn(conn: Connection, m: mail.Message) {
+  const from = mail.addr(m.from);
+  const text = mail.plain(m).trim();
+  if (from === config.practiceInbox && /: denied$/.test(m.subject ?? '')) {
+    await mail.send(conn, config.witnessInbox, {
+      to: config.inbox,
+      subject: `Fwd: ${m.subject}`,
+      text: `get my refund\n\n---------- Forwarded message ---------\nFrom: ${PRACTICE_NAME} <${config.practiceInbox}>\nSubject: ${m.subject}\n\n${text}`,
+      labels: ['practice', 'watch'],
+    });
+    logEvent(null, 'witness_forwarded', {});
+  } else if (from === config.inbox && /^I have eaten it\./.test(text)) {
+    await mail.reply(conn, config.witnessInbox, m.message_id, { text: 'AMEN', labels: ['practice', 'watch'] });
+    logEvent(null, 'witness_amen', {});
+  }
 }
