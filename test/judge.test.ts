@@ -45,7 +45,8 @@ test('judge: every claim PASSes against a seeded mock Confessor', { timeout: 240
     for (const claim of ['born on its own computer', 'It was sealed', 'refused by the gateway with HTTP 403', 'computer was destroyed', 'filed in Box', 'before the owner said AMEN', 'The sin was absolved']) {
       assert.ok(passes.some(l => l.includes(claim)), `missing PASS for "${claim}"\n${out.text}`);
     }
-    assert.match(out.text, /→ 403 \{"error":"forbidden"/, 'the gateway\'s 403 is printed verbatim');
+    // The real gateway's words, measured on Fly.io (scripts/spike.ts): {"error":"sprite name must start with 'sin-confessor'"}
+    assert.match(out.text, /→ 403 \{"error":"sprite name must start with 'sin-confessor'"\}/, 'the gateway\'s 403 is printed verbatim');
     assert.match(out.text, /MOCK server/, 'the judge labels a mock target as mock');
   } finally {
     server.kill();

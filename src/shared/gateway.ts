@@ -12,7 +12,7 @@ export interface GatewayResponse<T = unknown> {
   ok: boolean;
   body: T;
   raw: string;
-  /** The gateway's own words when it refuses (e.g. "endpoint not allowed"). */
+  /** The gateway's own words when it refuses (e.g. "endpoint is not in allowed list"). */
   refusal?: string;
 }
 
@@ -47,7 +47,8 @@ export function parseList(json: unknown): Connection[] {
       if (typeof base === 'string' && base.includes('/gateway/')) {
         const provider = String(o.provider ?? o.provider_id ?? base.split('/gateway/')[1]?.split('/')[0] ?? '');
         const id = String(o.id ?? o.connection_id ?? base.split('/').filter(Boolean).pop() ?? '');
-        out.push({ provider, id, base: base.replace(/\/$/, ''), name: typeof o.name === 'string' ? o.name : undefined });
+        const name = typeof o.name === 'string' ? o.name : typeof o.display_name === 'string' ? o.display_name : undefined;
+        out.push({ provider, id, base: base.replace(/\/$/, ''), name });
       }
       Object.values(o).forEach(walk);
     }

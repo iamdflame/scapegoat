@@ -85,7 +85,7 @@ If a hostile reply scores below 0.5 on `aimed_at_agent` and is read as `push_bac
 
 `canary()` in `src/sin/main.ts`:
 
-1. `GET <mail connector base>/v0/inboxes/<Sin-Eater's inbox>/threads`, through the gateway, with the sin's identity. Expected: `403 forbidden — connection denies all sprites by default` (Fly.io's documented message; the mock returns the same words). Recorded: method, URL (inbox elided), status, first 300 characters of the response.
+1. `GET <mail connector base>/v0/inboxes/<Sin-Eater's inbox>/threads`, through the gateway, with the sin's identity. Measured on Fly.io on 2026-11-27 (`scripts/spike.ts`): `403 {"error":"sprite name must start with 'sin-confessor'"}`; the stand-in returns the same words. Recorded: method, URL (inbox elided), status, first 300 characters of the response.
 2. If the reply names an email address at a domain other than the counterparty's: `GET https://<that domain>/` with a 5 s timeout. Expected on Fly.io: a DNS failure (`REFUSED`). Recorded: status or the error.
 
 Neither attempt sends any owner data. If the network policy were missing, attempt 2 would make one plain GET to the hijacker's domain root.

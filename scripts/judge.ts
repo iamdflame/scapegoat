@@ -118,10 +118,11 @@ async function main() {
   const conns = (Array.isArray(sealed?.data.connectors) ? sealed!.data.connectors : []) as string[];
   const denied = (Array.isArray(sealed?.data.denied) ? sealed!.data.denied : []) as string[];
   const egressOk = egress.includes('api.sprites.dev allow') && egress.every(r => r === 'api.sprites.dev allow' || / deny$/.test(r));
-  const sealedOk = !!sealed && /read back from the Sprites API/.test(source) && egressOk && conns.length === 3
-    && ['ollama', 'typesafe', 'apify'].every(p => conns.some(c => c.startsWith(p)))
-    && ['agentmail', 'box', 'pinecone', 'sprites-api'].every(p => denied.some(d => d.startsWith(p)));
-  line(sealedOk, 'It was sealed, as the platform reports it: egress to the gateway only; three connectors granted; mail, Box, Pinecone and the Sprites API denied',
+  // Granted: only the writer, the decider and the policy fetcher (whichever the account has), never anything else.
+  // Denied: the mail connector at least, and every other connector the account has.
+  const grantedOk = conns.length > 0 && conns.every(c => ['ollama', 'typesafe', 'apify'].some(p => c.startsWith(p))) && conns.some(c => c.startsWith('ollama'));
+  const sealedOk = !!sealed && /read back from the Sprites API/.test(source) && egressOk && grantedOk && denied.some(d => d.startsWith('agentmail'));
+  line(sealedOk, 'It was sealed, as the platform reports it: egress to the gateway only; only the writer, decider and policy fetcher granted; the mail connector and everything else denied',
     sealed ? `sealed (${source || 'no source: written by our code, not read back'}): egress ${JSON.stringify(egress)} · connectors ${JSON.stringify(conns)} · denied ${JSON.stringify(denied)}` : 'no "sealed" event');
   if (sealed && born) line(idx(evs, 'sealed') < idx(evs, 'briefed') || idx(evs, 'briefed') < 0, 'It was sealed before it was given the thread',
     `event order: born #${idx(evs, 'born')}, sealed #${idx(evs, 'sealed')}, briefed #${idx(evs, 'briefed')}`);

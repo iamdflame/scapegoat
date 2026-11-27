@@ -44,15 +44,15 @@ export function mockEgressAllowed(sprite: string, host: string): boolean {
   return egressAllows(rules, host);
 }
 
-const refuse = <T>(msg: string): GatewayResponse<T> => ({ status: 403, ok: false, body: { error: 'forbidden', message: msg } as T, raw: JSON.stringify({ error: 'forbidden', message: msg }), refusal: msg });
+const refuse = <T>(msg: string): GatewayResponse<T> => ({ status: 403, ok: false, body: { error: msg } as T, raw: JSON.stringify({ error: msg }), refusal: msg }); // the real gateway's 403 body: {"error": "<why>"}
 const ok = <T>(body: T, status = 200): GatewayResponse<T> => ({ status, ok: true, body, raw: typeof body === 'string' ? body : JSON.stringify(body) });
 
 export async function mockCall<T>(conn: Connection, path: string, init: { method?: string; json?: unknown; body?: BodyInit } = {}): Promise<GatewayResponse<T>> {
   const p = CONNECTOR_POLICIES[conn.provider];
   const me = self();
-  if (!p || !grants(p, me)) return refuse<T>('connection denies all sprites by default');
+  if (!p || !grants(p, me)) return refuse<T>(p?.name_prefix && !me.startsWith(p.name_prefix) ? `sprite name must start with '${p.name_prefix}'` : 'connection denies all sprites by default');
   const bare = path.split('?')[0]!;
-  if (!pathAllowed(p, bare)) return refuse<T>('endpoint not allowed');
+  if (!pathAllowed(p, bare)) return refuse<T>('endpoint is not in allowed list');
   const json = (init.json ?? {}) as Record<string, any>;
   const method = init.method ?? (init.json !== undefined || init.body !== undefined ? 'POST' : 'GET');
   switch (conn.provider) {

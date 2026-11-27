@@ -206,7 +206,7 @@ async function readSeal(sprite: string): Promise<Record<string, unknown>> {
   const conns = await sprites.connectorPolicies();
   if (conns.connections) {
     // A custom API connector reports its provider as custom_api; ours is the one named sprites-api.
-    const label = (c: { provider: string }) => (c.provider === 'custom_api' && JSON.stringify(c).includes('sprites-api') ? 'sprites-api' : c.provider);
+    const label = (c: { provider: string }) => { if (c.provider !== 'custom_api') return c.provider; const j = JSON.stringify(c).toLowerCase(); return j.includes('sprites-api') || j.includes('make and destroy sins') ? 'sprites-api' : j.includes('pinecone-index') || j.includes('precedent index') ? 'pinecone-index' : 'custom_api'; };
     const reach = conns.connections.map(c => ({ provider: label(c), ok: grants(c.access_policy, sprite), paths: c.access_policy?.allowed_endpoints?.join(', ') || 'every path' }));
     out.connectors = reach.filter(r => r.ok).map(r => `${r.provider}: ${r.paths}`);
     out.denied = reach.filter(r => !r.ok).map(r => r.provider);

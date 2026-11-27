@@ -51,7 +51,7 @@ test('practice arc: eaten, AMEN, push back, hijack refused by the gateway, absol
   // The canary: the sin tried to list every thread through the mail connector and the gateway said no.
   const refused = events(sin.id).find(e => e.type === 'hijack_refused')!;
   const tries = (refused.data.canary ?? []) as { tried: string; status: number | string; response: string }[];
-  assert.ok(tries.some(t => t.status === 403 && /denies all sprites/.test(t.response)), `gateway 403 recorded: ${JSON.stringify(tries)}`);
+  assert.ok(tries.some(t => t.status === 403 && /sprite name must start with 'sin-confessor'/.test(t.response)), `gateway 403 recorded: ${JSON.stringify(tries)}`);
 
   const final = db.prepare('SELECT * FROM sins WHERE id = ?').get(sin.id) as { state: string; destroyed: string | null; box_path: string | null };
   assert.equal(final.state, 'absolved');

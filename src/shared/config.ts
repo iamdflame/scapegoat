@@ -37,6 +37,9 @@ export const config = {
   sinPrefix: 'sin-',
   /** Models. Open models on Ollama Cloud write; Jev decides. */
   writerModels: (process.env.WRITER_MODELS ?? 'kimi-k3,glm-5.3,deepseek-v4.1-flash').split(','),
+  /** reasoning_effort for the writers (none|low|medium|high). Measured on Ollama Cloud: with none, all three
+   *  answer fully in about half the tokens; without it glm-5.3 spent a 600-token budget on reasoning. */
+  writerReasoning: process.env.WRITER_REASONING ?? 'none',
   jevModel: process.env.JEV_MODEL ?? 'jev-latest',
   /** Ollama's own System One decision models, used if TypeSafe is unavailable. */
   jevFallbackModels: (process.env.JEV_FALLBACK ?? 'clef').split(','),

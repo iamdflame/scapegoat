@@ -11,7 +11,7 @@ export async function chat(messages: ChatMessage[], opts: { temperature?: number
   for (const model of config.writerModels) {
     const res = await call<{ choices?: { message?: { content?: string } }[] }>(conn, '/v1/chat/completions', {
       json: {
-        model, messages, temperature: opts.temperature ?? 0.3, max_tokens: opts.maxTokens ?? 900, stream: false,
+        model, messages, temperature: opts.temperature ?? 0.3, max_tokens: opts.maxTokens ?? 900, stream: false, reasoning_effort: config.writerReasoning,
         ...(opts.json ? { response_format: { type: 'json_object' } } : {}),
       },
       timeoutMs: 90_000,
