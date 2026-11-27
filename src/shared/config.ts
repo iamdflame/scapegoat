@@ -41,6 +41,8 @@ export const config = {
   /** Judges' lane. */
   quotaSinsPerDay: Number(process.env.QUOTA_SINS_PER_DAY ?? 5),
   quotaPracticePerDay: Number(process.env.QUOTA_PRACTICE_PER_DAY ?? 3),
+  /** All sins, everyone together, per UTC day: the spend cap in sin form. */
+  globalSinsPerDay: Number(process.env.GLOBAL_SINS_PER_DAY ?? 80),
   spendCapUsdPerDay: Number(process.env.SPEND_CAP_USD_PER_DAY ?? 10),
   /** Thresholds the code routes on (Jev answers with probabilities; these decide). */
   thresholds: {

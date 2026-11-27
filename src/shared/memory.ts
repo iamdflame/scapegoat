@@ -32,7 +32,11 @@ export async function ensureIndex(): Promise<void> {
 
 const summary = (p: Omit<Precedent, 'id' | 'owner'>) => `${p.kind} with ${p.domain}: ${p.argument} → ${p.outcome}`;
 
+let ready: Promise<void> | null = null;
+const ensured = () => (ready ??= ensureIndex().catch(e => { ready = null; throw e; }));
+
 export async function remember(p: Precedent): Promise<void> {
+  await ensured();
   const conn = await connection('pinecone');
   const [values] = await embed([summary(p)], 'passage');
   const res = await call(conn, `/indexes/${INDEX}/vectors/upsert`, {
@@ -43,6 +47,7 @@ export async function remember(p: Precedent): Promise<void> {
 }
 
 export async function recall(owner: string, kind: string, domain: string, ask: string, k = 3): Promise<Precedent[]> {
+  await ensured();
   const conn = await connection('pinecone');
   const [vector] = await embed([`${kind} with ${domain}: ${ask}`], 'query');
   const res = await call<{ matches?: { id: string; score: number; metadata?: Record<string, unknown> }[] }>(conn, `/indexes/${INDEX}/query`, {

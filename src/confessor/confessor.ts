@@ -50,6 +50,8 @@ export function processInbox(): Promise<void> {
 
 async function route(conn: Awaited<ReturnType<typeof mail.confessorMail>>, inbox: string, m: mail.Message) {
   if (inbox === config.practiceInbox) return practiceTurn(conn, m);
+  const from = mail.addr(m.from);
+  if (from === config.inbox || /mailer-daemon|postmaster|no-?reply@agentmail/i.test(from)) { logEvent(null, 'ignored', { reason: 'from ourselves or a mail daemon' }); return; }
   const cp = sinByCpThread(m.thread_id);
   if (cp) return onCounterparty(conn, cp, m);
   const own = sinByOwnerThread(m.thread_id);
@@ -62,13 +64,14 @@ async function route(conn: Awaited<ReturnType<typeof mail.confessorMail>>, inbox
 async function onIntake(conn: Awaited<ReturnType<typeof mail.confessorMail>>, m: mail.Message) {
   const owner = mail.addr(m.from);
   const used = bumpQuota(owner, 'sins');
-  if (used > config.quotaSinsPerDay) {
+  const todayAll = bumpQuota('*', 'sins');
+  if (used > config.quotaSinsPerDay || todayAll > config.globalSinsPerDay) {
     await mail.reply(conn, config.inbox, m.message_id, views.quotaReached());
     logEvent(null, 'quota_refused', { owner: hash(owner) });
     return;
   }
   const fwd = mail.parseForward(m);
-  const d = await ask(sanitize(`${m.subject ?? ''}\n\n${m.text ?? ''}`).slice(0, 8000), intakeQuestions);
+  const d = await ask(sanitize(`${m.subject ?? ''}\n\n${mail.plain(m)}`).slice(0, 8000), intakeQuestions);
   const isFwd = d.answers.is_forward?.noul ?? 0;
   if (isFwd < config.thresholds.isSin || !fwd.from) {
     await mail.reply(conn, config.inbox, m.message_id, views.notAForward());

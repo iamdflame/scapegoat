@@ -81,8 +81,15 @@ export function addr(s: string | undefined): string {
 }
 
 /** Best-effort parse of a forwarded email: the original sender, subject and body. */
+/** Plain text of a message, falling back to its HTML with tags stripped. */
+export function plain(m: Pick<Message, 'text' | 'html' | 'extracted_text'>): string {
+  if (m.text && m.text.trim()) return m.text;
+  if (m.html) return m.html.replace(/<(br|\/p|\/div|\/tr|\/h\d)[^>]*>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/[ \t]+/g, ' ').replace(/\n\s*\n\s*\n+/g, '\n\n');
+  return m.extracted_text ?? '';
+}
+
 export function parseForward(m: Message): { from?: string; subject?: string; body: string; ask: string } {
-  const text = (m.text ?? m.extracted_text ?? '').replace(/\r/g, '');
+  const text = plain(m).replace(/\r/g, '');
   const marker = text.search(/^-{2,}\s*Forwarded message\s*-{2,}|^Begin forwarded message:|^-----Original Message-----|^From: .+$/im);
   const ask = (marker > 0 ? text.slice(0, marker) : (m.extracted_text ?? '')).trim().split('\n').filter(l => !/^>/.test(l)).join('\n').trim();
   const fwd = marker >= 0 ? text.slice(marker) : text;
