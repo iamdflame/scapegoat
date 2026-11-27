@@ -386,8 +386,8 @@ function summary(e: Ev, open: boolean): [string, string][] {
   return parts;
 }
 
-export function ledgerJson(sin: Sin, evs: Ev[], open: boolean) {
-  return { id: sin.id, state: sin.state, practice: !!sin.practice, sprite: sin.sprite, destroyed: sin.destroyed, kind: sin.kind, kind_p: sin.kind_p, decided_by: sin.decided_by,
+export function ledgerJson(sin: Sin, evs: Ev[], open: boolean, draft?: string) {
+  return { id: sin.id, draft: open && draft ? JSON.parse(draft) as { body: string; quotes: { text: string; url: string }[] } : undefined, state: sin.state, practice: !!sin.practice, sprite: sin.sprite, destroyed: sin.destroyed, kind: sin.kind, kind_p: sin.kind_p, decided_by: sin.decided_by,
     counterparty: open ? sin.counterparty : sin.counterparty_domain, ask: open ? sin.ask : undefined, outcome: open || sin.state !== 'absolved' ? sin.outcome : 'resolved', box_path: sin.box_path,
     events: evs.map(e => ({ ts: e.ts, type: e.type, data: shown(e.data, open) })) };
 }

@@ -21,7 +21,18 @@ app.get('/s/:id', c => {
   const sin = getSin(c.req.param('id'));
   if (!sin) return c.html(pages.notFound(), 404);
   const open = sin.practice === 1 || c.req.query('k') === sin.public_token;
-  return c.html(pages.ledger(sin, events(sin.id), open, c.req.query('live') === '1'));
+  // ?upto=N: a practice ledger as it stood after its first N events (the demo video walks through it).
+  const upto = sin.practice ? Number(c.req.query('upto') ?? 0) : 0;
+  const evs = events(sin.id);
+  if (upto > 0) {
+    // The sin as it stood then: its state, lamp and record follow the events shown, not today's row.
+    const shownEvs = evs.slice(0, upto);
+    const has = (t: string) => shownEvs.some(e => e.type === t);
+    const then = { ...sin, state: (has('absolved') ? 'absolved' : has('amen') ? 'waiting' : has('told_owner') ? 'drafted' : 'born') as typeof sin.state,
+      destroyed: has('destroyed') ? sin.destroyed : null, outcome: has('absolved') ? sin.outcome : null, box_path: has('filed') ? sin.box_path : null };
+    return c.html(pages.ledger(then, shownEvs, open, false));
+  }
+  return c.html(pages.ledger(sin, evs, open, c.req.query('live') === '1'));
 });
 
 app.get('/api/stats', c => c.json(stats()));
@@ -32,7 +43,7 @@ app.get('/api/sin/:id', c => {
   const sin = getSin(c.req.param('id'));
   if (!sin) return c.json({ error: 'no such sin' }, 404);
   const open = sin.practice === 1 || c.req.query('k') === sin.public_token;
-  return c.json(pages.ledgerJson(sin, events(sin.id), open));
+  return c.json(pages.ledgerJson(sin, events(sin.id), open, open ? kvGet(`draft:${sin.id}`) : undefined));
 });
 
 // AgentMail's webhook is only a doorbell: we never trust its payload, we re-read the inbox.

@@ -133,6 +133,7 @@ async function bringToLife(sin: Sin, fwd: ReturnType<typeof mail.parseForward>, 
     await runSin(sin, 'draft');
     const proposal = await loadProposal(getSin(sin.id)!);
     update(sin.id, { state: 'drafted', proposal: JSON.stringify(proposal), destroyed: null });
+    kvSet(`draft:${sin.id}`, JSON.stringify({ body: proposal.body ?? '', quotes: proposal.quotes ?? [] }));
     await mail.reply(conn, config.inbox, ownerMsg, views.eaten(getSin(sin.id)!, proposal, ledgerUrl(sin), false, precedentFor(sin), !!kvGet(`noreply:${sin.id}`)));
     logEvent(sin.id, 'told_owner', { what: 'I have eaten it', attempt });
     return true;
