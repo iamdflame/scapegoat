@@ -2,7 +2,7 @@
 // It enforces the same access rules the real gateway does (which Sprite may use which connector,
 // and which paths), so the isolation can be tested on a laptop before it is shown on Fly.io.
 // State lives in data/mock/state.json so the Confessor and each sin (separate processes) share it.
-import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, renameSync, cpSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, rmSync, renameSync, cpSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { config, WORK } from './config.ts';
@@ -21,7 +21,10 @@ interface MockState {
   sprites: Record<string, { created: string; network?: unknown; destroyed?: string }>;
   vectors: Record<string, { id: string; values: number[]; metadata: Record<string, unknown> }[]>;
   outbox: { to: string; from: string; subject: string; text: string; at: string }[];
+  box?: MockBox;
 }
+/** Box as a tree: folders (with an optional shared link) and files, by id; folder "0" is the root. */
+interface MockBox { folders: Record<string, { name: string; parent: string; shared?: { url: string; access: string } }>; files: Record<string, { name: string; parent: string; content: string }> }
 interface MockThread { thread_id: string; subject: string; messages: MockMessage[] }
 interface MockMessage { message_id: string; thread_id: string; inbox_id: string; from: string; to: string[]; subject: string; text: string; html?: string; extracted_text?: string; labels: string[]; timestamp: string; in_reply_to?: string }
 
@@ -62,7 +65,7 @@ export async function mockCall<T>(conn: Connection, path: string, init: { method
     case 'apify': return ok(apifyFake(json) as T);
     case 'pinecone':
     case 'pinecone-index': return pineconeFake<T>(bare, json);
-    case 'box': return boxFake<T>(bare, init);
+    case 'box': return boxFake<T>(method, bare, init);
     case 'sprites-api': return spritesFake<T>(method, path, init);
     default: return refuse<T>('unknown provider');
   }
@@ -189,10 +192,37 @@ function ollamaFake(body: Record<string, any>): unknown {
     const pick = sentences.find(s => /approved|agreed|refund|cancel|confirm/i.test(s)) ?? sentences[0] ?? '';
     return { model: 'mock-writer', choices: [{ message: { role: 'assistant', content: pick.replace(/^Under our refund policy, because we cancelled your flight, /i, '').replace(/^./, c => c.toUpperCase()) } }] };
   }
+  if (wantsJson && /^You write one email/.test(system)) {
+    // The writer's prompts, kept so tests can see what it was given (the owner's standing preferences).
+    mkdirSync(root(), { recursive: true });
+    appendFileSync(writerLog(), JSON.stringify({ system, user: last }) + '\n');
+    const styled = styledDraft(last);
+    if (styled) return { model: 'mock-writer', choices: [{ message: { role: 'assistant', content: JSON.stringify({ body: styled, quotes: [PRACTICE_QUOTE] }) } }] };
+  }
   const text = wantsJson
     ? JSON.stringify({ body: 'Hello,\n\nI am writing about the refund for my cancelled booking. Your own policy says: "If we cancel your flight, you are entitled to a full refund to your original form of payment." My flight was cancelled by you, so I am asking for a full refund to my original payment method within 7 days.\n\nThank you,', quotes: ['If we cancel your flight, you are entitled to a full refund to your original form of payment.'] })
     : `Hello,\n\nThank you for your reply. ${/policy/i.test(last) ? 'Your own policy is clear on this point.' : ''} I am asking again for a full refund to my original form of payment.\n\nThank you,`;
   return { model: 'mock-writer', choices: [{ message: { role: 'assistant', content: text } }] };
+}
+
+const PRACTICE_QUOTE = 'If we cancel your flight, you are entitled to a full refund to your original form of payment.';
+const writerLog = () => join(root(), 'writer.jsonl');
+/** Tests: every prompt the stand-in writer was given, oldest first. */
+export function mockWriterPrompts(): { system: string; user: string }[] {
+  return existsSync(writerLog()) ? readFileSync(writerLog(), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l) as { system: string; user: string }) : [];
+}
+/** The stand-in writer follows the owner's words the way a model would, for the two instructions tests use:
+ *  "shorter" gives a short draft, "booking number" puts the booking from the thread in it. It reads them
+ *  from THE OWNER ADDS (this edit) and THE OWNER'S STANDING PREFERENCES (earlier edits). */
+function styledDraft(prompt: string): string | null {
+  const adds = [...prompt.matchAll(/THE OWNER ADDS: ([^\n]*)/g)].map(m => m[1]!);
+  const prefs = (prompt.match(/THE OWNER'S STANDING PREFERENCES:\n((?:- [^\n]*\n?)+)/)?.[1] ?? '').split('\n').map(l => l.replace(/^- /, '')).filter(Boolean);
+  const asks = [...adds, ...prefs].join(' ').toLowerCase();
+  const shorter = /\bshort(er)?\b|\bbrief(er)?\b/.test(asks), booking = /booking (number|reference)/.test(asks);
+  if (!shorter && !booking) return null;
+  const thread = prompt.split('THE THREAD SO FAR:')[1] ?? '';
+  const ref = thread.match(/\bbooking\s+(?:number\s+|no\.?\s+|#\s*)?([A-Z]{2,}-?\d{3,})/i)?.[1];
+  return `Hello,\n\n${booking && ref ? `Booking ${ref}: ` : ''}your own policy says: "${PRACTICE_QUOTE}" You cancelled my flight, so please refund it in full to my original payment method.\n\nThank you,`;
 }
 
 // ---- Apify (a fixture page for the practice company; nothing for anyone else) ----
@@ -207,35 +237,112 @@ function apifyFake(body: Record<string, any>): unknown {
 // ---- Pinecone (bag-of-words vectors) ----
 function bow(t: string): number[] { const v = new Array(64).fill(0); for (const w of t.toLowerCase().split(/\W+/)) if (w) v[[...w].reduce((a, c) => a + c.charCodeAt(0), 0) % 64] += 1; return v; }
 function cos(a: number[], b: number[]) { let d = 0, x = 0, y = 0; a.forEach((ai, i) => { d += ai * (b[i] ?? 0); x += ai * ai; y += (b[i] ?? 0) ** 2; }); return d / (Math.sqrt(x * y) || 1); }
+/** Pinecone's metadata filter, for the operators this code uses: a bare value, $eq and $ne. */
+function metaMatches(meta: Record<string, unknown>, filter?: Record<string, unknown>): boolean {
+  return Object.entries(filter ?? {}).every(([k, cond]) => {
+    if (cond && typeof cond === 'object') {
+      const c = cond as { $eq?: unknown; $ne?: unknown };
+      return ('$eq' in c ? meta[k] === c.$eq : true) && ('$ne' in c ? meta[k] !== c.$ne : true);
+    }
+    return meta[k] === cond;
+  });
+}
 function pineconeFake<T>(path: string, json: Record<string, any>): GatewayResponse<T> {
   const s = load();
   if (path === '/embed') return ok({ data: (json.inputs ?? []).map((i: any) => ({ values: bow(i.text) })) } as T);
   if (path === '/indexes') return ok({ indexes: [{ name: 'sin-eater-precedent', host: 'sin-eater-precedent-stand-in.svc.pinecone.io' }] } as T);
-  if (path === '/vectors/upsert') { (s.vectors[json.namespace] ??= []).push(...json.vectors); save(s); return ok({ upsertedCount: json.vectors.length } as T); }
+  if (path === '/vectors/upsert') {
+    // An upsert replaces a vector with the same id, as Pinecone's does.
+    const list = (s.vectors[json.namespace] ??= []);
+    for (const v of json.vectors) { const i = list.findIndex(x => x.id === v.id); if (i >= 0) list[i] = v; else list.push(v); }
+    save(s); return ok({ upsertedCount: json.vectors.length } as T);
+  }
   if (path === '/query') {
-    const list = s.vectors[json.namespace] ?? [];
+    const list = (s.vectors[json.namespace] ?? []).filter(v => metaMatches(v.metadata, json.filter));
     const matches = list.map(v => ({ id: v.id, score: cos(json.vector, v.values), metadata: v.metadata })).sort((a, b) => b.score - a.score).slice(0, json.topK ?? 3);
     return ok({ matches } as T);
   }
   return ok({} as T);
 }
 
-// ---- Box (files on disk) ----
-function boxFake<T>(path: string, init: { body?: BodyInit; json?: unknown }): GatewayResponse<T> {
-  const share = path.match(/^\/2\.0\/files\/([^/?]+)$/);
-  if (share && (init.json as { shared_link?: unknown } | undefined)?.shared_link) return ok({ shared_link: { url: `https://app.box.com/s/stand-in-${share[1]}`, access: 'open' } } as T);
-  if (path.startsWith('/2.0/folders') && path.includes('/items')) return ok({ entries: [] } as T);
-  if (path === '/2.0/folders') return ok({ id: `fold_${Date.now()}` } as T);
-  if (path === '/upload/files/content') {
-    const dir = join(root(), 'box'); mkdirSync(dir, { recursive: true });
-    const fid = `file_${Date.now()}`;
-    const form = init.body as FormData;
-    const attrs = JSON.parse(String(form.get('attributes') ?? '{}')) as { name?: string };
-    const blob = form.get('file') as Blob | null;
-    void blob?.text().then(t => writeFileSync(join(dir, `${fid}-${attrs.name ?? 'record.md'}`), t));
-    return ok({ entries: [{ id: fid }] } as T, 201);
+// ---- Box (a folder tree in state.json, each file mirrored on disk under data/mock/box/) ----
+// Modelled on developer.box.com/reference: GET /2.0/folders/{id}/items, POST /2.0/folders (409
+// item_name_in_use on a duplicate, case-insensitive), PUT /2.0/folders/{id} and PUT /2.0/files/{id} with
+// shared_link, and the upload POST /upload/files/content (attributes before file; 409 on a duplicate name).
+/** Tests only: the next n Box uploads fail with a 503, as Box would when it is down. */
+let failUploads = 0;
+export function mockFailNextUploads(n: number) { failUploads = n; }
+
+const boxErr = <T>(status: number, code: string, message: string): GatewayResponse<T> => ({ status, ok: false, body: { type: 'error', status, code, message } as T, raw: JSON.stringify({ type: 'error', status, code, message }) });
+const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+function boxPath(b: MockBox, folderId: string): string {
+  const parts: string[] = [];
+  for (let id = folderId; id !== '0' && b.folders[id]; id = b.folders[id]!.parent) parts.unshift(b.folders[id]!.name);
+  return parts.join('/');
+}
+function nameTaken(b: MockBox, parent: string, name: string): boolean {
+  return Object.values(b.folders).some(f => f.parent === parent && sameName(f.name, name)) || Object.values(b.files).some(f => f.parent === parent && sameName(f.name, name));
+}
+
+async function boxFake<T>(method: string, path: string, init: { body?: BodyInit; json?: unknown }): Promise<GatewayResponse<T>> {
+  // Read an upload's bytes before loading state, so nothing awaits between load() and save().
+  const upload = path === '/upload/files/content' && init.body instanceof FormData ? await ((init.body.get('file') as Blob | null)?.text() ?? Promise.resolve('')) : '';
+  const s = load();
+  const b = (s.box ??= { folders: {}, files: {} });
+  const json = (init.json ?? {}) as { name?: string; parent?: { id?: string }; shared_link?: { access?: string } };
+  const items = path.match(/^\/2\.0\/folders\/([^/]+)\/items$/);
+  if (items && method === 'GET') {
+    const parent = items[1]!;
+    if (parent !== '0' && !b.folders[parent]) return boxErr<T>(404, 'not_found', 'Not Found');
+    const entries = [
+      ...Object.entries(b.folders).filter(([, f]) => f.parent === parent).map(([id, f]) => ({ type: 'folder', id, name: f.name })),
+      ...Object.entries(b.files).filter(([, f]) => f.parent === parent).map(([id, f]) => ({ type: 'file', id, name: f.name })),
+    ];
+    return ok({ total_count: entries.length, entries } as T);
   }
-  return ok({} as T);
+  if (path === '/2.0/folders' && method === 'POST') {
+    const parent = json.parent?.id ?? '0';
+    if (!json.name) return boxErr<T>(400, 'bad_request', 'name is required');
+    if (parent !== '0' && !b.folders[parent]) return boxErr<T>(404, 'not_found', 'parent folder not found');
+    if (nameTaken(b, parent, json.name)) return boxErr<T>(409, 'item_name_in_use', 'Item with the same name already exists');
+    const fid = id(s, 'fold');
+    b.folders[fid] = { name: json.name, parent }; save(s);
+    return ok({ type: 'folder', id: fid, name: json.name } as T, 201);
+  }
+  const shareFolder = path.match(/^\/2\.0\/folders\/([^/]+)$/);
+  if (shareFolder && method === 'PUT' && json.shared_link) {
+    const f = b.folders[shareFolder[1]!];
+    if (!f) return boxErr<T>(404, 'not_found', 'Not Found');
+    f.shared = { url: `https://app.box.com/s/stand-in-${shareFolder[1]}`, access: json.shared_link.access ?? 'open' }; save(s);
+    return ok({ type: 'folder', id: shareFolder[1], shared_link: f.shared } as T);
+  }
+  const shareFile = path.match(/^\/2\.0\/files\/([^/]+)$/);
+  if (shareFile && method === 'PUT' && json.shared_link) return ok({ type: 'file', id: shareFile[1], shared_link: { url: `https://app.box.com/s/stand-in-${shareFile[1]}`, access: json.shared_link.access ?? 'open' } } as T);
+  if (path === '/upload/files/content' && method === 'POST') {
+    if (failUploads > 0) { failUploads--; return boxErr<T>(503, 'unavailable', 'stand-in: Box is unavailable for this upload'); }
+    const form = init.body as FormData;
+    const attrs = JSON.parse(String(form.get('attributes') ?? '{}')) as { name?: string; parent?: { id?: string } };
+    const parent = attrs.parent?.id ?? '0';
+    const name = attrs.name ?? 'untitled';
+    if (parent !== '0' && !b.folders[parent]) return boxErr<T>(404, 'not_found', 'parent folder not found');
+    if (nameTaken(b, parent, name)) return boxErr<T>(409, 'item_name_in_use', 'Item with the same name already exists');
+    const content = upload;
+    const fid = id(s, 'file');
+    b.files[fid] = { name, parent, content }; save(s);
+    const onDisk = join(root(), 'box', boxPath(b, parent), name);
+    mkdirSync(dirname(onDisk), { recursive: true }); writeFileSync(onDisk, content);
+    return ok({ total_count: 1, entries: [{ type: 'file', id: fid, name }] } as T, 201);
+  }
+  return boxErr<T>(404, 'not_found', `stand-in: no such Box route ${method} ${path}`);
+}
+
+/** Tests: every Box folder (path, shared link) and file (path, content) the stand-in holds. */
+export function mockBox(): { folders: { id: string; path: string; shared?: { url: string; access: string } }[]; files: { id: string; path: string; content: string }[] } {
+  const b = load().box ?? { folders: {}, files: {} };
+  return {
+    folders: Object.entries(b.folders).map(([id, f]) => ({ id, path: boxPath(b, id), shared: f.shared })),
+    files: Object.entries(b.files).map(([id, f]) => ({ id, path: `${boxPath(b, f.parent)}/${f.name}`, content: f.content })),
+  };
 }
 
 // ---- Sprites API (a directory per Sprite; exec runs a real child process as that Sprite) ----

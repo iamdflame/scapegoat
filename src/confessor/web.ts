@@ -268,11 +268,13 @@ ${footer()}`);
 const EVENT_WORDS: Record<string, string> = {
   briefed: 'the Confessor carried the thread onto its disk', told_owner: 'told you', owner_said: 'you replied', amen: 'you said AMEN',
   remembered: 'what worked was remembered', precedent: 'it looked for what worked before', precedent_unavailable: 'no precedent to hand',
-  followed_up: 'it followed up with them', checkpointed: 'a checkpoint of its disk, before it read their reply', restored: 'its disk rolled back to that checkpoint: nothing their reply touched is kept', waiting_quietly: 'it waited quietly', failed: 'its computer did not start cleanly', file_failed: 'the record could not be filed yet', remember_failed: 'the precedent could not be saved yet',
+  followed_up: 'it followed up with them', checkpointed: 'a checkpoint of its disk, before it read their reply', restored: 'its disk rolled back to that checkpoint: nothing their reply touched is kept', waiting_quietly: 'it waited quietly', failed: 'its computer did not start cleanly', file_failed: 'a file could not be written to its case folder yet', remember_failed: 'the precedent could not be saved yet',
   'sin:woke': 'it woke', 'sin:policy_fetched': 'it fetched their policy', 'sin:drafted': 'it drafted a reply', 'sin:read': 'Jev read their reply', 'sin:canary': 'it tried exactly what they asked, once',
   'sin:proposed': 'it proposed to the Confessor', 'sin:done': 'it finished and went quiet',
+  folder_opened: 'its case folder was opened in Box', case_file: 'it wrote a file to its case folder in Box', share_failed: 'the case folder could not be shared yet',
+  learned: 'it drafted the way you asked before (your standing preferences)', preference_kept: 'your edit was kept as a standing preference', preferences_unavailable: 'your standing preferences were not to hand',
 };
-const EVENT_ICON: Record<string, string> = { ...FEED_ICON, checkpointed: 'box', restored: 'route', briefed: 'box', told_owner: 'mail', owner_said: 'their_reply', amen: 'amen', remembered: 'read', 'sin:woke': 'ran', 'sin:policy_fetched': 'route', 'sin:drafted': 'answered_them', 'sin:read': 'read', 'sin:canary': 'hijack_refused', 'sin:proposed': 'sent', 'sin:done': 'moon' };
+const EVENT_ICON: Record<string, string> = { ...FEED_ICON, folder_opened: 'filed', case_file: 'filed', learned: 'read', preference_kept: 'read', checkpointed: 'box', restored: 'route', briefed: 'box', told_owner: 'mail', owner_said: 'their_reply', amen: 'amen', remembered: 'read', 'sin:woke': 'ran', 'sin:policy_fetched': 'route', 'sin:drafted': 'answered_them', 'sin:read': 'read', 'sin:canary': 'hijack_refused', 'sin:proposed': 'sent', 'sin:done': 'moon' };
 const KEY_EVENTS = new Set(['eaten', 'amen', 'sent', 'born', 'sealed']);
 const STATE_WORDS: Record<string, string> = { born: 'Just born', drafted: 'Waiting for your AMEN', sent: 'Sent', waiting: 'Asleep until they reply', asked_owner: 'Needs you', absolved: 'Absolved', dropped: 'Dropped', failed: 'Did not start' };
 const STATE_ICON: Record<string, string> = { absolved: 'absolved', drafted: 'amen', waiting: 'moon', sent: 'sent', asked_owner: 'mail', dropped: 'destroyed', failed: 'destroyed', born: 'born' };
@@ -318,8 +320,9 @@ ${head}${chips ? `<div class="chips">${chips}</div>` : ''}${tries.length ? `<div
     rows += wake(inner, ran);
   }
   const kindP = Math.round((sin.kind_p ?? 0) * 100);
-  // A practice record's open Box link (real sins' records are never shared).
-  const boxLink = open && sin.practice ? String(evs.find(e => e.type === 'filed')?.data.link ?? '') : '';
+  // A practice case folder's open Box link (real sins' folders are never shared); the folder shows from birth.
+  const boxLink = caseLink(sin, evs, open);
+  const boxPath = sin.box_path ?? String(evs.find(e => e.type === 'folder_opened')?.data.box ?? '');
   return page(`Sin ${sin.id} · Sin-Eater`, `${nav()}
 <main class="wrap">
   <header class="ledger-head"><h1><span>Sin <span class="sid">${esc(sin.id)}</span></span></h1>
@@ -335,7 +338,7 @@ ${head}${chips ? `<div class="chips">${chips}</div>` : ''}${tries.length ? `<div
         <div><dt>With</dt><dd>${open ? esc(sin.counterparty) : esc(sin.counterparty_domain)}</dd></div>
         ${open ? `<div><dt>Wanted</dt><dd>${esc(sin.ask)}</dd></div>` : ''}
         ${sin.outcome ? `<div><dt>Outcome</dt><dd>${esc(open || sin.state !== 'absolved' ? sin.outcome : 'resolved')}</dd></div>` : ''}
-        ${sin.box_path ? `<div><dt>Record</dt><dd>Box: ${boxLink ? `<a href="${esc(boxLink)}" rel="noopener">` : ''}<code>${esc(sin.box_path)}</code>${boxLink ? '</a>' : ''}</dd></div>` : ''}
+        ${boxPath ? `<div><dt>Case folder</dt><dd>Box: ${boxLink ? `<a href="${esc(boxLink)}" rel="noopener">` : ''}<code>${esc(boxPath)}</code>${boxLink ? '</a>' : ''}</dd></div>` : ''}
       </dl>
     </aside>
     <section class="timeline" aria-labelledby="tl-title"><h2 id="tl-title">Every step <span>${evs.length} events, UTC</span></h2><ol class="events">${rows}</ol></section>
@@ -389,8 +392,14 @@ function summary(e: Ev, open: boolean): [string, string][] {
   return parts;
 }
 
+/** The open Box link of a practice sin's case folder, or '' (a real sin's folder is never shared or linked). */
+function caseLink(sin: Sin, evs: Ev[], open: boolean): string {
+  if (!open || !sin.practice) return '';
+  return String(evs.find(e => (e.type === 'folder_opened' || e.type === 'filed') && e.data.link)?.data.link ?? '');
+}
+
 export function ledgerJson(sin: Sin, evs: Ev[], open: boolean, draft?: string) {
-  return { id: sin.id, subject: open ? sin.subject : undefined, draft: open && draft ? JSON.parse(draft) as { body: string; quotes: { text: string; url: string }[] } : undefined, state: sin.state, practice: !!sin.practice, sprite: sin.sprite, destroyed: sin.destroyed, kind: sin.kind, kind_p: sin.kind_p, decided_by: sin.decided_by,
+  return { id: sin.id, box_link: caseLink(sin, evs, open) || undefined, subject: open ? sin.subject : undefined, draft: open && draft ? JSON.parse(draft) as { body: string; quotes: { text: string; url: string }[] } : undefined, state: sin.state, practice: !!sin.practice, sprite: sin.sprite, destroyed: sin.destroyed, kind: sin.kind, kind_p: sin.kind_p, decided_by: sin.decided_by,
     counterparty: open ? sin.counterparty : sin.counterparty_domain, ask: open ? sin.ask : undefined, outcome: open || sin.state !== 'absolved' ? sin.outcome : 'resolved', box_path: sin.box_path,
     events: evs.map(e => ({ ts: e.ts, type: e.type, data: shown(e.data, open) })) };
 }
