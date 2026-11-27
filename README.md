@@ -67,7 +67,7 @@ The Confessor carries the other side's words onto the sin's disk and wakes it; b
 - **Apify fetches the other side's own policy** with one allow-listed Actor ([`src/shared/policy.ts`](src/shared/policy.ts)). The page is untrusted text: tags stripped, capped at 12,000 characters, kept only if it is on the counterparty's own domain. Every quote the writer lists is kept only if it appears in the fetched text word for word (`verifyQuote`); a listed quote that doesn't is removed from the draft and logged as dropped.
 - **Pinecone keeps precedent, not content** ([`src/shared/memory.ts`](src/shared/memory.ts)): for each absolved sin, its kind, the counterparty's domain, the argument that worked and the outcome. No email text. *I have eaten it.* tells you what worked before. Real sins: a namespace per owner. Practice sins share one, so a judge's first practice sin already recalls earlier ones. Embeddings go through the `pinecone` connector; upsert and query go to the index's own host, which setup registers as a second connector. Only the Confessor can reach either.
 - **Box keeps the absolution record** ([`src/shared/box.ts`](src/shared/box.ts)): one readable Markdown file per sin under `Sin-Eater/sins/` or `Sin-Eater/practice/`. A practice record gets an open Box link in the *Absolved.* email and on its ledger; a real sin's record is never shared.
-- **AgentMail is the mailbox**: Sin-Eater's address and Overbook Air's. Its webhook is only a doorbell; the Confessor re-reads the inbox rather than trusting the payload.
+- **AgentMail is the mailbox**: Sin-Eater's address, Overbook Air's, and the witness's. Its webhook is only a doorbell; the Confessor re-reads the inbox rather than trusting the payload.
 - **Fly.io Sprites are the sealing**: one Sprite per sin, connectors with deny-by-default access policies, a network policy set from outside and read back, a checkpoint before every reply it reads and a rollback after an attack, sleep between replies, destroy at the end.
 
 ## Why it matters
@@ -96,7 +96,7 @@ Node 24 (it runs TypeScript directly and uses `node:sqlite`). No keys needed: `n
 
 ```bash
 npm install
-npm test                                    # the practice arc end to end, the judge, the eval harness
+npm test                                    # the practice arc, real-sin edge cases, privacy, the judge, the eval harness
 npm run dev                                 # http://localhost:8080, against the local stand-in (port busy? PORT=8090 npm run dev; PowerShell: $env:PORT=8090; npm run dev)
 npm run judge -- http://localhost:8080 --seed   # in another terminal: drive one practice arc, then check every claim
 ```
@@ -111,10 +111,10 @@ The reply-reading eval: `node evals/run.ts --mock` exercises the harness (writes
 
 ```bash
 cp .env.example .env          # fill in SPRITES_TOKEN and the provider keys
-node scripts/setup.ts         # connectors + their access policies, the two inboxes (keys go to Fly.io, not to a Sprite)
+node scripts/setup.ts         # connectors + their access policies, the three inboxes (keys go to Fly.io, not to a Sprite)
 npm run deploy                # build, create the sin-confessor Sprite, upload, start the service, lock its egress, check /health
 node scripts/setup.ts         # again, now that there is a URL: the AgentMail webhook
-npm run judge -- <the URL deploy printed>
+npm run judge -- <the URL deploy printed> --seed
 ```
 
 Box connects by OAuth in the Fly.io dashboard (Sprites → Connectors → Add → Box); re-run `node scripts/setup.ts` to set its access policy. `node scripts/setup.ts --check` prints what exists.
