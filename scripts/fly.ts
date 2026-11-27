@@ -52,7 +52,7 @@ export async function run(name: string, cmd: string[], opts: { env?: Record<stri
 }
 
 export async function put(name: string, path: string, content: Buffer | string): Promise<void> {
-  const q = new URLSearchParams({ path, workingDir: '/', mode: '0644' });
+  const q = new URLSearchParams({ path, workingDir: '/', mode: '0644', mkdir: 'true' }); // parent directories don't exist on a fresh Sprite
   const body: BodyInit = typeof content === 'string' ? content : new Uint8Array(content);
   const res = await fetch(`${API}/v1/sprites/${encodeURIComponent(name)}/fs/write?${q}`, { method: 'PUT', headers: { authorization: `Bearer ${E('SPRITES_TOKEN')}`, 'content-type': 'application/octet-stream' }, body, signal: AbortSignal.timeout(180_000) });
   if (!res.ok) throw new Error(`write ${name}:${path} ${res.status} ${await res.text()}`);
