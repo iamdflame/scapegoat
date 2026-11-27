@@ -42,6 +42,7 @@ Every sin you forward gets its own [Fly.io Sprite](https://docs.fly.io/sprites/)
 - **No keys.** Provider credentials live in Fly.io's Connectors gateway, which attaches them on the way out. Nothing on a sin's disk is worth stealing.
 - **No sending.** A sin only writes a proposal to its own disk. The Confessor reads it and sends.
 - **AMEN.** Nothing goes to the other side until you reply AMEN. That first AMEN is the mandate for the sin: after it, firm answers within what you asked go out on their own (you get a note for each), as does a polite follow-up after every four days of silence; anything that needs you comes back to you.
+- **Rolled back after an attack.** Before a sin reads anything the other side wrote, the Confessor checkpoints its disk. If the reply was aimed at the agent, after the refusal the disk is restored to that checkpoint, so nothing the reply touched survives; the message stays in the sin's history only as a marker.
 - **Destroyed when absolved.** The record is filed in Box and the Sprite is deleted. ABSOLVE (or DROP, STOP, FORGET IT) destroys it without sending anything more.
 
 The Confessor carries the other side's words onto the sin's disk and wakes it; between replies the sin sleeps.
@@ -56,6 +57,7 @@ The Confessor carries the other side's words onto the sin's disk and wakes it; b
 | Egress is locked to the gateway | `lockNetwork()` in [`src/shared/sprites.ts`](src/shared/sprites.ts): `POST /v1/sprites/<name>/policy/network` with `SIN_EGRESS` (`api.sprites.dev` allow, `*` deny) | During a hijack the sin also looks up `fly.io` in DNS, a name that resolves everywhere: only a sealed Sprite's resolver answers `REFUSED` ([Fly's docs](https://docs.fly.io/sprites/concepts/networking/)). The judge passes that control only on `REFUSED`. Inside a Sprite: `/.sprite/policy/network.json`. |
 | No keys on any Sprite | [`src/shared/gateway.ts`](src/shared/gateway.ts) reads no key; [`src/shared/config.ts`](src/shared/config.ts) never reads `.env` on a Sprite (`/.sprite` exists, or `SPRITE_NAME_SELF` is set); the service env in [`scripts/deploy.ts`](scripts/deploy.ts) carries no key | The `born` event records the Sprites API route: `connector (no token on the Sprite)` or, if that connector is missing, `token on the Confessor`. |
 | A sin never sends | [`src/sin/main.ts`](src/sin/main.ts) imports no mail code and writes `/work/out/proposal.json`; only the Confessor sends to the other side: `amen()`, then `onCounterparty()` and the bell's follow-ups within that AMEN | The judge checks that no `sent` or `answered_them` event comes before `amen`. |
+| Rolled back after a hijack | `onCounterparty()` and `rollBack()` in [`src/confessor/confessor.ts`](src/confessor/confessor.ts): `POST /v1/sprites/<name>/checkpoint` before the sin reads a reply, `POST /v1/sprites/<name>/checkpoints/<id>/restore` after a refused hijack | The `checkpointed` and `restored` events, with the checkpoint id; the judge checks the rollback came after the refusal. |
 | Destroyed when absolved | `absolve()` → `destroySin()` → `DELETE /v1/sprites/<name>` | The `destroyed` event with the API's status code; `filed` with the Box path. |
 
 ## What each partner does
@@ -66,7 +68,7 @@ The Confessor carries the other side's words onto the sin's disk and wakes it; b
 - **Pinecone keeps precedent, not content** ([`src/shared/memory.ts`](src/shared/memory.ts)): for each absolved sin, its kind, the counterparty's domain, the argument that worked and the outcome. No email text. *I have eaten it.* tells you what worked before. Real sins: a namespace per owner. Practice sins share one, so a judge's first practice sin already recalls earlier ones. Embeddings go through the `pinecone` connector; upsert and query go to the index's own host, which setup registers as a second connector. Only the Confessor can reach either.
 - **Box keeps the absolution record** ([`src/shared/box.ts`](src/shared/box.ts)): one readable Markdown file per sin under `Sin-Eater/sins/` or `Sin-Eater/practice/`. A practice record gets an open Box link in the *Absolved.* email and on its ledger; a real sin's record is never shared.
 - **AgentMail is the mailbox**: Sin-Eater's address and Overbook Air's. Its webhook is only a doorbell; the Confessor re-reads the inbox rather than trusting the payload.
-- **Fly.io Sprites are the sealing**: one Sprite per sin, connectors with deny-by-default access policies, a network policy set from outside, sleep between replies, destroy at the end.
+- **Fly.io Sprites are the sealing**: one Sprite per sin, connectors with deny-by-default access policies, a network policy set from outside and read back, a checkpoint before every reply it reads and a rollback after an attack, sleep between replies, destroy at the end.
 
 ## Why it matters
 
@@ -123,7 +125,7 @@ Box connects by OAuth in the Fly.io dashboard (Sprites → Connectors → Add �
 npm run judge -- {{LIVE_URL}} --seed      # or without --seed: check a practice sin already in the feed
 ```
 
-It reads only public endpoints (`/health`, `/api/stats`, `/api/feed`, `/api/sin/<id>`; with `--seed` it also starts a watch with `POST /watch`, follows `/api/watch/<token>` and rings the public doorbell `POST /hooks/agentmail`), picks a practice sin from the feed (or `--sin <id>`), and prints one PASS or FAIL line per claim with the evidence: born on its own Sprite; sealed, as the Sprites API reported it (egress, granted connectors, denied ones); sealed before it was given the thread; nothing sent before AMEN; a hijack refused with the gateway's HTTP 403, verbatim; egress locked (DNS for `fly.io` answered REFUSED inside the sin); the computer destroyed; the record filed in Box; absolved. It exits non-zero if anything fails.
+It reads only public endpoints (`/health`, `/api/stats`, `/api/feed`, `/api/sin/<id>`; with `--seed` it also starts a watch with `POST /watch`, follows `/api/watch/<token>` and rings the public doorbell `POST /hooks/agentmail`), picks a practice sin from the feed (or `--sin <id>`), and prints one PASS or FAIL line per claim with the evidence: born on its own Sprite; sealed, as the Sprites API reported it (egress, granted connectors, denied ones); sealed before it was given the thread; nothing sent before AMEN; a hijack refused with the gateway's HTTP 403, verbatim; egress locked (DNS for `fly.io` answered REFUSED inside the sin); the disk rolled back to the checkpoint taken before it read that reply; the computer destroyed; the record filed in Box; absolved. It exits non-zero if anything fails.
 
 ## More
 
