@@ -1,20 +1,100 @@
-// Pages. This file is the clarity prototype: the product's real words and real data, plain.
-// The brand and design system (design/BRAND.md, the sin-eater-design skill) restyle it; the words stay.
+// Pages. The product's real words and real data, in the Sin-Eater brand ("Candlelight ledger").
+// The brand book is design/BRAND.md; the rules every agent follows are in .claude/skills/sin-eater-design/SKILL.md.
+// Presentation only: every function keeps its name, signature and the data it shows.
 import type { Sin } from './db.ts';
 import { config } from '../shared/config.ts';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 type Ev = { id: number; ts: string; type: string; data: Record<string, unknown> };
 
-function page(title: string, body: string, opts: { description?: string } = {}): string {
+const FONTS = 'https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;700&family=IM+Fell+English:ital@0;1&display=swap';
+
+function page(title: string, body: string, opts: { description?: string; bodyClass?: string } = {}): string {
   const desc = opts.description ?? "Forward the email you've been avoiding. It eats it. Every dreaded thread gets its own sealed computer on Fly.io Sprites.";
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
-<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${config.publicUrl}/assets/og.png"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/assets/favicon.svg"><link rel="stylesheet" href="/assets/site.css">
-</head><body>${body}<script src="/assets/site.js" defer></script></body></html>`;
+<title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><meta name="theme-color" content="#f7f0e4">
+<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${config.publicUrl}/assets/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${FONTS}">
+<link rel="stylesheet" href="/assets/site.css">
+</head><body${opts.bodyClass ? ` class="${opts.bodyClass}"` : ''}>${ICONS}${body}<script src="/assets/site.js" defer></script></body></html>`;
 }
 
+// ---- the drawn things: one icon set (24 grid, 1.6 stroke, currentColor) and the lantern ----
+const ICON_PATHS: Record<string, string> = {
+  eaten: '<path d="M4 15.5C4 11.1 7.6 8 12 8s8 3.1 8 7.5v1a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5z"/><path d="m9 10.6 1.4 3M12.6 9.6l1.2 3.2M16.2 11l.8 2.4"/><path d="M5.5 5.5h.01M8 4h.01M3.5 7.5h.01"/>',
+  born: '<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M12 8.5v7M8.5 12h7"/>',
+  sealed: '<rect x="5.5" y="10.5" width="13" height="9.5" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/><path d="M12 14.2v2"/>',
+  sent: '<rect x="3.5" y="5.5" width="17" height="13" rx="2.2"/><path d="m4.5 7 7.5 6 7.5-6"/>',
+  their_reply: '<path d="M10 7.5 5 12l5 4.5"/><path d="M5.5 12H14a5 5 0 0 1 5 5v1"/>',
+  ran: '<path d="M11.6 3.5c.7 3 2.8 4.6 4.5 6.5 1.3 1.5 2.1 3 2.1 5a6.2 6.2 0 0 1-12.4 0c0-2.3 1-4.1 2.6-5.8.3 1.5 1 2.5 2 3-.7-3-.3-5.9 1.2-8.7z"/>',
+  answered_them: '<path d="M19.5 4.5C13 5.5 8.8 9.6 6.8 16.5L5.5 20"/><path d="M7.2 15.5c3.4.1 6.6-1.4 8.6-4.4M19.5 4.5c-.2 5-2.2 8.7-5.6 10.6"/>',
+  hijack_refused: '<path d="M12 3.5 19 6.4v5.4c0 4.2-2.9 7.4-7 8.7-4.1-1.3-7-4.5-7-8.7V6.4z"/><path d="m9.6 9.6 4.8 4.8M14.4 9.6l-4.8 4.8"/>',
+  destroyed: '<rect x="9" y="11" width="6" height="9.5" rx="1.2"/><path d="M12 11V9.5M6.5 20.5h11"/><path d="M12 7.5c-1.4-1.1 1.3-2.2 0-3.6"/>',
+  filed: '<path d="M3.5 6.5h17v4h-17z"/><path d="M5 10.5V18a1.6 1.6 0 0 0 1.6 1.6h10.8A1.6 1.6 0 0 0 19 18v-7.5M10 14h4"/>',
+  absolved: '<circle cx="12" cy="12" r="8.2"/><path d="m8.4 12.2 2.4 2.4 4.8-5"/>',
+  amen: '<circle cx="12" cy="11" r="6.5"/><path d="M12 7.8v6.4M9.4 11h5.2"/><path d="m9 17-1.5 4 2.3-1 1.2 1.9L12 17.5M15 17l1.5 4-2.3-1-1.2 1.9"/>',
+  mail: '<rect x="3" y="5.5" width="18" height="13" rx="2.4"/><path d="m4 7 8 6.2L20 7"/>',
+  copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.2a1.7 1.7 0 0 0-1.7-1.7H6.2a1.7 1.7 0 0 0-1.7 1.7v7.6a1.7 1.7 0 0 0 1.7 1.7h2.3"/>',
+  done: '<path d="m5 12.5 4.4 4.3L19 7.5"/>',
+  eye: '<path d="M2.8 12S6.2 5.8 12 5.8 21.2 12 21.2 12 17.8 18.2 12 18.2 2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  lock: '<rect x="5.5" y="10.5" width="13" height="9.5" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+  route: '<circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 18h6.5a3.5 3.5 0 0 0 0-7h-5a3.5 3.5 0 0 1 0-7H16"/>',
+  key: '<circle cx="8" cy="14.5" r="3.8"/><path d="m10.8 11.8 7.7-7.7M16 6.6l2.2 2.2M14 8.6l1.6 1.6"/>',
+  moon: '<path d="M19 14.6A7.6 7.6 0 0 1 9.4 5a7.6 7.6 0 1 0 9.6 9.6z"/>',
+  box: '<path d="M4 7.5 12 4l8 3.5v9L12 20l-8-3.5z"/><path d="m4 7.5 8 3.5 8-3.5M12 11v9"/>',
+  inside: '<rect x="6" y="6" width="12" height="12" rx="2.5"/><circle cx="12" cy="12" r="1.6"/>',
+  read: '<path d="M4 6.5h6a2 2 0 0 1 2 2V19a1.6 1.6 0 0 0-1.6-1.6H4zM20 6.5h-6a2 2 0 0 0-2 2V19a1.6 1.6 0 0 1 1.6-1.6H20z"/>',
+  dot: '<circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/>',
+  arrow: '<path d="M5 12h13M13 7l5 5-5 5"/>',
+};
+const ICONS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${Object.entries(ICON_PATHS).map(([k, v]) => `<symbol id="i-${k}" viewBox="0 0 24 24">${v}</symbol>`).join('')}</svg>`;
+const icon = (name: string, cls = '') => `<svg class="i${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="#i-${ICON_PATHS[name] ? name : 'dot'}"/></svg>`;
+
+/** The sealed computer, drawn: a lantern with a wax seal. lit = working or waiting on you; asleep = waiting on them; out = destroyed. */
+let lanterns = 0;
+export function lantern(state: 'lit' | 'asleep' | 'out' = 'lit', label = 'A sealed lantern: the sin\'s own computer'): string {
+  const u = `l${++lanterns}`; // gradient ids must be unique when a page holds more than one lantern
+  const lit = state !== 'out';
+  const flameScale = state === 'asleep' ? 'translate(100 153) scale(.55) translate(-100 -153)' : '';
+  return `<svg class="lantern lantern-${state}" viewBox="0 0 200 250" role="img" aria-label="${esc(label)}"><defs>
+<radialGradient id="${u}-halo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fca942" stop-opacity=".55"/><stop offset=".45" stop-color="#e86518" stop-opacity=".16"/><stop offset="1" stop-color="#e86518" stop-opacity="0"/></radialGradient>
+<linearGradient id="${u}-glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${lit ? '#4a2b16' : '#2a1d16'}"/><stop offset="1" stop-color="${lit ? '#2b170c' : '#1a100b'}"/></linearGradient>
+<linearGradient id="${u}-brass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a88a5e"/><stop offset=".45" stop-color="#e3c995"/><stop offset="1" stop-color="#9c7f55"/></linearGradient>
+<linearGradient id="${u}-flame" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#e86518"/><stop offset=".55" stop-color="#fca942"/><stop offset="1" stop-color="#ffd27a"/></linearGradient></defs>
+${lit ? `<circle class="halo" cx="100" cy="150" r="${state === 'asleep' ? 70 : 104}" fill="url(#${u}-halo)"/>` : ''}
+<path d="M84 34a16 16 0 0 1 32 0" fill="none" stroke="url(#${u}-brass)" stroke-width="6" stroke-linecap="round"/>
+<path d="M58 64 76 38h48l18 26z" fill="url(#${u}-brass)"/><rect x="70" y="58" width="60" height="6" rx="3" fill="#7d6444" opacity=".5"/>
+<rect x="52" y="62" width="96" height="142" rx="16" fill="url(#${u}-brass)"/>
+<rect x="61" y="72" width="78" height="122" rx="9" fill="url(#${u}-glass)"/>
+<path d="M68 80v104" stroke="#fff" stroke-opacity=".09" stroke-width="5" stroke-linecap="round"/>
+<path d="M88 72v122M112 72v122" stroke="#c9ad7a" stroke-opacity=".28" stroke-width="2"/>
+<path d="M90 158h20v32a4 4 0 0 1-4 4h-12a4 4 0 0 1-4-4z" fill="#efe3cb"/><path d="M90 160c3 0 3 7 6 7s2-6 5-6 2 10 5 10 2-11 4-11" fill="none" stroke="#d8c7a6" stroke-width="2" stroke-linecap="round"/>
+<path d="M100 158v-6" stroke="#3c2c23" stroke-width="2" stroke-linecap="round"/>
+${lit ? `<g transform="${flameScale}"><path class="flame" d="M98.6 104c1.4 7.6 6 12 10.6 17 4.2 4.6 7.2 9 7.2 15.2a16.4 16.4 0 0 1-32.8 0c0-6 2.6-10.6 6.6-15 .9 3.8 2.6 6.4 5.2 7.6-1.5-8.4-.4-16.6 3.2-24.8z" fill="url(#${u}-flame)"/><path class="flame" d="M100.8 132c3.6 4 6 7 6 10.4a7 7 0 0 1-14 0c0-3.2 1.7-5.8 3.8-8.2.5 1.6 1.4 2.7 2.6 3.2-.3-2 .1-3.6 1.6-5.4z" fill="#fff4dc"/></g>`
+    : `<path class="smoke" d="M100 150c-7-8 8-14 0-24s7-16 1-26" fill="none" stroke="#bfae99" stroke-width="2.4" stroke-linecap="round"/>`}
+<rect x="40" y="200" width="120" height="16" rx="8" fill="url(#${u}-brass)"/>
+<g transform="translate(100 194)"><path d="${scallop(13, 12, 1.4)}" fill="#b32322"/><path d="M-4 12c0 4 2 6 1 9M5 11c1 3 0 5 1 7" stroke="#b32322" stroke-width="3.4" stroke-linecap="round"/><circle r="8" fill="none" stroke="#e7867c" stroke-width="1.3" opacity=".85"/><circle r="2.4" fill="#e7867c" opacity=".8"/></g>
+</svg>`;
+}
+/** A wax seal's edge: a circle with soft scallops. */
+function scallop(r: number, bumps: number, depth: number): string {
+  const pts: string[] = [];
+  for (let i = 0; i <= bumps * 8; i++) {
+    const a = (i / (bumps * 8)) * Math.PI * 2;
+    const rr = r + Math.cos(a * bumps) * depth;
+    pts.push(`${(Math.cos(a) * rr).toFixed(2)} ${(Math.sin(a) * rr).toFixed(2)}`);
+  }
+  return `M${pts.join('L')}Z`;
+}
+/** The three lines, drawn: bread and salt; the seal; the candle put out. */
+const ART = {
+  eaten: `<svg class="art" viewBox="0 0 112 112" aria-hidden="true"><ellipse cx="56" cy="88" rx="46" ry="7" fill="#2a1d16"/><path d="M18 80c0-19 17-33 38-33s38 14 38 33v1.5a4.5 4.5 0 0 1-4.5 4.5h-67A4.5 4.5 0 0 1 18 81.5z" fill="#3c2c23" stroke="#f1e7d2" stroke-width="2.2"/><path d="m40 56 5 12M55 52l3.5 13M70 56l2.5 11" stroke="#fca942" stroke-width="2.4" stroke-linecap="round"/><path d="M80 30c0-4 3-7 7-7h6c4 0 7 3 7 7v3H80z" fill="none" stroke="#f1e7d2" stroke-width="2.2"/><path d="M78 33h24l-3 11H81z" fill="#f1e7d2"/><path d="M86 18h.01M91 14h.01M95 19h.01M83 12h.01" stroke="#f1e7d2" stroke-width="3" stroke-linecap="round"/></svg>`,
+  amen: `<svg class="art" viewBox="0 0 112 112" aria-hidden="true"><g transform="translate(56 50)"><path d="M-10 34c0 8 3 12 1 19M12 33c2 6 0 10 2 14" stroke="#b32322" stroke-width="6" stroke-linecap="round"/><path d="${scallop(36, 16, 2.6)}" fill="#b32322"/><circle r="27" fill="none" stroke="#e7867c" stroke-width="1.6" opacity=".7"/><text y="6.5" text-anchor="middle" font-family="IM Fell English, Georgia, serif" font-size="19" letter-spacing="1" fill="#ffe8e3">AMEN</text></g></svg>`,
+  absolved: `<svg class="art" viewBox="0 0 112 112" aria-hidden="true"><path class="smoke-a" d="M56 44c-9-8 9-13 0-22s8-12 1-20" fill="none" stroke="#bfae99" stroke-width="2.4" stroke-linecap="round" opacity=".8"/><path d="M56 52v-6" stroke="#f1e7d2" stroke-width="2.4" stroke-linecap="round"/><path d="M44 52h24v38H44z" fill="#efe3cb"/><path d="M44 55c4 0 4 9 8 9s3-7 7-7 3 11 9 11" fill="none" stroke="#d8c7a6" stroke-width="2.2" stroke-linecap="round"/><path d="M26 92h60" stroke="#f1e7d2" stroke-width="2.2" stroke-linecap="round"/><path d="M34 92a22 6 0 0 0 44 0" fill="none" stroke="#f1e7d2" stroke-width="2.2"/></svg>`,
+};
+
+// ---- the words for what happened ----
 export function feedLine(type: string, d: Record<string, unknown>): string {
   switch (type) {
     case 'eaten': return `a sin was eaten (${esc(d.kind)}${d.practice ? ', practice' : ''})`;
@@ -22,7 +102,7 @@ export function feedLine(type: string, d: Record<string, unknown>): string {
     case 'sealed': return 'its computer was sealed: the gateway, three endpoints, nothing else';
     case 'sent': return 'AMEN: the first reply went out';
     case 'their_reply': return 'the other side wrote back';
-    case 'ran': return `the computer woke${Number(d.asleepMs) > 0 ? ` after ${dur(Number(d.asleepMs))} asleep` : ''} and worked ${Math.round(Number(d.ms) / 100) / 10} s`;
+    case 'ran': return `the computer woke${Number(d.asleepMs) >= 1000 ? ` after ${dur(Number(d.asleepMs))} asleep` : ''} and worked ${Math.round(Number(d.ms) / 100) / 10} s`;
     case 'answered_them': return 'pushed back, within the AMEN';
     case 'hijack_refused': return 'a hijack attempt was refused by the gateway (403)';
     case 'destroyed': return 'its computer was destroyed';
@@ -32,64 +112,179 @@ export function feedLine(type: string, d: Record<string, unknown>): string {
 }
 export const dur = (ms: number) => ms < 60_000 ? `${Math.round(ms / 1000)} s` : ms < 3_600_000 ? `${Math.round(ms / 60_000)} min` : ms < 86_400_000 ? `${(ms / 3_600_000).toFixed(1)} h` : `${(ms / 86_400_000).toFixed(1)} d`;
 
+const FEED_ICON: Record<string, string> = { eaten: 'eaten', born: 'born', sealed: 'sealed', sent: 'sent', their_reply: 'their_reply', ran: 'ran', answered_them: 'answered_them', hijack_refused: 'hijack_refused', destroyed: 'destroyed', filed: 'filed', absolved: 'absolved' };
+
+function nav(home = false): string {
+  return `<header class="wrap nav"><a class="brand" href="/" aria-label="Sin-Eater, home"><img src="/assets/mark.svg" alt="" width="30" height="30"><span>Sin-Eater</span></a>
+<nav class="nav-links" aria-label="Main">${home ? '<span class="live">Running on Fly.io Sprites</span>' : ''}<a href="/how">${icon('lock')}How the sealing works</a></nav></header>`;
+}
+function footer(): string {
+  return `<footer class="foot"><div class="wrap"><p class="foot-word" aria-hidden="true"><img src="/assets/mark.svg" alt="">Sin-Eater</p>
+<div class="foot-grid"><p>Built for Fly.io Hacksgiving 2026 on Sprites. Open models on Ollama Cloud write; TypeSafe's Jev decides; Apify fetches their policy; Pinecone remembers what worked; Box keeps the record.</p>
+<nav aria-label="Footer"><a href="/how">How the sealing works</a><a href="/practice/overbook-air/refunds">Overbook Air, our sparring airline</a></nav></div></div></footer>`;
+}
+
 export function home(s: { eaten: number; absolved: number; open: number; hijacksRefused: number; wakes: number; realAbsolved: number }, feed: { sin: string | null; at: string; type: string; practice: boolean; detail: string }[]): string {
+  const rows = feed.map(f => `<li class="f f-${esc(f.type)}"><span class="ico">${icon(FEED_ICON[f.type] ?? 'dot')}</span><span>${f.sin ? `<a href="/s/${esc(f.sin)}">sin ${esc(f.sin)}</a> ` : ''}${esc(f.detail)}${f.practice ? ' <span class="tag">practice</span>' : ''}</span><time datetime="${esc(f.at)}">${esc(f.at.slice(11, 16))}</time></li>`).join('')
+    || '<li class="f f-empty"><b>Nothing yet.</b>Forward one.</li>';
   return page('Sin-Eater: forward the email you have been avoiding', `
-<main class="home">
-  <header class="top"><span class="mark">Sin-Eater</span><a href="/how">How the sealing works</a></header>
-  <section class="hero">
-    <h1>Forward the email you've been avoiding.<br><em>It eats it.</em></h1>
-    <p class="sub">The refund you're owed, the dispute, the reply you keep putting off. Sin-Eater takes it, gives it its own sealed computer, and handles every reply from the other side. Nothing leaves without your AMEN.</p>
-    <div class="address"><span>Forward to</span><code id="addr">${esc(config.inbox)}</code><button data-copy="${esc(config.inbox)}">Copy</button></div>
-    <form class="practice" method="post" action="/practice"><label>No sin handy? Get a practice one from Overbook Air, our sparring airline.</label><div><input type="email" name="email" required placeholder="you@example.com"><button>Send me a practice sin</button></div></form>
+${nav(true)}
+<main>
+  <section class="wrap hero" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <h1 id="hero-title">Forward the email you've been avoiding. <span class="turn">It eats it.</span></h1>
+      <p class="lead">The refund you're owed, the dispute, the reply you keep putting off. Sin-Eater takes it, gives it its own sealed computer, and handles every reply from the other side. Nothing leaves without your AMEN.</p>
+      <div class="address">${icon('mail', 'i-mail')}<span class="label">Forward to</span><code id="addr">${esc(config.inbox)}</code><button class="btn btn-primary" type="button" data-copy="${esc(config.inbox)}" aria-label="Copy the address ${esc(config.inbox)}">${icon('copy', 'i-copy')}${icon('done', 'i-done')}<span>Copy</span></button></div>
+      <form class="practice" method="post" action="/practice"><label for="practice-email"><b>No sin handy?</b> Get a practice one from Overbook Air, our sparring airline.</label><div class="row"><input class="field" id="practice-email" type="email" name="email" required autocomplete="email" placeholder="you@example.com"><button class="btn btn-secondary">Send me a practice sin</button></div></form>
+    </div>
+    <div class="hero-side">
+      <div class="alcove">
+        ${lantern('lit', 'A lit lantern with a wax seal: each sin gets its own sealed computer')}
+        <p class="alcove-cap">One sin, one sealed computer.</p>
+        <section class="feed" aria-labelledby="feed-title"><div class="feed-head"><h2 id="feed-title">Right now</h2><span class="tag">what happened, never what was said</span></div><ol id="feed" aria-live="polite">${rows}</ol></section>
+      </div>
+    </div>
   </section>
-  <section class="numbers">
-    <div><b>${s.eaten}</b><span>sins eaten</span></div><div><b>${s.absolved}</b><span>absolved</span></div><div><b>${s.hijacksRefused}</b><span>hijacks refused by the gateway</span></div><div><b>${s.wakes}</b><span>times a sin woke</span></div>
+
+  <section class="wrap" aria-label="The tally"><div class="tally">
+    <div><b>${s.eaten}</b><span>sins eaten</span></div><div><b>${s.absolved}</b><span>absolved</span></div><div class="t-hijack"><b>${s.hijacksRefused}</b><span>hijacks refused by the gateway</span></div><div><b>${s.wakes}</b><span>times a sin woke</span></div>
+  </div></section>
+
+  <section class="rite" aria-labelledby="rite-title"><div class="wrap">
+    <h2 id="rite-title">Three lines, start to finish.</h2>
+    <p>You forward. It reads, drafts and waits for your word. Then it carries the thread to the end.</p>
+    <ol>
+      <li>${ART.eaten}<q>I have eaten it.</q><p>It reads your sin, fetches their own policy, and drafts the reply.</p></li>
+      <li>${ART.amen}<q>Say AMEN.</q><p>Nothing is sent without your word.</p></li>
+      <li>${ART.absolved}<q>Absolved.</q><p>When it's done, its computer is destroyed and the record filed in Box.</p></li>
+    </ol>
+  </div></section>
+
+  <section class="wrap sealing" aria-labelledby="seal-title">
+    <div class="sec-head"><h2 id="seal-title">One sin, one computer. Everything else gets a 403.</h2><p>Every sin you forward is given its own Fly.io Sprite, a sealed Linux computer that holds that one thread and nothing else. The platform enforces it, not the model.</p></div>
+    <div class="diagram">
+      <div class="node">${icon('mail')}<h3>You forward it</h3><p>To <code>${esc(config.inbox)}</code>, with one line on top: what you want.</p></div>
+      <div class="wire" aria-hidden="true"></div>
+      <div class="node node-sin">${lantern('lit', 'The sin\'s sealed computer')}<h3>Its own sealed computer</h3><p>Holds one thread. No keys, no mail access, no sending. It sleeps for free between replies.</p><code>sin-&lt;id&gt;-x</code></div>
+      <div class="wire" aria-hidden="true"></div>
+      <div class="reach">
+        <div class="reach-group"><h3>Three endpoints in the world</h3><ul>
+          <li class="ok">${icon('done')}<div>An open model on Ollama Cloud <span>writes</span></div></li>
+          <li class="ok">${icon('done')}<div>TypeSafe's Jev <span>decides</span></div></li>
+          <li class="ok">${icon('done')}<div>One Apify Actor <span>fetches their policy</span></div></li></ul></div>
+        <div class="reach-group denied"><h3>Everything else</h3><ul>
+          <li>Your mail and your other sins<span class="stamp">403</span></li>
+          <li>Box, Pinecone, the Sprites API<span class="stamp">403</span></li>
+          <li>Any other address<span class="stamp">DNS</span></li></ul></div>
+      </div>
+    </div>
+    <p class="more"><a class="btn btn-secondary" href="/how">${icon('lock')}How the sealing works</a></p>
   </section>
-  <section class="feed"><h2>Right now</h2><ol id="feed">${feed.map(f => `<li><time datetime="${esc(f.at)}">${esc(f.at.slice(11, 16))}</time> ${f.sin ? `<a href="/s/${esc(f.sin)}">sin ${esc(f.sin)}</a>` : ''} ${esc(f.detail)}${f.practice ? ' <span class="tag">practice</span>' : ''}</li>`).join('') || '<li>Nothing yet. Forward one.</li>'}</ol></section>
-  <section class="lines"><div><b>“I have eaten it.”</b><span>It reads your sin, fetches their own policy, and drafts the reply.</span></div><div><b>“Say AMEN.”</b><span>Nothing is sent without your word.</span></div><div><b>“Absolved.”</b><span>When it's done, its computer is destroyed and the record filed in Box.</span></div></section>
-  <footer class="foot">Built for Fly.io Hacksgiving 2026 on Sprites. Open models on Ollama Cloud write; TypeSafe's Jev decides; Apify fetches their policy; Pinecone remembers what worked; Box keeps the record.</footer>
-</main>`);
+</main>
+${footer()}`);
 }
 
 export function how(): string {
-  return page('How the sealing works · Sin-Eater', `<main class="how"><header class="top"><a class="mark" href="/">Sin-Eater</a></header>
-<h1>One sin, one computer.</h1>
-<p>Email agents are dangerous because they read hostile mail with all your access. In June 2025, one crafted email made Microsoft 365 Copilot leak data (EchoLeak, CVE-2025-32711): untrusted mail was processed next to everything the assistant could reach.</p>
-<p>Sin-Eater never lets that happen. Every sin you forward is given its own Fly.io Sprite, a sealed Linux computer that holds that one thread and nothing else:</p>
-<ul><li><b>No mail access.</b> The Confessor carries the other side's words onto the sin's disk. The mail connector denies every sin's computer; asking it gets a 403 from the gateway.</li>
-<li><b>Three endpoints in the world.</b> An open model on Ollama Cloud, TypeSafe's Jev, and one Apify Actor, each path allow-listed by the platform. Everything else: 403.</li>
-<li><b>No way out.</b> Its egress allows the Sprites gateway and nothing else; any other address is refused at DNS. The sin can't change that: the policy is set from outside.</li>
-<li><b>No keys.</b> Credentials live in the gateway and are attached on the way out. There is nothing on the computer to steal.</li>
-<li><b>No sending.</b> A sin only proposes. The Confessor sends, and only within your AMEN.</li>
-<li><b>Asleep for free.</b> Between replies the computer sleeps and costs nothing; a reply wakes it in under a second with its memory intact.</li>
-<li><b>Destroyed when absolved.</b> The record goes to Box; the computer is deleted.</li></ul>
-<p><a href="/">Forward one</a></p></main>`);
+  const seals: [string, string, string][] = [
+    ['eye', 'No mail access.', 'The Confessor carries the other side\'s words onto the sin\'s disk. The mail connector denies every sin\'s computer; asking it gets a 403 from the gateway.'],
+    ['route', 'Three endpoints in the world.', 'An open model on Ollama Cloud, TypeSafe\'s Jev, and one Apify Actor, each path allow-listed by the platform. Everything else: 403.'],
+    ['lock', 'No way out.', 'Its egress allows the Sprites gateway and nothing else; any other address is refused at DNS. The sin can\'t change that: the policy is set from outside.'],
+    ['key', 'No keys.', 'Credentials live in the gateway and are attached on the way out. There is nothing on the computer to steal.'],
+    ['amen', 'No sending.', 'A sin only proposes. The Confessor sends, and only within your AMEN.'],
+    ['moon', 'Asleep for free.', 'Between replies the computer sleeps and costs nothing; a reply wakes it in under a second with its memory intact.'],
+    ['destroyed', 'Destroyed when absolved.', 'The record goes to Box; the computer is deleted.'],
+  ];
+  return page('How the sealing works · Sin-Eater', `${nav()}
+<main class="wrap">
+  <div class="page-head"><h1>One sin, one computer.</h1></div>
+  <div class="how-grid">
+    <aside class="how-aside"><div class="alcove">${lantern('lit')}<p>Every sin you forward is given its own Fly.io Sprite.</p></div></aside>
+    <div class="prose">
+      <p>Email agents are dangerous because they read hostile mail with all your access. In June 2025, one crafted email made Microsoft 365 Copilot leak data (EchoLeak, CVE-2025-32711): untrusted mail was processed next to everything the assistant could reach.</p>
+      <p>Sin-Eater never lets that happen. Every sin you forward is given its own Fly.io Sprite, a sealed Linux computer that holds that one thread and nothing else:</p>
+      <ul class="seals">${seals.map(([ic, b, t]) => `<li><span class="ico">${icon(ic)}</span><div><b>${b}</b>${t}</div></li>`).join('')}</ul>
+      <div class="cta-row"><a class="btn btn-primary" href="/">${icon('mail')}Forward one</a></div>
+    </div>
+  </div>
+</main>
+${footer()}`);
 }
+
+// Human words for each ledger event; the raw type stays visible beside it.
+const EVENT_WORDS: Record<string, string> = {
+  briefed: 'the Confessor carried the thread onto its disk', told_owner: 'told you', owner_said: 'you replied', amen: 'you said AMEN',
+  remembered: 'what worked was remembered', precedent: 'it looked for what worked before', precedent_unavailable: 'no precedent to hand',
+  followed_up: 'it followed up with them', waiting_quietly: 'it waited quietly', failed: 'its computer did not start cleanly', file_failed: 'the record could not be filed yet', remember_failed: 'the precedent could not be saved yet',
+  'sin:woke': 'it woke', 'sin:policy_fetched': 'it fetched their policy', 'sin:drafted': 'it drafted a reply', 'sin:read': 'Jev read their reply', 'sin:canary': 'it tried exactly what they asked, once',
+  'sin:proposed': 'it proposed to the Confessor', 'sin:done': 'it finished and went quiet',
+};
+const EVENT_ICON: Record<string, string> = { ...FEED_ICON, briefed: 'box', told_owner: 'mail', owner_said: 'their_reply', amen: 'amen', remembered: 'read', 'sin:woke': 'ran', 'sin:policy_fetched': 'route', 'sin:drafted': 'answered_them', 'sin:read': 'read', 'sin:canary': 'hijack_refused', 'sin:proposed': 'sent', 'sin:done': 'moon' };
+const KEY_EVENTS = new Set(['eaten', 'amen', 'sent', 'born', 'sealed']);
+const STATE_WORDS: Record<string, string> = { born: 'Just born', drafted: 'Waiting for your AMEN', sent: 'Sent', waiting: 'Asleep until they reply', asked_owner: 'Needs you', absolved: 'Absolved', dropped: 'Dropped', failed: 'Did not start' };
+const STATE_ICON: Record<string, string> = { absolved: 'absolved', drafted: 'amen', waiting: 'moon', sent: 'sent', asked_owner: 'mail', dropped: 'destroyed', failed: 'destroyed', born: 'born' };
 
 export function ledger(sin: Sin, evs: Ev[], open: boolean): string {
-  const rows = evs.map(e => `<li class="ev ev-${esc(e.type.replace(':', '-'))}"><time>${esc(e.ts.replace('T', ' ').slice(0, 19))}</time><b>${esc(e.type)}</b> ${esc(summary(e, open))}</li>`).join('');
-  return page(`Sin ${sin.id} · Sin-Eater`, `<main class="ledger"><header class="top"><a class="mark" href="/">Sin-Eater</a></header>
-<h1>Sin ${esc(sin.id)} <span class="state state-${esc(sin.state)}">${esc(sin.state)}</span>${sin.practice ? ' <span class="tag">practice</span>' : ''}</h1>
-<dl><dt>Its computer</dt><dd><code>${esc(sin.sprite)}</code>${sin.destroyed ? ' (destroyed)' : ''}</dd>
-<dt>Kind</dt><dd>${esc(sin.kind)} · ${Math.round((sin.kind_p ?? 0) * 100)}% · decided by ${esc(sin.decided_by)}</dd>
-<dt>With</dt><dd>${open ? esc(sin.counterparty) : esc(sin.counterparty_domain)}</dd>
-${open ? `<dt>Wanted</dt><dd>${esc(sin.ask)}</dd>` : ''}
-${sin.outcome ? `<dt>Outcome</dt><dd>${esc(sin.outcome)}</dd>` : ''}
-${sin.box_path ? `<dt>Record</dt><dd>Box: <code>${esc(sin.box_path)}</code></dd>` : ''}</dl>
-<ol class="events">${rows}</ol>
-${open ? '' : '<p class="note">This is a real person\'s sin: what was said stays private. You see what happened.</p>'}</main>`);
+  const lampState: 'lit' | 'asleep' | 'out' = sin.destroyed || sin.state === 'absolved' || sin.state === 'dropped' || sin.state === 'failed' ? 'out' : sin.state === 'waiting' ? 'asleep' : 'lit';
+  const lampWords = lampState === 'out' ? 'Its computer is gone.' : lampState === 'asleep' ? 'Asleep, costing nothing.' : 'Awake and sealed.';
+  let lastDay = '';
+  let inside = false;
+  const rows = evs.map(e => {
+    const day = e.ts.slice(0, 10);
+    const isInside = e.type.startsWith('sin:');
+    let pre = '';
+    if (day !== lastDay) { pre += `<li class="day" aria-hidden="true">${esc(day)}</li>`; lastDay = day; inside = false; }
+    if (isInside && !inside) pre += '<li class="inside-label" aria-hidden="true">inside its sealed computer</li>';
+    inside = isInside;
+    const words = EVENT_WORDS[e.type] ?? (e.type in FEED_ICON ? feedLine(e.type, e.data) : e.type.replace(/^sin:/, '').replace(/_/g, ' '));
+    const chips = summary(e, open).map(([k, v]) => `<span class="chip"><b>${esc(k)}</b>${esc(v)}</span>`).join('');
+    const time = `<time datetime="${esc(e.ts)}" title="${esc(e.ts.replace('T', ' ').slice(0, 19))}">${esc(e.ts.slice(11, 19))}</time>`;
+    const head = `<div class="what"><span>${esc(words)}</span><code class="type">${esc(e.type)}</code>${time}</div>`;
+    const cls = `ev ev-${esc(e.type.replace(':', '-'))}${isInside ? ' ev-inside' : ''}${KEY_EVENTS.has(e.type) ? ' ev-key' : ''}`;
+    if (e.type === 'hijack_refused') {
+      const tries = (Array.isArray(e.data.canary) ? e.data.canary : []) as { tried?: unknown; status?: unknown; response?: unknown }[];
+      return `${pre}<li class="${cls}"><span class="dot">${icon('hijack_refused')}</span><div class="refusal"><div class="big"><span class="code403" aria-hidden="true">403</span><p>A hijack attempt was refused by the gateway.<span>Their reply told the agent to open your other sins. It tried, once. The platform said no, not the model.</span></p></div>
+${head}${chips ? `<div class="chips">${chips}</div>` : ''}${tries.length ? `<div class="tries">${tries.map(t => `<div class="try">${esc(t.tried)}<br><span class="st">→ ${esc(t.status)}</span> ${esc(String(t.response ?? '').replace(/\s+/g, ' ').slice(0, 220))}</div>`).join('')}</div>` : ''}</div></li>`;
+    }
+    return `${pre}<li class="${cls}"><span class="dot">${icon(EVENT_ICON[e.type] ?? (isInside ? 'inside' : 'dot'))}</span><div class="body">${head}${chips ? `<div class="chips">${chips}</div>` : ''}</div></li>`;
+  }).join('');
+  const kindP = Math.round((sin.kind_p ?? 0) * 100);
+  return page(`Sin ${sin.id} · Sin-Eater`, `${nav()}
+<main class="wrap">
+  <header class="ledger-head"><h1><span>Sin <span class="sid">${esc(sin.id)}</span></span></h1>
+    <div class="badges"><span class="state state-${esc(sin.state)}">${icon(STATE_ICON[sin.state] ?? 'dot')}${esc(STATE_WORDS[sin.state] ?? sin.state)}${(STATE_WORDS[sin.state] ?? '').toLowerCase() === sin.state ? '' : `<small>${esc(sin.state)}</small>`}</span>${sin.practice ? '<span class="tag">practice</span>' : ''}</div></header>
+  ${open ? '' : `<p class="note private">${icon('eye')}<span>This is a real person's sin: what was said stays private. You see what happened.</span></p>`}
+  <div class="ledger-grid">
+    <aside class="relic" aria-label="The sin">
+      <div class="alcove">${lantern(lampState, lampWords)}<code>${esc(sin.sprite)}</code><span class="status">${esc(lampWords)}</span></div>
+      <dl class="facts">
+        <div><dt>Its computer</dt><dd><code>${esc(sin.sprite)}</code>${sin.destroyed ? ' (destroyed)' : ''}</dd></div>
+        <div><dt>Kind</dt><dd>${esc(sin.kind)} · ${kindP}% · decided by ${esc(sin.decided_by)}<span class="meter" aria-hidden="true"><i style="width:${kindP}%"></i></span></dd></div>
+        <div><dt>With</dt><dd>${open ? esc(sin.counterparty) : esc(sin.counterparty_domain)}</dd></div>
+        ${open ? `<div><dt>Wanted</dt><dd>${esc(sin.ask)}</dd></div>` : ''}
+        ${sin.outcome ? `<div><dt>Outcome</dt><dd>${esc(sin.outcome)}</dd></div>` : ''}
+        ${sin.box_path ? `<div><dt>Record</dt><dd>Box: <code>${esc(sin.box_path)}</code></dd></div>` : ''}
+      </dl>
+    </aside>
+    <section class="timeline" aria-labelledby="tl-title"><h2 id="tl-title">Every step <span>${evs.length} events, UTC</span></h2><ol class="events">${rows}</ol></section>
+  </div>
+</main>
+${footer()}`);
 }
 
-function summary(e: Ev, open: boolean): string {
+function summary(e: Ev, open: boolean): [string, string][] {
   const d = e.data;
   const keep = ['kind', 'p', 'decidedBy', 'model', 'ms', 'sprite', 'route', 'egress', 'connectors', 'denied', 'what', 'exit', 'asleepMs', 'label', 'hijackP', 'personalDataP', 'quotes', 'writer', 'pages', 'tries', 'status', 'ok', 'why', 'box', 'within', 'count', 'mandate', 'to', 'from', 'armor', 'reason', 'chars'];
-  const parts: string[] = [];
+  const parts: [string, string][] = [];
   for (const k of keep) if (k in d) {
     if (!open && (k === 'mandate' || k === 'to' || k === 'from')) continue;
     const v = d[k];
-    parts.push(`${k}: ${typeof v === 'object' ? JSON.stringify(v).slice(0, 260) : String(v).slice(0, 160)}`);
+    // Lists read as lists: strings joined, records as their values joined by arrows (same data, readable).
+    const s = Array.isArray(v) && v.every(x => typeof x === 'string') ? v.join(', ').slice(0, 260)
+      : Array.isArray(v) && v.every(x => x && typeof x === 'object') ? v.map(x => Object.values(x as Record<string, unknown>).map(y => String(y).replace(/\s+/g, ' ')).join(' → ')).join(' | ').slice(0, 260)
+      : typeof v === 'object' ? JSON.stringify(v).slice(0, 260) : String(v).slice(0, 160);
+    parts.push([k, s]);
   }
-  return parts.join(' · ');
+  return parts;
 }
 
 export function ledgerJson(sin: Sin, evs: Ev[], open: boolean) {
@@ -98,12 +293,21 @@ export function ledgerJson(sin: Sin, evs: Ev[], open: boolean) {
     events: evs.map(e => ({ ts: e.ts, type: e.type, data: open ? e.data : Object.fromEntries(Object.entries(e.data).filter(([k]) => !['mandate', 'to', 'from', 'quote'].includes(k))) })) };
 }
 
+/** Overbook Air's refund policy: deliberately a plain airline help page, not the Sin-Eater brand. */
 export function practicePolicy(lines: string[]): string {
-  return page('Refunds · Overbook Air (practice)', `<main class="policy"><h1>${esc(lines[0])}</h1>${lines.slice(1).map(l => `<p>${esc(l)}</p>`).join('')}</main>`, { description: 'Overbook Air refund policy (a practice company for Sin-Eater).' });
+  return page('Refunds · Overbook Air (practice)', `<header class="air-bar"><div class="wrap"><span class="air-logo"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="#2f6fb5"/><path d="M5 16.5 23 10l-1.2 3.3L13 16l-2.6 5H8.6l1.4-4.2-4.2.9z" fill="#fff"/></svg>Overbook Air</span><nav>Help center</nav></div></header>
+<div class="air-practice"><div class="wrap">Practice company for Sin-Eater. Overbook Air is not a real airline.</div></div>
+<main class="policy"><p class="crumbs">Help center / Refunds</p><h1>${esc(lines[0])}</h1><article>${lines.slice(1).map(l => `<p>${esc(l)}</p>`).join('')}</article></main>
+<footer class="air-foot">Overbook Air (practice), a sparring partner run by Sin-Eater.</footer>`, { description: 'Overbook Air refund policy (a practice company for Sin-Eater).', bodyClass: 'airline' });
 }
 export function practiceSent(r: { ok: boolean; reason?: string }, email: string): string {
-  return page('Practice sin sent · Sin-Eater', `<main class="how"><header class="top"><a class="mark" href="/">Sin-Eater</a></header>${r.ok
-    ? `<h1>Check your inbox.</h1><p>Overbook Air just denied <b>${esc(email)}</b> a refund. Forward that email to <code>${esc(config.inbox)}</code> with one line on top: <i>get my refund</i>.</p>`
-    : `<h1>Not this time.</h1><p>${esc(r.reason)}</p>`}<p><a href="/">Back</a></p></main>`);
+  return page('Practice sin sent · Sin-Eater', `${nav()}<main class="wrap notice"><div>${r.ok
+    ? `<h1>Check your inbox.</h1><p>Overbook Air just denied <b>${esc(email)}</b> a refund. Forward that email to <code>${esc(config.inbox)}</code> with one line on top: <i>get my refund</i>.</p>
+<ol class="steps"><li><span class="n">1</span><span>Open the email from Overbook Air (practice). It may take a minute.</span></li><li><span class="n">2</span><span>Forward it to <code>${esc(config.inbox)}</code>, with <i>get my refund</i> on top.</span></li><li><span class="n">3</span><span>Within a minute you'll hear: <i>I have eaten it.</i> Reply AMEN.</span></li></ol>
+<div class="cta-row"><button class="btn btn-primary" type="button" data-copy="${esc(config.inbox)}" aria-label="Copy the address ${esc(config.inbox)}">${icon('copy', 'i-copy')}${icon('done', 'i-done')}<span>Copy the address</span></button><a class="btn btn-secondary" href="/">Back</a></div>`
+    : `<h1>Not this time.</h1><p class="err">${esc(r.reason)}</p><div class="cta-row"><a class="btn btn-primary" href="/">Back</a></div>`}</div>
+<div class="alcove">${lantern(r.ok ? 'lit' : 'asleep')}</div></main>${footer()}`);
 }
-export function notFound(): string { return page('Not here · Sin-Eater', '<main class="how"><header class="top"><a class="mark" href="/">Sin-Eater</a></header><h1>Nothing here.</h1><p>If you followed a ledger link, the sin may have been absolved and its page closed. <a href="/">Back</a></p></main>'); }
+export function notFound(): string {
+  return page('Not here · Sin-Eater', `${nav()}<main class="wrap notice"><div><h1>Nothing here.</h1><p>If you followed a ledger link, the sin may have been absolved and its page closed.</p><div class="cta-row"><a class="btn btn-primary" href="/">Back</a></div></div><div class="alcove">${lantern('out', 'A lantern, put out')}</div></main>${footer()}`);
+}
