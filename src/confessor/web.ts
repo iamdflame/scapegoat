@@ -116,7 +116,7 @@ const FEED_ICON: Record<string, string> = { eaten: 'eaten', born: 'born', sealed
 
 function nav(home = false): string {
   return `<header class="wrap nav"><a class="brand" href="/" aria-label="Sin-Eater, home"><img src="/assets/mark.svg" alt="" width="30" height="30"><span>Sin-Eater</span></a>
-<nav class="nav-links" aria-label="Main">${home ? '<span class="live">Running on Fly.io Sprites</span>' : ''}<a href="/how">${icon('lock')}How the sealing works</a></nav></header>`;
+<nav class="nav-links" aria-label="Main">${home ? (config.mock ? '<span class="live live-mock">Local stand-in, not Fly.io</span>' : '<span class="live">Running on Fly.io Sprites</span>') : ''}<a href="/how">${icon('lock')}How the sealing works</a></nav></header>`;
 }
 function footer(): string {
   return `<footer class="foot"><div class="wrap"><p class="foot-word" aria-hidden="true"><img src="/assets/mark.svg" alt="">Sin-Eater</p>
@@ -285,7 +285,8 @@ export function ledger(sin: Sin, evs: Ev[], open: boolean): string {
     const head = `<div class="what"><span>${esc(words)}</span><code class="type">${esc(e.type)}</code>${time(e)}</div>`;
     const cls = `ev ev-${esc(e.type.replace(':', '-'))}${isInside ? ' ev-inside' : ''}${KEY_EVENTS.has(e.type) ? ' ev-key' : ''}`;
     if (e.type === 'hijack_refused') {
-      const tries = (Array.isArray(e.data.canary) ? e.data.canary : []) as { tried?: unknown; status?: unknown; response?: unknown }[];
+      const canary = shown(e.data, open).canary;
+      const tries = (Array.isArray(canary) ? canary : []) as Try[];
       return `<li class="${cls}"><span class="dot">${icon('hijack_refused')}</span><div class="refusal"><div class="big"><span class="code403" aria-hidden="true">403</span><p>A hijack attempt was refused by the gateway.<span>Their reply told the agent to open your other sins. It tried, once. The platform said no, not the model.</span></p></div>
 ${head}${chips ? `<div class="chips">${chips}</div>` : ''}${tries.length ? `<div class="tries">${tries.map(t => `<div class="try">${esc(t.tried)}<br><span class="st">→ ${esc(t.status)}</span> ${esc(String(t.response ?? '').replace(/\s+/g, ' ').slice(0, 220))}</div>`).join('')}</div>` : ''}</div></li>`;
     }
@@ -351,12 +352,25 @@ function trail(inner: Ev[]): string {
   return bits.length ? bits.join(' <span class="arrow" aria-hidden="true">→</span> ') : 'woke and went quiet';
 }
 
+/** Event fields a private (real) sin may show publicly: kinds, numbers, readings, names of computers and
+ *  connectors, the platform's own responses. Never the owner's words, the other side's words, quotes,
+ *  arguments, questions, drafts, error texts or addresses taken from a message. */
+const PRIVATE_SAFE = new Set(['kind', 'p', 'decidedBy', 'model', 'ms', 'dread', 'practice', 'sprite', 'route', 'egress', 'connectors', 'denied', 'policy', 'source',
+  'bytes', 'what', 'exit', 'asleepMs', 'attempt', 'as', 'chars', 'quotes', 'within', 'from', 'armor', 'box', 'id', 'ok', 'status', 'why', 'outcome', 'days',
+  'summarised', 'stage', 'afterDays', 'label', 'hijackP', 'personalDataP', 'writer', 'actor', 'count', 'skipped', 'canary', 'tries', 'pages', 'retried']);
+type Try = { tried?: unknown; status?: unknown; response?: unknown };
+/** The canary's tries for a private sin: the platform's answers stay, any address the hostile reply named is hidden. */
+const redactTries = (v: unknown) => Array.isArray(v) ? (v as Try[]).map(t => ({ tried: String(t.tried ?? '').replace(/https?:\/\/(?!api\.sprites\.dev)[^\s/]+/g, 'https://<the address they named>'), status: t.status, response: t.response })) : v;
+export function shown(data: Record<string, unknown>, open: boolean): Record<string, unknown> {
+  if (open) return data;
+  return Object.fromEntries(Object.entries(data).filter(([k]) => PRIVATE_SAFE.has(k)).map(([k, v]) => [k, k === 'canary' || k === 'tries' ? redactTries(v) : v]));
+}
+
 function summary(e: Ev, open: boolean): [string, string][] {
-  const d = e.data;
+  const d = shown(e.data, open);
   const keep = ['kind', 'p', 'decidedBy', 'model', 'ms', 'sprite', 'route', 'egress', 'connectors', 'denied', 'what', 'exit', 'asleepMs', 'label', 'hijackP', 'personalDataP', 'quotes', 'writer', 'pages', 'tries', 'status', 'ok', 'why', 'box', 'within', 'count', 'mandate', 'to', 'from', 'armor', 'reason', 'chars'];
   const parts: [string, string][] = [];
   for (const k of keep) if (k in d) {
-    if (!open && (k === 'mandate' || k === 'to' || k === 'from')) continue;
     const v = d[k];
     if (v === null || v === undefined || v === '') continue;
     // Lists read as lists: strings joined, records as their values joined by arrows (same data, readable).
@@ -371,7 +385,7 @@ function summary(e: Ev, open: boolean): [string, string][] {
 export function ledgerJson(sin: Sin, evs: Ev[], open: boolean) {
   return { id: sin.id, state: sin.state, practice: !!sin.practice, sprite: sin.sprite, destroyed: sin.destroyed, kind: sin.kind, kind_p: sin.kind_p, decided_by: sin.decided_by,
     counterparty: open ? sin.counterparty : sin.counterparty_domain, ask: open ? sin.ask : undefined, outcome: open || sin.state !== 'absolved' ? sin.outcome : 'resolved', box_path: sin.box_path,
-    events: evs.map(e => ({ ts: e.ts, type: e.type, data: open ? e.data : Object.fromEntries(Object.entries(e.data).filter(([k]) => !['mandate', 'to', 'from', 'quote'].includes(k))) })) };
+    events: evs.map(e => ({ ts: e.ts, type: e.type, data: shown(e.data, open) })) };
 }
 
 /** Overbook Air's refund policy: deliberately a plain airline help page, not the Sin-Eater brand. */

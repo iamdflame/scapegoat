@@ -163,8 +163,8 @@ async function wake() {
     event('proposed', { kind: 'absolve' });
     return;
   }
-  if (status.label === 'needs_owner' || personalP >= 0.7 || status.p < config.thresholds.actAlone) {
-    const question = personalP >= 0.7
+  if (status.label === 'needs_owner' || personalP >= config.thresholds.personalDataAsk || status.p < config.thresholds.actAlone) {
+    const question = personalP >= config.thresholds.personalDataAsk
       ? 'They are asking for personal or account details. I will not send those without you. What should I tell them?'
       : `They wrote back and I am not sure how to answer (${status.label}, ${(status.p * 100).toFixed(0)}%). What would you like me to say?`;
     write('/work/out/proposal.json', { kind: 'ask_owner', reading, question } satisfies Proposal);

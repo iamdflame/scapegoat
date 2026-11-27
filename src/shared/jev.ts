@@ -26,30 +26,39 @@ export interface Decision<K extends string = string> {
   decidedBy: string;
   model: string;
   ms: number;
+  /** Why the deciders before it didn't answer, when it isn't Jev. */
+  skipped?: string[];
 }
 
 export async function ask<K extends string>(state: string | object, questions: Record<K, Question>): Promise<Decision<K>> {
   const t0 = Date.now();
   const body = { model: config.jevModel, state, questions };
+  // Every decider gets one retry and a short timeout; any failure at all (an HTTP error, a timeout, a
+  // refused connection, a connector this computer isn't granted) moves on to the next one, and the
+  // reason is kept so the ledger can say why Jev didn't decide.
+  const skipped: string[] = [];
   // 1. TypeSafe Jev
   try {
     const conn = await connection('typesafe');
-    const res = await call<{ model: string; answers: Record<K, Answer> }>(conn, '/v1/systemone', { json: body, timeoutMs: 20_000 });
+    const res = await call<{ model: string; answers: Record<K, Answer> }>(conn, '/v1/systemone', { json: body, timeoutMs: 15_000, retries: 1 });
     if (res.ok && res.body?.answers) return { answers: res.body.answers, decidedBy: 'jev', model: res.body.model ?? config.jevModel, ms: Date.now() - t0 };
-  } catch (e) { if (!(e instanceof GatewayError)) throw e; }
+    skipped.push(`typesafe: HTTP ${res.status}`);
+  } catch (e) { skipped.push(`typesafe: ${reason(e)}`); }
   // 2. Ollama's System One decision models (same API shape)
   for (const model of config.jevFallbackModels) {
     try {
       const conn = await connection('ollama');
-      const res = await call<{ model: string; answers: Record<K, Answer> }>(conn, '/v1/systemone', { json: { ...body, model }, timeoutMs: 20_000 });
-      if (res.ok && res.body?.answers) return { answers: res.body.answers, decidedBy: 'ollama-system-one', model: res.body.model ?? model, ms: Date.now() - t0 };
-    } catch (e) { if (!(e instanceof GatewayError)) throw e; }
+      const res = await call<{ model: string; answers: Record<K, Answer> }>(conn, '/v1/systemone', { json: { ...body, model }, timeoutMs: 15_000, retries: 1 });
+      if (res.ok && res.body?.answers) return { answers: res.body.answers, decidedBy: 'ollama-system-one', model: res.body.model ?? model, ms: Date.now() - t0, skipped };
+      skipped.push(`ollama ${model}: HTTP ${res.status}`);
+    } catch (e) { skipped.push(`ollama ${model}: ${reason(e)}`); }
   }
   // 3. Last resort: an open model asked for the same typed answers, labelled as such.
   const { fallbackDecide } = await import('./llm.ts');
   const answers = await fallbackDecide(state, questions);
-  return { answers, decidedBy: 'fallback-llm', model: config.writerModels[0] ?? 'unknown', ms: Date.now() - t0 };
+  return { answers, decidedBy: 'fallback-llm', model: config.writerModels[0] ?? 'unknown', ms: Date.now() - t0, skipped };
 }
+const reason = (e: unknown) => e instanceof GatewayError ? `refused (${e.message.slice(0, 80)})` : (e as Error)?.name === 'AbortError' ? 'timed out' : String((e as Error)?.message ?? e).slice(0, 80);
 
 /** Convenience: the top choice and its probability. */
 export function top(a: Answer | undefined): { label: string; p: number } {

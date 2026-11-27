@@ -78,6 +78,8 @@ export function firstSight(messageId: string): boolean {
   const r = db.prepare('INSERT OR IGNORE INTO seen (message_id, ts) VALUES (?, ?)').run(messageId, now());
   return r.changes > 0;
 }
+/** Forget that a message was seen, so the next sweep handles it again (after a failure). */
+export function unsee(messageId: string) { db.prepare('DELETE FROM seen WHERE message_id = ?').run(messageId); }
 
 export function bumpQuota(owner: string, field: 'sins' | 'practice'): number {
   const day = now().slice(0, 10);

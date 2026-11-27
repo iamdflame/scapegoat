@@ -234,11 +234,16 @@ function boxFake<T>(path: string, init: { body?: BodyInit; json?: unknown }): Ga
 
 // ---- Sprites API (a directory per Sprite; exec runs a real child process as that Sprite) ----
 export const mockSpriteDir = (name: string) => join(root(), 'sprites', name);
+/** Tests only: the next n Sprite creations fail, as a Sprite that won't start would (not retried by the gateway client). */
+let failCreates = 0;
+export function mockFailNextCreates(n: number) { failCreates = n; }
+
 function spritesFake<T>(method: string, path: string, init: { body?: BodyInit; json?: unknown }): GatewayResponse<T> {
   const s = load();
   const [bare, qs] = path.split('?');
   const q = new URLSearchParams(qs ?? '');
   if (bare === '/v1/sprites' && method === 'POST') {
+    if (failCreates > 0) { failCreates--; return { status: 422, ok: false, body: {} as T, raw: 'stand-in: this Sprite could not be started' }; }
     const name = (init.json as { name: string }).name;
     mkdirSync(mockSpriteDir(name), { recursive: true });
     s.sprites[name] = { created: new Date().toISOString() }; save(s);

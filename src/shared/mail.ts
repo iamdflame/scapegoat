@@ -1,5 +1,5 @@
-// AgentMail through the gateway. The Confessor uses the org's AgentMail connector; each sin gets its
-// own connector, scoped by the platform to one thread path, so a sin can read its thread and nothing else.
+// AgentMail through the gateway. Only the Confessor holds the mail connector; a sin is never granted it
+// (the Confessor carries the other side's words onto the sin's disk), so a sin can't read or send mail.
 import { call, connection, type Connection, type GatewayResponse } from './gateway.ts';
 
 export interface Message {

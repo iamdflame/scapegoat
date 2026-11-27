@@ -2,9 +2,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// Load .env for local runs (never on a Sprite: keys live in the Connectors gateway, not on disk).
+// Load .env for local runs only. Never on a Sprite (every Sprite has /.sprite; the Confessor and each sin
+// also carry SPRITE_NAME_SELF): keys live in the Connectors gateway, not on any disk.
+export const onSprite = !!process.env.SPRITE_NAME_SELF || existsSync('/.sprite');
 const envFile = join(process.cwd(), '.env');
-if (existsSync(envFile) && !process.env.SPRITE_NAME_SELF) {
+if (existsSync(envFile) && !onSprite) {
   for (const line of readFileSync(envFile, 'utf8').split(/\r?\n/)) {
     const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
     if (m && m[1] && process.env[m[1]] === undefined) process.env[m[1]] = (m[2] ?? '').replace(/^["']|["']$/g, '');
@@ -52,6 +54,8 @@ export const config = {
     actAlone: 0.8,      // confidence needed to answer the other side without asking the owner
     resolved: 0.85,     // probability needed to call a sin absolved
     isSin: 0.4,         // below this, intake asks "eat it anyway?"
+    personalDataAlone: 0.3, // at or above this chance that they ask for personal data, nothing goes out without the owner
+    personalDataAsk: 0.7,   // at or above this, the sin asks the owner what to tell them
   },
 };
 

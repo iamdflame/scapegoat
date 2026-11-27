@@ -97,8 +97,16 @@ function publicFeed() {
   }));
 }
 
-if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/').split('/').pop()!)) {
-  serve({ fetch: app.fetch, port: config.port }, info => console.log(`Confessor listening on :${info.port} (${config.mock ? 'MOCK gateway' : 'Sprites gateway'})`));
+/** Listen on config.port. Used when this file is run directly, by scripts/dev.ts, and by the bundle. */
+export function start() {
+  const server = serve({ fetch: app.fetch, port: config.port }, info => console.log(`Confessor listening on http://localhost:${info.port} (${config.mock ? 'local stand-in for the Sprites gateway and every provider' : 'Sprites gateway'})`));
+  server.on('error', (e: NodeJS.ErrnoException) => {
+    console.error(e.code === 'EADDRINUSE' ? `Port ${config.port} is already in use. Pick another: PORT=8090 npm run dev   (PowerShell: $env:PORT=8090; npm run dev)` : String(e));
+    process.exit(1);
+  });
+  return server;
 }
+
+if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/').split('/').pop()!)) start();
 
 export { app };

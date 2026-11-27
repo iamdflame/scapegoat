@@ -56,7 +56,7 @@ async function seed(): Promise<string> {
   const host = new URL(base).hostname;
   if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(host)) throw new Error(`--seed only runs against a local mock server (got ${host})`);
   const probe = await get<unknown[]>('/dev/outbox');
-  if (probe.status !== 200 || !Array.isArray(probe.body)) throw new Error('--seed needs a mock server: start it with SIN_MOCK=1 node src/confessor/server.ts');
+  if (probe.status !== 200 || !Array.isArray(probe.body)) throw new Error('--seed needs a mock server: start one with npm run dev (it listens on http://localhost:8080; PORT=8090 npm run dev for another port)');
 
   type Out = { to: string; from: string; subject: string; text: string; at: string };
   const outbox = async () => ((await get<Out[]>('/dev/outbox')).body ?? []);

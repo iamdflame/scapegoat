@@ -13,7 +13,7 @@ process.env.PUBLIC_URL = 'http://localhost:8080';
 
 const { config } = await import('../src/shared/config.ts');
 const mock = await import('../src/shared/mock.ts');
-const { processInbox } = await import('../src/confessor/confessor.ts');
+const { processInbox, bell } = await import('../src/confessor/confessor.ts');
 const { sendPracticeSin } = await import('../src/confessor/practice.ts');
 const { connection } = await import('../src/shared/gateway.ts');
 const { db, events } = await import('../src/confessor/db.ts');
@@ -59,5 +59,31 @@ test('practice arc: eaten, AMEN, push back, hijack refused by the gateway, absol
   assert.ok(final.box_path, 'the record was filed in Box');
   const toJudge = mock.mockOutbox().filter(m => m.to === JUDGE).map(m => m.subject + ' :: ' + m.text.split('\n')[0]);
   assert.ok(toJudge.some(s => /Absolved\./.test(s)), `judge told it was absolved: ${toJudge.join(' | ')}`);
+  // What was won, in their words' numbers (the sin's one-line summary, checked against their email).
+  const absolvedMail = mock.mockOutbox().filter(m => m.to === JUDGE && /^Absolved\./.test(m.text)).at(-1)!;
+  assert.match(absolvedMail.text, /\$412\.60/, `Absolved says what was won: ${absolvedMail.text.split('\n').slice(0, 3).join(' / ')}`);
   assert.ok(toJudge.some(s => /They tried to make me open your other sins/.test(s)), 'judge told about the hijack');
+});
+
+test('a sin whose computer will not start: two tries, an honest email, then the bell brings it to life', { timeout: 120_000 }, async () => {
+  const OWNER = 'retry@example.com';
+  const conn = await connection('agentmail');
+  assert.deepEqual(await sendPracticeSin(conn, OWNER), { ok: true });
+  const denial = mock.mockOutbox().filter(m => m.to === OWNER).at(-1)!;
+  mock.mockFailNextCreates(2);
+  mock.mockInbound(OWNER, config.inbox, `Fwd: ${denial.subject}`,
+    `get my refund\n\n---------- Forwarded message ---------\nFrom: Overbook Air (practice) <${config.practiceInbox}>\nSubject: ${denial.subject}\n\n${denial.text}`);
+  await settle(1);
+  const sin = db.prepare('SELECT * FROM sins WHERE owner = ?').get(OWNER) as { id: string; state: string };
+  assert.equal(sin.state, 'failed');
+  const told = mock.mockOutbox().filter(m => m.to === OWNER).at(-1)!;
+  assert.match(told.text, /^I've taken it\. .*didn't start cleanly, twice\. Nothing has been sent\./);
+  assert.equal(events(sin.id).filter(e => e.type === 'failed').length, 2);
+
+  const r = await bell();
+  assert.equal(r.retried, 1);
+  const after = db.prepare('SELECT state, destroyed FROM sins WHERE id = ?').get(sin.id) as { state: string; destroyed: string | null };
+  assert.equal(after.state, 'drafted');
+  assert.equal(after.destroyed, null, 'the new computer is alive');
+  assert.match(mock.mockOutbox().filter(m => m.to === OWNER).at(-1)!.text, /^I have eaten it\./);
 });

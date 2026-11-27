@@ -112,11 +112,12 @@ export function dropped(sin: Sin): Mail {
   return { text: 'Dropped. The computer that held it has been destroyed.', html: shell('Dropped.', p('The computer that held it has been destroyed. Nothing was sent.')) };
 }
 /** The owner wrote to a sin that is already closed (absolved, dropped or failed). */
-export function alreadyClosed(sin: Sin): Mail {
+export function alreadyClosed(sin: Sin, gaveUp = false): Mail {
   const t = sin.state === 'absolved' ? `This sin was already absolved (${sin.outcome ?? 'resolved'}). Its computer is gone. To start a new one, forward a new email.`
     : sin.state === 'dropped' ? 'This sin was dropped and its computer destroyed. To start again, forward the email again.'
-    : 'This sin failed and its computer was destroyed. Forward the email again to retry.';
-  const title = sin.state === 'absolved' ? 'Already absolved.' : sin.state === 'dropped' ? 'Already dropped.' : 'This one failed.';
+    : gaveUp ? "I couldn't get this sin a computer of its own, so nothing was sent. Forward the email again to start over."
+    : "Its computer hasn't started yet. I'm still trying, for up to an hour from when you sent it, and I'll write as soon as it's ready.";
+  const title = sin.state === 'absolved' ? 'Already absolved.' : sin.state === 'dropped' ? 'Already dropped.' : gaveUp ? 'Not this time.' : 'Still trying.';
   return { text: t, html: shell(title, p(esc(t))) };
 }
 export function quotaReached(): Mail {
@@ -127,7 +128,18 @@ export function notAForward(): Mail {
   return { text: t, html: shell('Forward it to me.', p(esc(t))) };
 }
 export function troubleAtBirth(ledger: string): Mail {
-  return { text: `I've taken it, but its computer didn't start cleanly. I'll try again and write when it's ready. Ledger: ${ledger}`, html: shell('I\'ve taken it.', p('Its computer didn\'t start cleanly. I\'ll try again and write when it\'s ready.'), ledger) };
+  const t = 'Its computer didn\'t start cleanly, twice. Nothing has been sent. I\'ll keep trying for the next hour and write as soon as it\'s ready.';
+  return { text: `I've taken it. ${t} Ledger: ${ledger}`, html: shell('I\'ve taken it.', p(t), ledger) };
+}
+/** A message that failed three times in a row (a provider down, say). Nothing was created or sent. */
+export function couldNotHandle(): Mail {
+  const t = "I couldn't take this one: something I rely on wasn't answering, three times over. Nothing was created and nothing was sent. Please forward it again in a little while.";
+  return { text: t, html: shell('Not this time.', p(esc(t))) };
+}
+/** A sin whose computer never started, after an hour of tries. */
+export function gaveUp(sin: Sin): Mail {
+  const t = 'I couldn\'t get this sin a computer of its own, so I haven\'t touched it. Nothing was sent. Please forward it again later.';
+  return { text: t, html: shell('Not this time.', p(esc(t))) };
 }
 export function nothingToSend(): Mail { return { text: 'There is nothing waiting to be sent on this sin.', html: shell('Nothing to send.', p('There is nothing waiting to be sent on this sin.')) }; }
 

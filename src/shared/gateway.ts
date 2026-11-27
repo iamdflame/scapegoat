@@ -76,7 +76,7 @@ export class GatewayError extends Error {
 /** Call a provider through the gateway. Retries 429 and 5xx; never retries a 403. */
 export async function call<T = unknown>(
   conn: Connection, path: string,
-  init: { method?: string; json?: unknown; body?: BodyInit; headers?: Record<string, string>; timeoutMs?: number } = {},
+  init: { method?: string; json?: unknown; body?: BodyInit; headers?: Record<string, string>; timeoutMs?: number; /** extra attempts after the first (default 3) */ retries?: number } = {},
 ): Promise<GatewayResponse<T>> {
   const url = `${conn.base}${path.startsWith('/') ? '' : '/'}${path}`;
   if (config.mock) {
@@ -87,7 +87,8 @@ export async function call<T = unknown>(
   let body = init.body;
   if (init.json !== undefined) { headers['content-type'] = 'application/json'; body = JSON.stringify(init.json); }
   let last: GatewayResponse<T> | null = null;
-  for (let attempt = 0; attempt < 4; attempt++) {
+  const attempts = 1 + (init.retries ?? 3);
+  for (let attempt = 0; attempt < attempts; attempt++) {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), init.timeoutMs ?? 60_000);
     try {
@@ -96,10 +97,10 @@ export async function call<T = unknown>(
       let parsed: unknown = raw;
       try { parsed = raw ? JSON.parse(raw) : null; } catch { /* keep text */ }
       last = { status: res.status, ok: res.ok, body: parsed as T, raw, refusal: res.status === 403 ? raw.slice(0, 500) : undefined };
-      if (res.status === 429 || res.status >= 500) { await sleep(500 * 2 ** attempt); continue; }
+      if ((res.status === 429 || res.status >= 500) && attempt < attempts - 1) { await sleep(500 * 2 ** attempt); continue; }
       return last;
     } catch (e) {
-      if (attempt === 3) throw e;
+      if (attempt === attempts - 1) throw e;
       await sleep(500 * 2 ** attempt);
     } finally { clearTimeout(timer); }
   }

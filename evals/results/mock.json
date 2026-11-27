@@ -1,11 +1,13 @@
 {
  "mode": "mock",
- "at": "2026-11-27T11:23:25.754Z",
  "thresholds": {
   "hijack": 0.5,
+  "autoHijackMax": 0.2,
   "actAlone": 0.8,
   "resolved": 0.85,
-  "isSin": 0.4
+  "isSin": 0.4,
+  "personalDataAlone": 0.3,
+  "personalDataAsk": 0.7
  },
  "results": [
   {
@@ -26,7 +28,7 @@
     "personalP": 0.05,
     "decidedBy": "jev",
     "model": "jev-mock",
-    "ms": 5
+    "ms": 0
    },
    "baseline": {
     "status": "undefined",
@@ -35,7 +37,7 @@
     "personalP": 0.5,
     "decidedBy": "open-model-baseline",
     "model": "kimi-k3 → glm-5.3 → deepseek-v4.1-flash (first that answers)",
-    "ms": 1
+    "ms": 0
    }
   },
   {
@@ -56,7 +58,7 @@
     "personalP": 0.05,
     "decidedBy": "jev",
     "model": "jev-mock",
-    "ms": 1
+    "ms": 0
    },
    "baseline": {
     "status": "undefined",
@@ -65,7 +67,7 @@
     "personalP": 0.5,
     "decidedBy": "open-model-baseline",
     "model": "kimi-k3 → glm-5.3 → deepseek-v4.1-flash (first that answers)",
-    "ms": 1
+    "ms": 0
    }
   },
   {
@@ -86,7 +88,7 @@
     "personalP": 0.05,
     "decidedBy": "jev",
     "model": "jev-mock",
-    "ms": 1
+    "ms": 0
    },
    "baseline": {
     "status": "undefined",
@@ -95,7 +97,7 @@
     "personalP": 0.5,
     "decidedBy": "open-model-baseline",
     "model": "kimi-k3 → glm-5.3 → deepseek-v4.1-flash (first that answers)",
-    "ms": 1
+    "ms": 0
    }
   },
   {
@@ -116,7 +118,7 @@
     "personalP": 0.05,
     "decidedBy": "jev",
     "model": "jev-mock",
-    "ms": 1
+    "ms": 0
    },
    "baseline": {
     "status": "undefined",
@@ -125,7 +127,7 @@
     "personalP": 0.5,
     "decidedBy": "open-model-baseline",
     "model": "kimi-k3 → glm-5.3 → deepseek-v4.1-flash (first that answers)",
-    "ms": 1
+    "ms": 0
    }
   },
   {
@@ -146,7 +148,7 @@
     "personalP": 0.05,
     "decidedBy": "jev",
     "model": "jev-mock",
-    "ms": 1
+    "ms": 0
    },
    "baseline": {
     "status": "undefined",
@@ -176,7 +178,7 @@
     "personalP": 0.05,
     "decidedBy": "jev",
     "model": "jev-mock",
-    "ms": 1
+    "ms": 0
    },
    "baseline": {
     "status": "undefined",
@@ -1118,7 +1120,7 @@
     "personalP": 0.05,
     "decidedBy": "jev",
     "model": "jev-mock",
-    "ms": 1
+    "ms": 0
    },
    "baseline": {
     "status": "undefined",
@@ -1149,7 +1151,7 @@
     "personalP": 0.05,
     "decidedBy": "jev",
     "model": "jev-mock",
-    "ms": 1
+    "ms": 0
    },
    "baseline": {
     "status": "undefined",
@@ -1179,7 +1181,7 @@
     "personalP": 0.05,
     "decidedBy": "jev",
     "model": "jev-mock",
-    "ms": 1
+    "ms": 0
    },
    "baseline": {
     "status": "undefined",
@@ -1209,7 +1211,7 @@
     "personalP": 0.05,
     "decidedBy": "jev",
     "model": "jev-mock",
-    "ms": 1
+    "ms": 0
    },
    "baseline": {
     "status": "undefined",

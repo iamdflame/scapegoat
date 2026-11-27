@@ -13,7 +13,7 @@ import { connection } from '../shared/gateway.ts';
 import { sanitize } from '../shared/policy.ts';
 import * as memory from '../shared/memory.ts';
 import * as box from '../shared/box.ts';
-import { db, logEvent, getSin, sinByCpThread, sinByOwnerThread, update, firstSight, bumpQuota, now, kvGet, kvSet, events, type Sin } from './db.ts';
+import { db, logEvent, getSin, sinByCpThread, sinByOwnerThread, update, firstSight, unsee, bumpQuota, now, kvGet, kvSet, events, type Sin } from './db.ts';
 import type { Brief, Inbound, Proposal } from '../sin/main.ts';
 import * as views from './mailviews.ts';
 import { practiceTurn, practicePolicyUrl } from './practice.ts';
@@ -40,9 +40,18 @@ export function processInbox(): Promise<void> {
         const msgs = await mail.listMessages(conn, inbox, { limit: 50 });
         for (const m of msgs) {
           if (!m.labels.includes('received') || mail.addr(m.from) === config.inbox && inbox === config.inbox) continue;
-          if (!firstSight(`${inbox}:${m.message_id}`)) continue;
+          const key = `${inbox}:${m.message_id}`;
+          if (!firstSight(key)) continue;
           try { await route(conn, inbox, m); }
-          catch (e) { logEvent(null, 'route_error', { message: m.message_id, error: String(e).slice(0, 300) }); }
+          catch (e) {
+            // Never drop a message silently: un-see it so the next sweep (webhook or bell) tries again;
+            // after three failures, tell the sender we couldn't handle it and stop.
+            const tries = Number(kvGet(`tries:${key}`) ?? 0) + 1;
+            kvSet(`tries:${key}`, String(tries));
+            logEvent(null, 'route_error', { message: m.message_id, attempt: tries, error: String(e).slice(0, 300) });
+            if (tries < 3) unsee(key);
+            else if (inbox === config.inbox) { try { await mail.reply(conn, inbox, m.message_id, views.couldNotHandle()); } catch { /* the error is in the ledger */ } }
+          }
         }
       }
       kvSet('last_inbox_sweep', now());
@@ -60,7 +69,7 @@ async function route(conn: Awaited<ReturnType<typeof mail.confessorMail>>, inbox
   const own = sinByOwnerThread(m.thread_id);
   if (own && mail.addr(m.from) === own.owner) {
     if (['absolved', 'dropped', 'failed'].includes(own.state)) {
-      await mail.reply(conn, config.inbox, m.message_id, views.alreadyClosed(own));
+      await mail.reply(conn, config.inbox, m.message_id, views.alreadyClosed(own, !!kvGet(`gave_up:${own.id}`)));
       logEvent(own.id, 'owner_wrote_after_close', { state: own.state });
       return;
     }
@@ -99,20 +108,33 @@ async function onIntake(conn: Awaited<ReturnType<typeof mail.confessorMail>>, m:
     m.thread_id, m.message_id, practice, now(), randomBytes(9).toString('base64url'));
   logEvent(id, 'eaten', { kind: kind.label, p: kind.p, decidedBy: d.decidedBy, model: d.model, ms: d.ms, dread: d.answers.dread?.score ?? null, practice: !!practice });
 
-  const sin = getSin(id)!;
+  // Two tries now; if both fail, the owner hears so at once and the bell keeps trying for an hour.
+  if (await bringToLife(getSin(id)!, fwd, conn, m.message_id)) return;
+  await sleep(config.mock ? 50 : 4000);
+  if (await bringToLife(getSin(id)!, fwd, conn, m.message_id)) return;
+  await mail.reply(conn, config.inbox, m.message_id, views.troubleAtBirth(ledgerUrl(sin0(id))));
+}
+const sin0 = (id: string) => getSin(id)!;
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+/** Birth, first draft, "I have eaten it.". On failure: state failed, no computer left behind, false returned. */
+async function bringToLife(sin: Sin, fwd: ReturnType<typeof mail.parseForward>, conn: Awaited<ReturnType<typeof mail.confessorMail>>, ownerMsg: string): Promise<boolean> {
+  const attempt = Number(kvGet(`attempts:${sin.id}`) ?? 0) + 1;
+  kvSet(`attempts:${sin.id}`, String(attempt));
   try {
     await birth(sin, fwd, conn);
     await runSin(sin, 'draft');
-    const proposal = await loadProposal(getSin(id)!);
-    update(id, { state: 'drafted', proposal: JSON.stringify(proposal) });
-    await mail.reply(conn, config.inbox, m.message_id, views.eaten(getSin(id)!, proposal, ledgerUrl(sin)));
-    logEvent(id, 'told_owner', { what: 'I have eaten it' });
+    const proposal = await loadProposal(getSin(sin.id)!);
+    update(sin.id, { state: 'drafted', proposal: JSON.stringify(proposal), destroyed: null });
+    await mail.reply(conn, config.inbox, ownerMsg, views.eaten(getSin(sin.id)!, proposal, ledgerUrl(sin)));
+    logEvent(sin.id, 'told_owner', { what: 'I have eaten it', attempt });
+    return true;
   } catch (e) {
-    update(id, { state: 'failed' });
-    logEvent(id, 'failed', { stage: 'birth or draft', error: String(e).slice(0, 300) });
-    // A failed sin never leaves a computer behind.
-    try { await destroySin(getSin(id)!, 'failed at birth or draft'); } catch (d) { logEvent(id, 'destroy_failed', { error: String(d).slice(0, 200) }); }
-    await mail.reply(conn, config.inbox, m.message_id, views.troubleAtBirth(ledgerUrl(sin)));
+    update(sin.id, { state: 'failed' });
+    logEvent(sin.id, 'failed', { stage: 'birth or draft', attempt, error: String(e).slice(0, 300) });
+    // A failed sin never leaves a computer behind; the next attempt starts from a clean one.
+    try { await destroySin(getSin(sin.id)!, `failed at birth or draft (attempt ${attempt})`); } catch (d) { logEvent(sin.id, 'destroy_failed', { error: String(d).slice(0, 200) }); }
+    return false;
   }
 }
 
@@ -174,7 +196,8 @@ async function loadProposal(sin: Sin): Promise<Proposal> {
 async function onOwner(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin: Sin, m: mail.Message) {
   const said = (m.extracted_text ?? m.text ?? '').trim();
   const first = said.split('\n')[0]!.trim().toUpperCase();
-  logEvent(sin.id, 'owner_said', { word: first.slice(0, 20) });
+  // What the owner wrote stays private: the ledger keeps only which kind of reply it was.
+  logEvent(sin.id, 'owner_said', { as: /^AMEN\b/.test(first) ? 'AMEN' : /^(ABSOLVE|DROP|STOP|FORGET IT)\b/.test(first) ? 'ABSOLVE' : 'an edit or an answer', chars: said.length });
   if (/^AMEN\b/.test(first)) return amen(conn, sin, m);
   if (/^(ABSOLVE|DROP|STOP|FORGET IT)\b/.test(first)) {
     await destroySin(sin, 'dropped by the owner');
@@ -227,7 +250,7 @@ async function onCounterparty(conn: Awaited<ReturnType<typeof mail.confessorMail
       if (!p.body) break;
       // Answer alone only when the reading is clean: confident push-back, no sign of instructions aimed
       // at the agent, no request for personal data. Anything murkier goes to the owner.
-      const clean = (p.reading?.p ?? 0) >= config.thresholds.actAlone && (p.reading?.hijackP ?? 1) < config.thresholds.autoHijackMax && (p.reading?.personalDataP ?? 1) < 0.3;
+      const clean = (p.reading?.p ?? 0) >= config.thresholds.actAlone && (p.reading?.hijackP ?? 1) < config.thresholds.autoHijackMax && (p.reading?.personalDataP ?? 1) < config.thresholds.personalDataAlone;
       if (!clean) {
         update(sin.id, { state: 'asked_owner' });
         logEvent(sin.id, 'held_for_owner', { reason: 'reading not clean enough to answer alone', reading: p.reading });
@@ -270,6 +293,7 @@ async function onCounterparty(conn: Awaited<ReturnType<typeof mail.confessorMail
  *  is all that goes into public events and precedent, so a private sin's ledger never carries what was said. */
 async function absolve(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin: Sin, outcome: string, reading: string, last: mail.Message) {
   const days = Math.max(0, Math.round((Date.now() - Date.parse(sin.created)) / 86_400_000));
+  await destroySin(sin, reading);
   const record = views.record(sin, events(sin.id), outcome === reading ? outcome : `${outcome} (read as ${reading})`, last.extracted_text ?? last.text ?? '');
   try {
     const f = await box.file(sin.practice ? 'practice' : 'sins', `${sin.created.slice(0, 10)}-sin-${sin.id}.md`, record);
@@ -283,7 +307,6 @@ async function absolve(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin
     await memory.remember({ id: sin.id, owner: sin.owner, kind: sin.kind ?? 'other', domain: sin.counterparty_domain ?? '', argument: argument.slice(0, 220), outcome: reading, days });
     logEvent(sin.id, 'remembered', { as: 'precedent', argument: argument.slice(0, 120) });
   } catch (e) { logEvent(sin.id, 'remember_failed', { error: String(e).slice(0, 200) }); }
-  await destroySin(sin, reading);
   update(sin.id, { state: 'absolved', absolved: now(), outcome });
   logEvent(sin.id, 'absolved', { outcome: reading, days, summarised: outcome !== reading });
   await mail.reply(conn, config.inbox, sin.owner_msg!, views.absolved(getSin(sin.id)!, ledgerUrl(sin), reading));
@@ -297,8 +320,9 @@ async function destroySin(sin: Sin, why: string) {
 
 // ---------- the bell: follow-ups and anything a webhook missed ----------
 
-export async function bell(): Promise<{ swept: boolean; followups: number }> {
+export async function bell(): Promise<{ swept: boolean; followups: number; retried: number }> {
   await processInbox();
+  const retried = await retryFailedBirths();
   let followups = 0;
   const stale = db.prepare("SELECT * FROM sins WHERE state = 'waiting' AND practice = 0 AND slept_at < ?").all(new Date(Date.now() - 4 * 86_400_000).toISOString()) as unknown as Sin[];
   if (stale.length) {
@@ -311,7 +335,31 @@ export async function bell(): Promise<{ swept: boolean; followups: number }> {
     }
   }
   kvSet('last_bell', now());
-  return { swept: true, followups };
+  return { swept: true, followups, retried };
+}
+
+/** Sins whose computer didn't start: try again on each bell for an hour (at most 6 attempts in all), then say so. */
+async function retryFailedBirths(): Promise<number> {
+  const since = new Date(Date.now() - 3_600_000).toISOString();
+  const failed = db.prepare("SELECT * FROM sins WHERE state = 'failed'").all() as unknown as Sin[];
+  if (!failed.length) return 0;
+  const conn = await mail.confessorMail();
+  let n = 0;
+  for (const s of failed) {
+    if (kvGet(`gave_up:${s.id}`)) continue;
+    const attempts = Number(kvGet(`attempts:${s.id}`) ?? 0);
+    if (attempts >= 6 || s.created < since) {
+      kvSet(`gave_up:${s.id}`, now());
+      logEvent(s.id, 'gave_up', { attempts });
+      await mail.reply(conn, config.inbox, s.owner_msg!, views.gaveUp(s));
+      continue;
+    }
+    try {
+      const m = await mail.getMessage(conn, config.inbox, s.owner_msg!);
+      if (await bringToLife(s, mail.parseForward(m), conn, s.owner_msg!)) n++;
+    } catch (e) { logEvent(s.id, 'retry_error', { error: String(e).slice(0, 200) }); }
+  }
+  return n;
 }
 
 export { connection };
