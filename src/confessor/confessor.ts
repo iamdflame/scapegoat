@@ -57,7 +57,7 @@ async function route(conn: Awaited<ReturnType<typeof mail.confessorMail>>, inbox
   const own = sinByOwnerThread(m.thread_id);
   if (own && mail.addr(m.from) === own.owner) {
     if (['absolved', 'dropped', 'failed'].includes(own.state)) {
-      await mail.reply(conn, config.inbox, m.message_id, alreadyClosed(own));
+      await mail.reply(conn, config.inbox, m.message_id, views.alreadyClosed(own));
       logEvent(own.id, 'owner_wrote_after_close', { state: own.state });
       return;
     }
@@ -285,14 +285,6 @@ async function destroySin(sin: Sin, why: string) {
   const d = await sprites.destroy(sin.sprite);
   update(sin.id, { destroyed: now() });
   logEvent(sin.id, 'destroyed', { sprite: sin.sprite, ok: d.ok, status: d.status, ms: d.ms, why });
-}
-
-/** Kept here until the email views settle; moves to mailviews.ts with the brand shell. */
-function alreadyClosed(s: Sin): { text: string; html: string } {
-  const t = s.state === 'absolved' ? `This sin was already absolved (${s.outcome ?? 'resolved'}). Its computer is gone. To start a new one, forward a new email.`
-    : s.state === 'dropped' ? 'This sin was dropped and its computer destroyed. To start again, forward the email again.'
-    : 'This sin failed and its computer was destroyed. Forward the email again to retry.';
-  return { text: t, html: `<p style="font:15px/1.6 -apple-system,Segoe UI,Helvetica,Arial,sans-serif">${t}</p>` };
 }
 
 // ---------- the bell: follow-ups and anything a webhook missed ----------

@@ -107,6 +107,14 @@ export function absolved(sin: Sin, ledger: string): Mail {
 export function dropped(sin: Sin): Mail {
   return { text: 'Dropped. The computer that held it has been destroyed.', html: shell('Dropped.', p('The computer that held it has been destroyed. Nothing was sent.')) };
 }
+/** The owner wrote to a sin that is already closed (absolved, dropped or failed). */
+export function alreadyClosed(sin: Sin): Mail {
+  const t = sin.state === 'absolved' ? `This sin was already absolved (${sin.outcome ?? 'resolved'}). Its computer is gone. To start a new one, forward a new email.`
+    : sin.state === 'dropped' ? 'This sin was dropped and its computer destroyed. To start again, forward the email again.'
+    : 'This sin failed and its computer was destroyed. Forward the email again to retry.';
+  const title = sin.state === 'absolved' ? 'Already absolved.' : sin.state === 'dropped' ? 'Already dropped.' : 'This one failed.';
+  return { text: t, html: shell(title, p(esc(t))) };
+}
 export function quotaReached(): Mail {
   return { text: `You've reached today's limit of ${config.quotaSinsPerDay} sins on this demo. Tomorrow I'll eat more.`, html: shell('Enough for today.', p(`You've reached today's limit of ${config.quotaSinsPerDay} sins on this demo. Tomorrow I'll eat more.`)) };
 }
