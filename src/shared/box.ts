@@ -15,6 +15,15 @@ async function findOrCreateFolder(name: string, parentId: string): Promise<strin
   return res.body.id;
 }
 
+/** An open shared link to one file (Box: PUT /2.0/files/{id} with shared_link.access=open). Used only for
+ *  practice records, which hold nobody's data; a real sin's record is never shared. */
+export async function shareLink(fileId: string): Promise<string> {
+  const conn = await connection('box');
+  const res = await call<{ shared_link?: { url?: string } }>(conn, `/2.0/files/${encodeURIComponent(fileId)}?fields=shared_link`, { method: 'PUT', json: { shared_link: { access: 'open' } } });
+  if (!res.ok || !res.body?.shared_link?.url) throw new Error(`box share ${res.status}: ${res.raw.slice(0, 200)}`);
+  return res.body.shared_link.url;
+}
+
 /** Upload one text file into Sin-Eater/<subfolder>/. Returns the Box file id and path. */
 export async function file(subfolder: string, filename: string, content: string): Promise<{ id: string; path: string }> {
   const conn = await connection('box');

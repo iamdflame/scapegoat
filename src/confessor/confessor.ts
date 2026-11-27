@@ -108,6 +108,8 @@ async function onIntake(conn: Awaited<ReturnType<typeof mail.confessorMail>>, m:
     id, owner, ownerName || null, sprite, kind.label, kind.p, d.decidedBy, fwd.ask || defaultAsk(kind.label), fwd.from, domainOf(fwd.from), fwd.subject ?? m.subject ?? '(no subject)',
     m.thread_id, m.message_id, practice, now(), randomBytes(9).toString('base64url'));
   logEvent(id, 'eaten', { kind: kind.label, p: kind.p, decidedBy: d.decidedBy, model: d.model, ms: d.ms, dread: d.answers.dread?.score ?? null, practice: !!practice });
+  // A no-reply sender can't read an answer: the owner is asked for the right address before anything goes out.
+  if (NO_REPLY.test(mail.addr(fwd.from))) { kvSet(`noreply:${id}`, '1'); logEvent(id, 'no_reply_sender', { what: 'asked the owner where to write' }); }
 
   // Two tries now; if both fail, the owner hears so at once and the bell keeps trying for an hour.
   if (await bringToLife(getSin(id)!, fwd, conn, m.message_id)) return;
@@ -127,7 +129,7 @@ async function bringToLife(sin: Sin, fwd: ReturnType<typeof mail.parseForward>, 
     await runSin(sin, 'draft');
     const proposal = await loadProposal(getSin(sin.id)!);
     update(sin.id, { state: 'drafted', proposal: JSON.stringify(proposal), destroyed: null });
-    await mail.reply(conn, config.inbox, ownerMsg, views.eaten(getSin(sin.id)!, proposal, ledgerUrl(sin), false, precedentFor(sin)));
+    await mail.reply(conn, config.inbox, ownerMsg, views.eaten(getSin(sin.id)!, proposal, ledgerUrl(sin), false, precedentFor(sin), !!kvGet(`noreply:${sin.id}`)));
     logEvent(sin.id, 'told_owner', { what: 'I have eaten it', attempt });
     return true;
   } catch (e) {
@@ -138,6 +140,9 @@ async function bringToLife(sin: Sin, fwd: ReturnType<typeof mail.parseForward>, 
     return false;
   }
 }
+
+const NO_REPLY = /^(no-?reply|do-?not-?reply|donotreply|noreply|notifications?|mailer-daemon|bounces?)[^@]*@/i;
+const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
 
 const defaultAsk = (kind: string) => ({ refund: 'Get my money back.', cancel: 'Cancel it.', dispute: 'Fix this.', reply_owed: 'Answer them kindly and briefly.', form: 'Deal with it.' } as Record<string, string>)[kind] ?? 'Deal with it.';
 const domainOf = (a: string) => a.split('@')[1]?.toLowerCase() ?? '';
@@ -226,6 +231,19 @@ async function onOwner(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin
   const first = said.split('\n')[0]!.trim().toUpperCase();
   // What the owner wrote stays private: the ledger keeps only which kind of reply it was.
   logEvent(sin.id, 'owner_said', { as: /^AMEN\b/.test(first) ? 'AMEN' : /^(ABSOLVE|DROP|STOP|FORGET IT)\b/.test(first) ? 'ABSOLVE' : 'an edit or an answer', chars: said.length });
+  // The other side wrote from a no-reply address: the first address the owner gives becomes where we write.
+  if (kvGet(`noreply:${sin.id}`)) {
+    const to = said.match(EMAIL)?.[0];
+    if (to && mail.addr(to) !== config.inbox) {
+      const addr = mail.addr(to);
+      update(sin.id, { counterparty: addr, counterparty_domain: addr.split('@')[1] ?? '' });
+      kvSet(`noreply:${sin.id}`, '');
+      logEvent(sin.id, 'new_address', { domain: addr.split('@')[1] ?? '' });
+      await mail.reply(conn, config.inbox, m.message_id, views.newAddress(getSin(sin.id)!, ledgerUrl(sin)));
+      return;
+    }
+    if (/^AMEN\b/.test(first)) { await mail.reply(conn, config.inbox, m.message_id, views.needAddress(sin, ledgerUrl(sin))); return; }
+  }
   if (/^AMEN\b/.test(first)) return amen(conn, sin, m);
   if (/^(ABSOLVE|DROP|STOP|FORGET IT)\b/.test(first)) {
     await destroySin(sin, 'dropped by the owner');
@@ -326,7 +344,9 @@ async function absolve(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin
   try {
     const f = await box.file(sin.practice ? 'practice' : 'sins', `${sin.created.slice(0, 10)}-sin-${sin.id}.md`, record);
     update(sin.id, { box_path: f.path });
-    logEvent(sin.id, 'filed', { box: f.path, id: f.id });
+    let link: string | undefined;
+    if (sin.practice) { try { link = await box.shareLink(f.id); kvSet(`boxlink:${sin.id}`, link); } catch (e) { logEvent(sin.id, 'share_failed', { error: String(e).slice(0, 160) }); } }
+    logEvent(sin.id, 'filed', { box: f.path, id: f.id, ...(link ? { link } : {}) });
   } catch (e) { logEvent(sin.id, 'file_failed', { error: String(e).slice(0, 200) }); }
   try {
     // What moved them: the policy line in the last thing we actually sent (not the absolve proposal).
@@ -337,7 +357,7 @@ async function absolve(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin
   } catch (e) { logEvent(sin.id, 'remember_failed', { error: String(e).slice(0, 200) }); }
   update(sin.id, { state: 'absolved', absolved: now(), outcome });
   logEvent(sin.id, 'absolved', { outcome: reading, days, summarised: outcome !== reading });
-  await mail.reply(conn, config.inbox, sin.owner_msg!, views.absolved(getSin(sin.id)!, ledgerUrl(sin), reading));
+  await mail.reply(conn, config.inbox, sin.owner_msg!, views.absolved(getSin(sin.id)!, ledgerUrl(sin), reading, kvGet(`boxlink:${sin.id}`) ?? ''));
 }
 
 async function destroySin(sin: Sin, why: string) {

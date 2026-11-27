@@ -314,6 +314,8 @@ ${head}${chips ? `<div class="chips">${chips}</div>` : ''}${tries.length ? `<div
     rows += wake(inner, ran);
   }
   const kindP = Math.round((sin.kind_p ?? 0) * 100);
+  // A practice record's open Box link (real sins' records are never shared).
+  const boxLink = open && sin.practice ? String(evs.find(e => e.type === 'filed')?.data.link ?? '') : '';
   return page(`Sin ${sin.id} · Sin-Eater`, `${nav()}
 <main class="wrap">
   <header class="ledger-head"><h1><span>Sin <span class="sid">${esc(sin.id)}</span></span></h1>
@@ -328,7 +330,7 @@ ${head}${chips ? `<div class="chips">${chips}</div>` : ''}${tries.length ? `<div
         <div><dt>With</dt><dd>${open ? esc(sin.counterparty) : esc(sin.counterparty_domain)}</dd></div>
         ${open ? `<div><dt>Wanted</dt><dd>${esc(sin.ask)}</dd></div>` : ''}
         ${sin.outcome ? `<div><dt>Outcome</dt><dd>${esc(open || sin.state !== 'absolved' ? sin.outcome : 'resolved')}</dd></div>` : ''}
-        ${sin.box_path ? `<div><dt>Record</dt><dd>Box: <code>${esc(sin.box_path)}</code></dd></div>` : ''}
+        ${sin.box_path ? `<div><dt>Record</dt><dd>Box: ${boxLink ? `<a href="${esc(boxLink)}" rel="noopener">` : ''}<code>${esc(sin.box_path)}</code>${boxLink ? '</a>' : ''}</dd></div>` : ''}
       </dl>
     </aside>
     <section class="timeline" aria-labelledby="tl-title"><h2 id="tl-title">Every step <span>${evs.length} events, UTC</span></h2><ol class="events">${rows}</ol></section>

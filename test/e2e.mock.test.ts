@@ -87,3 +87,27 @@ test('a sin whose computer will not start: two tries, an honest email, then the 
   assert.equal(after.destroyed, null, 'the new computer is alive');
   assert.match(mock.mockOutbox().filter(m => m.to === OWNER).at(-1)!.text, /^I have eaten it\./);
 });
+
+test('a forward from a no-reply address: nothing goes out until the owner says where to write', { timeout: 120_000 }, async () => {
+  const OWNER = 'noreply-owner@example.com';
+  mock.mockInbound(OWNER, config.inbox, 'Fwd: Your order 5512: return window closed',
+    'get my $40 back\n\n---------- Forwarded message ---------\nFrom: Shop <no-reply@shop.example>\nSubject: Your order 5512: return window closed\n\nYour return request was declined because the return window has closed. Refunds are not available.');
+  await settle(1);
+  const sin = db.prepare('SELECT * FROM sins WHERE owner = ?').get(OWNER) as { id: string; owner_thread: string; state: string };
+  assert.equal(sin.state, 'drafted');
+  const outbox = () => mock.mockOutbox().filter(m => m.to === OWNER);
+  assert.match(outbox().at(-1)!.text, /no-reply address \(no-reply@shop\.example\)/);
+
+  mock.mockInbound(OWNER, config.inbox, 'Re: Fwd', 'AMEN', sin.owner_thread);
+  await settle(1);
+  assert.match(outbox().at(-1)!.text, /^I haven't sent anything/);
+  assert.ok(!mock.mockOutbox().some(m => m.to === 'no-reply@shop.example'), 'nothing was sent to the no-reply address');
+
+  mock.mockInbound(OWNER, config.inbox, 'Re: Fwd', 'write to help@shop.example please', sin.owner_thread);
+  await settle(1);
+  assert.match(outbox().at(-1)!.text, /^I'll write to help@shop\.example instead/);
+
+  mock.mockInbound(OWNER, config.inbox, 'Re: Fwd', 'AMEN', sin.owner_thread);
+  await settle(1);
+  assert.ok(mock.mockOutbox().some(m => m.to === 'help@shop.example'), 'the draft went to the address the owner gave');
+});
