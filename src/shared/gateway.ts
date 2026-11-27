@@ -54,8 +54,13 @@ export function parseList(json: unknown): Connection[] {
     }
   };
   walk(json);
-  // de-duplicate by base
-  return [...new Map(out.map(c => [c.base, c])).values()];
+  // De-duplicate by base, keeping every field either copy has: a nested copy may lack the name we pin by.
+  const byBase = new Map<string, Connection>();
+  for (const c of out) {
+    const prev = byBase.get(c.base);
+    byBase.set(c.base, prev ? { ...c, ...Object.fromEntries(Object.entries(prev).filter(([, v]) => v !== undefined && v !== '')) } as Connection : c);
+  }
+  return [...byBase.values()];
 }
 
 /** Find a connection by provider (and optionally by connector name or id). */

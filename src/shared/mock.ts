@@ -58,6 +58,8 @@ export async function mockCall<T>(conn: Connection, path: string, init: { method
   if (!pathAllowed(p, bare)) return refuse<T>('endpoint is not in allowed list');
   const json = (init.json ?? {}) as Record<string, any>;
   const method = init.method ?? (init.json !== undefined || init.body !== undefined ? 'POST' : 'GET');
+  // A provider that is down: the next n calls answer 503, as an outage would (tests of failover use it).
+  if ((failProvider[conn.provider] ?? 0) > 0) { failProvider[conn.provider]!--; return { status: 503, ok: false, body: { error: 'service unavailable' } as T, raw: '{"error":"service unavailable"}' }; }
   switch (conn.provider) {
     case 'agentmail': return agentmail<T>(method, path, json);
     case 'typesafe': return ok(jevFake(json) as T);
@@ -277,6 +279,9 @@ function pineconeFake<T>(path: string, json: Record<string, any>): GatewayRespon
 /** Tests only: the next n Box uploads fail with a 503, as Box would when it is down. */
 let failUploads = 0;
 export function mockFailNextUploads(n: number) { failUploads = n; }
+const failProvider: Record<string, number> = {};
+/** The next n calls to this provider answer 503 (an outage). */
+export function mockFailProvider(provider: string, n: number) { failProvider[provider] = n; }
 
 const boxErr = <T>(status: number, code: string, message: string): GatewayResponse<T> => ({ status, ok: false, body: { type: 'error', status, code, message } as T, raw: JSON.stringify({ type: 'error', status, code, message }) });
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
