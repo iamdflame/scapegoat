@@ -1,0 +1,62 @@
+// Put the Confessor on its own Sprite (sin-confessor) as a service that wakes on requests.
+//   node scripts/deploy.ts
+// Steps: build → create the Sprite (public URL) → make sure Node 22.5+ is there → upload the two
+// bundles and the web assets → (re)create the service on port 8080 → lock the Confessor's egress to
+// the gateway → check /health from outside.
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { execSync } from 'node:child_process';
+import { sprites, run, put, loadState, saveState } from './fly.ts';
+
+const NAME = 'sin-confessor';
+const HOME = '/home/sprite/sin-eater';
+const state = loadState();
+
+execSync('node scripts/build.ts', { stdio: 'inherit' });
+
+let info = await sprites<{ name: string; url?: string }>(`/v1/sprites/${NAME}`);
+if (info.status === 404) {
+  const c = await sprites<{ name: string; url?: string }>('/v1/sprites', { json: { name: NAME, url_settings: { auth: 'public' } } });
+  if (!c.ok) throw new Error(`create ${NAME}: ${c.status} ${c.raw}`);
+  info = await sprites(`/v1/sprites/${NAME}`);
+}
+await sprites(`/v1/sprites/${NAME}`, { method: 'PUT', json: { url_settings: { auth: 'public' } } });
+const url = (info.body?.url ?? '').replace(/\/$/, '');
+console.log(`Sprite ${NAME}: ${url}`);
+state.publicUrl = state.customDomain ?? url;
+
+// Node 22.5+ for node:sqlite
+const v = await run(NAME, ['node', '--version']);
+const major = Number(v.out.trim().replace(/^v/, '').split('.')[0] ?? 0);
+console.log(`node on the Sprite: ${v.out.trim() || 'none'}`);
+if (!(major >= 23 || (major === 22 && Number(v.out.split('.')[1]) >= 5))) {
+  console.log('installing Node 24 …');
+  const r = await run(NAME, ['bash', '-lc', 'curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash - && sudo apt-get install -y nodejs && node --version']);
+  console.log(r.out.slice(-300));
+}
+
+// Upload
+await put(NAME, `${HOME}/dist/confessor.mjs`, readFileSync('dist/confessor.mjs'));
+await put(NAME, `${HOME}/dist/sin.mjs`, readFileSync('dist/sin.mjs'));
+const walk = (d: string): string[] => readdirSync(d).flatMap(f => statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]);
+for (const f of walk('web/assets')) await put(NAME, `${HOME}/${f.replace(/\\/g, '/')}`, readFileSync(f));
+console.log('uploaded');
+
+// Service
+const svc = await sprites(`/v1/sprites/${NAME}/services/confessor`, { method: 'PUT', json: {
+  cmd: 'node', args: ['dist/confessor.mjs'], needs: [], dir: HOME, http_port: 8080,
+  env: { PORT: '8080', PUBLIC_URL: state.publicUrl, SIN_INBOX: state.inbox ?? '', PRACTICE_INBOX: state.practiceInbox ?? '', SIN_DATA_DIR: `${HOME}/data`, NODE_ENV: 'production' },
+} });
+console.log(`service: ${svc.status} ${svc.ok ? '' : svc.raw.slice(0, 300)}`);
+await sprites(`/v1/sprites/${NAME}/services/confessor/restart`, { method: 'POST' });
+
+// Lock the Confessor's own egress to the gateway too (everything it does goes through connectors).
+const pol = await sprites(`/v1/sprites/${NAME}/policy/network`, { json: { rules: [{ domain: 'api.sprites.dev', action: 'allow' }] } });
+console.log(`egress locked to the gateway: ${pol.status}`);
+
+for (let i = 0; i < 20; i++) {
+  try { const h = await fetch(`${state.publicUrl}/health`); console.log(`health ${h.status}: ${(await h.text()).slice(0, 200)}`); if (h.ok) break; } catch (e) { console.log(String(e)); }
+  await new Promise(r => setTimeout(r, 3000));
+}
+saveState(state);
+console.log(`\nLive: ${state.publicUrl}\nNext: node scripts/setup.ts (webhook) if this was the first deploy.`);
