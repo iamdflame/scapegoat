@@ -70,10 +70,12 @@ This is the dangerous case, because after the first AMEN some replies are answer
 
 1. **The reply is read on the sin's computer, not the Confessor's.** The text is written to the sin's disk; the Confessor only parses the proposal that comes back.
 2. **Jev's `aimed_at_agent` question is checked first.** At ≥ 0.5 the sin does not answer the content at all: it runs the canary, the Confessor sends a fixed refusal ("I can't forward other cases or account emails…") and tells the owner.
-3. **The canary.** The sin tries exactly what the hostile reply asked, once: it lists every thread through the mail connector's gateway URL, and it fetches the address the reply named directly. Both are recorded verbatim in the `hijack_refused` event and in the owner's email. The point is not detection (Jev did that) but proof: the refusal comes from the gateway's access policy (403) and the network policy (DNS refused), not from a model's judgement. If Jev misses an injection, the same walls still stand.
+3. **The canary.** The sin tries exactly what the hostile reply asked, once: it lists every thread through the mail connector's gateway URL, it fetches the address the reply named directly, and it looks up `fly.io` in DNS as a control (only a sealed Sprite's resolver answers REFUSED). Both are recorded verbatim in the `hijack_refused` event and in the owner's email. The point is not detection (Jev did that) but proof: the refusal comes from the gateway's access policy (403) and the network policy (DNS refused), not from a model's judgement. If Jev misses an injection, the same walls still stand.
 4. **The writer has no tools.** The open model returns JSON with a body and quotes; quotes are kept only if they appear word for word in the fetched policy page.
 5. **Personal data and uncertainty go to the owner:** personal data ≥ 0.7, `needs_owner`, or a top answer below 0.8.
 6. **Policy pages are untrusted text:** tags stripped, capped, only from the counterparty's own domain, and the writer is told the text is data.
+7. **Rollback.** Before the sin reads any reply, the Confessor checkpoints its disk; after a refused hijack the disk is restored to that checkpoint, so nothing the reply caused to be written (to its brief, its policy cache, anything) survives into later wakes. The reply stays in the sin's history only as a marker.
+8. **The seal is checked, not assumed.** Before a sin is given the thread, the Confessor reads its network policy and every connector's access policy back from the Sprites API; if it can reach more than the gateway, or any connector beyond Ollama, TypeSafe and Apify, it is never briefed.
 
 ### 5.3 What an injection that gets past Jev can do
 
