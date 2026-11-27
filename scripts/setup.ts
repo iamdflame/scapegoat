@@ -4,11 +4,20 @@
 //
 //   node scripts/setup.ts            create or update everything
 //   node scripts/setup.ts --check    print what exists
+//   node scripts/setup.ts --rekey agentmail[,ollama,...]   replace those connectors' keys with the ones in .env now
+//
+// A connector's key can't be changed in place (the API updates only its access policy), so a re-keyed
+// connector is deleted and created again. Setup remembers a short hash of each key it used (never the key),
+// so a key changed in .env is noticed on the next run without --rekey.
 import { E, sprites, agentmail, loadState, saveState } from './fly.ts';
 import { CONNECTOR_POLICIES } from '../src/shared/policies.ts';
 import { INDEX, DIM, API_VERSION } from '../src/shared/memory.ts';
+import { createHash } from 'node:crypto';
 
 const check = process.argv.includes('--check');
+const rekeyArg = process.argv[process.argv.indexOf('--rekey') + 1] ?? '';
+const rekey = new Set(process.argv.includes('--rekey') ? rekeyArg.split(',').map(s => s.trim()).filter(Boolean) : []);
+const keyHash = (k: string) => createHash('sha256').update(k).digest('hex').slice(0, 12);
 const state = loadState();
 
 type Conn = { id: string; provider: string; connection_type?: string; access_policy?: Record<string, unknown>; name?: string };
@@ -26,13 +35,22 @@ const KEYS: Record<string, string> = { agentmail: 'AGENTMAIL_API_KEY', ollama: '
 const PROVIDER_ALIASES: Record<string, string[]> = { typesafe: ['typesafe', 'typesafeai', 'typesafe_ai'], ollama: ['ollama', 'ollama_cloud'], agentmail: ['agentmail'], pinecone: ['pinecone'], apify: ['apify'] };
 
 async function ensureApiKeyConnector(name: string, existing: Conn[]) {
-  const have = existing.find(c => PROVIDER_ALIASES[name]!.includes(c.provider));
+  let have = existing.find(c => PROVIDER_ALIASES[name]!.includes(c.provider));
   const policy = POLICIES[name]!;
+  const current = E(KEYS[name]!, false);
+  const known = (state.keyHashes ?? {})[name] as string | undefined;
+  if (have && current && !check && (rekey.has(name) || (known && known !== keyHash(current)))) {
+    const d = await sprites(`/v1/oauth/connections/${have.id}`, { method: 'DELETE' });
+    console.log(`${d.ok ? '↻' : '✗'} ${name} connector ${have.id}: ${d.ok ? 'removed, to be created again with the key now in .env' : `could not remove (${d.status} ${d.raw.slice(0, 160)})`}`);
+    if (d.ok) have = undefined;
+  }
   if (have) {
     if (check) return console.log(`✓ ${name} connector ${have.id} policy ${JSON.stringify(have.access_policy)}`);
     const u = await sprites(`/v1/oauth/connections/${have.id}`, { method: 'PUT', json: { access_policy: policy } });
     console.log(`${u.ok ? '✓' : '✗'} ${name} connector ${have.id}: policy set ${u.ok ? '' : u.raw.slice(0, 200)}`);
     state.connectors = { ...(state.connectors ?? {}), [name]: have.id };
+    // First sighting: assume it holds the key now in .env, so a later change to .env is noticed.
+    if (current && !known) state.keyHashes = { ...(state.keyHashes ?? {}), [name]: keyHash(current) };
     return;
   }
   const key = E(KEYS[name]!, name !== 'typesafe');
@@ -40,7 +58,7 @@ async function ensureApiKeyConnector(name: string, existing: Conn[]) {
   if (check) return console.log(`✗ ${name}: missing`);
   for (const provider of PROVIDER_ALIASES[name]!) {
     const r = await sprites<{ connection?: Conn }>('/v1/oauth/connections/api_key', { json: { provider, api_key: key, access_policy: policy } });
-    if (r.ok) { const id = r.body.connection?.id ?? ''; console.log(`✓ ${name} connector created ${id}`); state.connectors = { ...(state.connectors ?? {}), [name]: id }; return; }
+    if (r.ok) { const id = r.body.connection?.id ?? ''; console.log(`✓ ${name} connector created ${id}`); state.connectors = { ...(state.connectors ?? {}), [name]: id }; state.keyHashes = { ...(state.keyHashes ?? {}), [name]: keyHash(key) }; return; }
     console.log(`  ${name} as "${provider}": ${r.status} ${r.raw.slice(0, 200)}`);
   }
   console.log(`✗ ${name}: could not create; add it in the Fly dashboard (Sprites → Connectors) and re-run`);
@@ -76,7 +94,9 @@ async function ensurePineconeIndex(existing: Conn[]) {
   let d = await describe();
   if (d.status === 404) {
     if (check) return console.log(`✗ pinecone index ${INDEX} missing`);
-    const c = await fetch('https://api.pinecone.io/indexes', { method: 'POST', headers: H, body: JSON.stringify({ name: INDEX, dimension: DIM, metric: 'cosine', spec: { serverless: { cloud: 'aws', region: 'us-east-1' } } }) });
+    // API 2026-07 (docs.pinecone.io/reference/api/2026-07/control-plane/create_index): deployment + schema; the classic
+    // /vectors/upsert and /query data plane needs the dense field to be named _values. Starter runs on aws us-east-1.
+    const c = await fetch('https://api.pinecone.io/indexes', { method: 'POST', headers: H, body: JSON.stringify({ name: INDEX, deployment: { deployment_type: 'managed', cloud: 'aws', region: 'us-east-1' }, schema: { fields: { _values: { type: 'dense_vector', dimension: DIM, metric: 'cosine' } } } }) });
     console.log(`${c.ok ? '✓' : '✗'} pinecone index ${INDEX} created ${c.ok ? '' : (await c.text()).slice(0, 200)}`);
     for (let i = 0; i < 45 && !d.body.status?.ready; i++) { await new Promise(r => setTimeout(r, 2000)); d = await describe(); }
   }
@@ -121,15 +141,17 @@ async function ensureWebhook() {
 
 const existing = await listConnectors();
 console.log(`Connectors in the org: ${existing.map(c => `${c.provider}:${c.id}`).join(', ') || 'none'}`);
-for (const name of ['agentmail', 'ollama', 'typesafe', 'pinecone', 'apify']) await ensureApiKeyConnector(name, existing);
+const step0 = async (what: string, f: () => Promise<unknown>) => { try { await f(); } catch (e) { console.log(`✗ ${what}: ${String((e as Error).message ?? e).slice(0, 300)}`); } };
+for (const name of ['agentmail', 'ollama', 'typesafe', 'pinecone', 'apify']) await step0(`${name} connector`, () => ensureApiKeyConnector(name, existing));
 const box = existing.find(c => c.provider === 'box');
 if (box) { if (!check) { const u = await sprites(`/v1/oauth/connections/${box.id}`, { method: 'PUT', json: { access_policy: POLICIES.box } }); console.log(`${u.ok ? '✓' : '✗'} box connector ${box.id}: policy set`); } else console.log(`✓ box ${box.id}`); }
 else console.log('- box: connect it in the Fly dashboard (Sprites → Connectors → Add → Box), then re-run');
-await ensureSpritesApiConnector(existing);
-await ensurePineconeIndex(existing);
-await ensureInbox(['sineater', 'sin-eater', 'eat-my-sins', 'the-sin-eater'], 'Sin-Eater', 'inbox');
-await ensureInbox(['overbook-air', 'overbook-air-practice', 'overbookair'], 'Overbook Air (practice)', 'practiceInbox');
-await ensureInbox(['sin-eater-witness', 'witness', 'the-witness'], 'Sin-Eater witness (practice)', 'witnessInbox');
-await ensureWebhook();
+const step = async (what: string, f: () => Promise<unknown>) => { try { await f(); } catch (e) { console.log(`✗ ${what}: ${String((e as Error).message ?? e).slice(0, 300)}`); } };
+await step('sprites-api connector', () => ensureSpritesApiConnector(existing));
+await step('pinecone index', () => ensurePineconeIndex(existing));
+await step('Sin-Eater inbox', () => ensureInbox(['sineater', 'sin-eater', 'eat-my-sins', 'the-sin-eater'], 'Sin-Eater', 'inbox'));
+await step('Overbook Air inbox', () => ensureInbox(['overbook-air', 'overbook-air-practice', 'overbookair'], 'Overbook Air (practice)', 'practiceInbox'));
+await step('witness inbox', () => ensureInbox(['sin-eater-witness', 'witness', 'the-witness'], 'Sin-Eater witness (practice)', 'witnessInbox'));
+await step('webhook', () => ensureWebhook());
 saveState(state);
 console.log(JSON.stringify(state, null, 2));

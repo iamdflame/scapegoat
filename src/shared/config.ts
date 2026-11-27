@@ -39,7 +39,7 @@ export const config = {
   writerModels: (process.env.WRITER_MODELS ?? 'kimi-k3,glm-5.3,deepseek-v4.1-flash').split(','),
   jevModel: process.env.JEV_MODEL ?? 'jev-latest',
   /** Ollama's own System One decision models, used if TypeSafe is unavailable. */
-  jevFallbackModels: (process.env.JEV_FALLBACK ?? 'clef,clef-flash').split(','),
+  jevFallbackModels: (process.env.JEV_FALLBACK ?? 'clef').split(','),
   /** Apify Actor that fetches a counterparty's policy page as text. */
   policyActor: process.env.POLICY_ACTOR ?? 'apify~rag-web-browser',
   /** Judges' lane. */
