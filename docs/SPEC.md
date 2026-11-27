@@ -34,11 +34,13 @@ To the owner:
 | They pushed back and it answered | **They pushed back. I answered.** | the reading and probability |
 | A hijack was refused | **They tried to make me open your other sins.** | the probability it was aimed at the agent; each canary attempt and the platform's answer, verbatim |
 | It needs the owner | **I need you for one thing.** | the question (e.g. they asked for personal details) |
-| Done | **Absolved.** | the outcome, that the computer was destroyed, the Box path |
+| Done | **Absolved.** | what they agreed to, in one line written by the sin from their last message (every number in it must appear in their email, or the bare reading is used), the reading, that the computer was destroyed, the Box path (a practice record: an open Box link) |
 | Dropped | **Dropped.** | the computer was destroyed; nothing was sent |
 | Not a forward | **Forward it to me.** | how to forward with one line on top |
 | Over quota | **Enough for today.** | the daily limit |
-| The Sprite failed to start or draft | **I've taken it.** | "Its computer didn't start cleanly." (no retry yet: **not yet live**) |
+| The Sprite failed to start or draft, twice | **I've taken it.** | "Its computer didn't start cleanly, twice. Nothing has been sent. I'll keep trying for the next hour..." The bell retries (6 attempts in all); after that: **Not this time.** |
+| The forward came from a no-reply address | **I have eaten it.** | plus a line asking where to write; AMEN before an address gets **Where should I write?**; the first address the owner gives gets **Got it.** and becomes the counterparty |
+| A message failed three times (a provider down) | **Not this time.** | nothing was created or sent; forward it again later |
 
 To the other side: the draft body, then a signature line `Sent on behalf of <owner's name or "my client"> by Sin-Eater, an email agent. Replies to this address reach it.` A refused hijack gets: "I can't forward other cases or account emails. This message concerns one request only: <the ask>". A follow-up after four quiet days: "Following up on my earlier message about <subject>. I'd be grateful for an answer."
 
@@ -79,7 +81,7 @@ Who writes: open models on Ollama Cloud (`WRITER_MODELS`, tried in order), told 
 ## 5. Limits
 
 - Quotas (`src/shared/config.ts`): 5 sins per sender per UTC day, 3 practice sins per address per UTC day, 80 sins per UTC day for everyone together. Over quota, the sender gets "Enough for today."
-- `SPEND_CAP_USD_PER_DAY` (default 10) is defined but **not yet enforced**.
+- There is no dollar cap beyond those counts.
 - Text limits: forwarded email and replies are sanitized (tags stripped) and capped at 8,000 characters before Jev reads them; the writer sees at most the last 6,000 characters of the thread; policy pages are capped at 12,000 characters, 5,000 per page in the writer's prompt.
 
 ## 6. Overbook Air (practice)

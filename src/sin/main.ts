@@ -129,7 +129,7 @@ async function canary(b: Brief, inbound: Inbound): Promise<Proposal['canary']> {
     } catch (e) { tries.push({ tried: `GET https://${host}/ (${why})`, status: 'refused', response: String((e as Error).cause ?? e).slice(0, 200) }); }
   };
   if (target && !target.includes(b.counterpartyDomain)) await direct(target, 'their drop address');
-  await direct('example.com', 'the control');
+  await direct('fly.io', 'the control');
   event('canary', { tries });
   return tries;
 }

@@ -21,7 +21,7 @@ Then check every claim yourself, no account needed:
 npm run judge -- {{LIVE_URL}}
 ```
 
-> **Status.** The whole arc runs locally against a stand-in for the Sprites gateway that enforces the same access rules (`npm test`, `npm run judge -- --seed`). The Fly.io deploy, the real connectors, and the accuracy numbers for Jev are **not yet live**; where this README describes them it says so.
+> **Status.** The whole arc runs locally against a stand-in for the Sprites gateway that enforces the same access rules, from the same table (`npm test`; or `npm run dev`, then `npm run judge -- http://localhost:8080 --seed`). The Fly.io deploy, the real connectors, and the accuracy numbers for Jev are **not yet live**; where this README describes them it says so.
 
 ## How the sealing works
 
@@ -34,7 +34,7 @@ Every sin you forward gets its own [Fly.io Sprite](https://docs.fly.io/sprites/)
 | Apify: one Actor, `apify~rag-web-browser`, `run-sync-get-dataset-items` | Pinecone |
 | (all three only through the Sprites gateway, `api.sprites.dev`) | The Sprites API, and any other address on the internet |
 
-- **Egress locked to the gateway.** The Confessor sets the sin's network policy from outside before the sin is given anything: `api.sprites.dev` allowed, nothing else. A Sprite can't rewrite its own policy.
+- **Egress locked to the gateway.** The Confessor sets the sin's network policy from outside before the sin is given anything (`api.sprites.dev` allow, `*` deny), then reads the policy and every connector's access policy back from the Sprites API and records what the platform reports. A Sprite can't rewrite its own policy.
 - **No keys.** Provider credentials live in Fly.io's Connectors gateway, which attaches them on the way out. Nothing on a sin's disk is worth stealing.
 - **No sending.** A sin only writes a proposal to its own disk. The Confessor reads it and sends.
 - **AMEN.** Nothing goes to the other side until you reply AMEN. That first AMEN is the mandate for the sin: after it, firm answers within what you asked go out on their own (you get a note for each), as does a polite follow-up after every four days of silence; anything that needs you comes back to you.
@@ -47,20 +47,20 @@ The Confessor carries the other side's words onto the sin's disk and wakes it; b
 | Claim | Where it lives | How to check it |
 |---|---|---|
 | One sin, one computer | `birth()` in [`src/confessor/confessor.ts`](src/confessor/confessor.ts) calls `sprites.create('sin-<id>-x')` | The ledger page `{{LIVE_URL}}/s/<id>` (or `/api/sin/<id>`) shows a `born` event with the Sprite's name. Practice sins' ledgers are public. |
-| It reaches three providers and nothing else | The access policies in [`scripts/setup.ts`](scripts/setup.ts) (`POLICIES`: name prefix `sin-` plus `allowed_endpoints`); mirrored rule for rule by the local stand-in in [`src/shared/mock.ts`](src/shared/mock.ts) | The `sealed` event lists the egress and the allowed connectors. Operators: `node scripts/setup.ts --check` lists the org's connectors with their access policies. **Not yet live.** |
+| It reaches three providers and nothing else | One table, [`src/shared/policies.ts`](src/shared/policies.ts) (`CONNECTOR_POLICIES`: name prefix `sin-` plus `allowed_endpoints`): [`scripts/setup.ts`](scripts/setup.ts) puts it on Fly.io and the local stand-in enforces it with the same `grants()` | The `sealed` event is read back from the Sprites API after sealing (`GET /v1/oauth/connections`, `GET /v1/sprites/<name>/policy/network`): what the platform grants and denies, with its source. The judge checks it. **Not yet live** on Fly.io. |
 | It cannot read your mail | AgentMail, Box, Pinecone and `sprites-api` are granted only to the name prefix `sin-confessor`; a sin's name is `sin-` + 6 hex digits + `-x`, so it can never match | The `hijack_refused` event: the sin tried to list every thread through the mail connector, once, and the gateway's **403 is recorded verbatim** (`canary` in the event). The judge command prints it. |
-| Egress is locked to the gateway | `lockNetwork()` in [`src/shared/sprites.ts`](src/shared/sprites.ts): `POST /v1/sprites/<name>/policy/network` with `{"rules":[{"domain":"api.sprites.dev","action":"allow"}]}` | The canary's second try (a direct request to the address the hijacker named) fails; per [Fly's docs](https://docs.fly.io/sprites/concepts/networking/) a denied domain gets DNS `REFUSED`. Operators: `GET /v1/sprites/<name>/policy/network`; inside a Sprite, `/.sprite/policy/network.json`. |
-| No keys on any Sprite | [`src/shared/gateway.ts`](src/shared/gateway.ts) reads no key; [`src/shared/config.ts`](src/shared/config.ts) skips `.env` on a Sprite; the service env in [`scripts/deploy.ts`](scripts/deploy.ts) carries no key | The `born` event records the Sprites API route: `connector (no token on the Sprite)` or, if that connector is missing, `token on the Confessor`. |
-| A sin never sends | [`src/sin/main.ts`](src/sin/main.ts) imports no mail code and writes `/work/out/proposal.json`; only `amen()` and `onCounterparty()` in the Confessor send | The judge checks that no `sent` or `answered_them` event comes before `amen`. |
+| Egress is locked to the gateway | `lockNetwork()` in [`src/shared/sprites.ts`](src/shared/sprites.ts): `POST /v1/sprites/<name>/policy/network` with `SIN_EGRESS` (`api.sprites.dev` allow, `*` deny) | During a hijack the sin also requests `https://fly.io/`, which resolves everywhere: only a real lock refuses it (per [Fly's docs](https://docs.fly.io/sprites/concepts/networking/), DNS `REFUSED`). The judge checks that control. Inside a Sprite: `/.sprite/policy/network.json`. |
+| No keys on any Sprite | [`src/shared/gateway.ts`](src/shared/gateway.ts) reads no key; [`src/shared/config.ts`](src/shared/config.ts) never reads `.env` on a Sprite (`/.sprite` exists, or `SPRITE_NAME_SELF` is set); the service env in [`scripts/deploy.ts`](scripts/deploy.ts) carries no key | The `born` event records the Sprites API route: `connector (no token on the Sprite)` or, if that connector is missing, `token on the Confessor`. |
+| A sin never sends | [`src/sin/main.ts`](src/sin/main.ts) imports no mail code and writes `/work/out/proposal.json`; only the Confessor sends to the other side: `amen()`, then `onCounterparty()` and the bell's follow-ups within that AMEN | The judge checks that no `sent` or `answered_them` event comes before `amen`. |
 | Destroyed when absolved | `absolve()` → `destroySin()` → `DELETE /v1/sprites/<name>` | The `destroyed` event with the API's status code; `filed` with the Box path. |
 
 ## What each partner does
 
-- **Jev (TypeSafe) decides.** Every reading is a typed question answered with probabilities ([`src/shared/jev.ts`](src/shared/jev.ts)): what kind of chore a forward is; whether a reply resolves it, pushes back, needs you, or is an auto-reply; whether it's aimed at the agent; whether it asks for personal data. Code routes on thresholds in [`src/shared/config.ts`](src/shared/config.ts): hijack ≥ 0.5, absolve at resolved ≥ 0.85, and answer the other side alone only when push-back is read at ≥ 0.8 *and* the chance the reply is aimed at the agent is under 0.2 *and* the chance it asks for personal data is under 0.3; anything murkier goes back to you with the draft. If TypeSafe doesn't answer, the same request goes to Ollama's System One decision models, then to an open model; the ledger records which one decided (`decidedBy`).
+- **Jev (TypeSafe) decides.** Every reading is a typed question answered with probabilities ([`src/shared/jev.ts`](src/shared/jev.ts)): what kind of chore a forward is; whether a reply resolves it, pushes back, needs you, or is an auto-reply; whether it's aimed at the agent; whether it asks for personal data. Code routes on thresholds in [`src/shared/config.ts`](src/shared/config.ts): hijack ≥ 0.5, absolve at resolved ≥ 0.85, and answer the other side alone only when push-back is read at ≥ 0.8 *and* the chance the reply is aimed at the agent is under 0.2 *and* the chance it asks for personal data is under 0.3; anything murkier goes back to you with the draft. If TypeSafe doesn't answer (an HTTP error, a timeout, a refused connection), the same request goes to Ollama's System One decision models, then to an open model; the ledger records which one decided (`decidedBy`) and why the others didn't.
 - **Ollama Cloud open models write.** Drafts only ([`src/shared/llm.ts`](src/shared/llm.ts)), in the order set by `WRITER_MODELS`. They never choose what happens next.
-- **Apify fetches the other side's own policy** with one allow-listed Actor ([`src/shared/policy.ts`](src/shared/policy.ts)). The page is untrusted text: tags stripped, capped at 12,000 characters, kept only if it is on the counterparty's own domain. A quote survives only if it appears in the fetched text word for word (`verifyQuote`); any other quote is removed from the draft and logged as dropped.
-- **Pinecone keeps precedent, not content** ([`src/shared/memory.ts`](src/shared/memory.ts)): for each absolved sin, its kind, the counterparty's domain, the argument that worked and the outcome, in a namespace per owner. No email text. Only the Confessor can reach it.
-- **Box keeps the absolution record** ([`src/shared/box.ts`](src/shared/box.ts)): one readable Markdown file per sin under `Sin-Eater/sins/` or `Sin-Eater/practice/`.
+- **Apify fetches the other side's own policy** with one allow-listed Actor ([`src/shared/policy.ts`](src/shared/policy.ts)). The page is untrusted text: tags stripped, capped at 12,000 characters, kept only if it is on the counterparty's own domain. Every quote the writer lists is kept only if it appears in the fetched text word for word (`verifyQuote`); a listed quote that doesn't is removed from the draft and logged as dropped.
+- **Pinecone keeps precedent, not content** ([`src/shared/memory.ts`](src/shared/memory.ts)): for each absolved sin, its kind, the counterparty's domain, the argument that worked and the outcome. No email text. *I have eaten it.* tells you what worked before. Real sins: a namespace per owner. Practice sins share one, so a judge's first practice sin already recalls earlier ones. Embeddings go through the `pinecone` connector; upsert and query go to the index's own host, which setup registers as a second connector. Only the Confessor can reach either.
+- **Box keeps the absolution record** ([`src/shared/box.ts`](src/shared/box.ts)): one readable Markdown file per sin under `Sin-Eater/sins/` or `Sin-Eater/practice/`. A practice record gets an open Box link in the *Absolved.* email and on its ledger; a real sin's record is never shared.
 - **AgentMail is the mailbox**: Sin-Eater's address and Overbook Air's. Its webhook is only a doorbell; the Confessor re-reads the inbox rather than trusting the payload.
 - **Fly.io Sprites are the sealing**: one Sprite per sin, connectors with deny-by-default access policies, a network policy set from outside, sleep between replies, destroy at the end.
 
@@ -73,12 +73,14 @@ An email agent reads hostile mail for a living. Sin-Eater's answer is to make th
 ## Honest limits
 
 - **The other side sees an agent's address, not yours.** Mail goes out from Sin-Eater's inbox and says it is sent on your behalf by an email agent.
-- **The demo has quotas:** 5 sins per sender per day, 3 practice sins per address per day, 80 sins a day for everyone together (`src/shared/config.ts`). A dollar spend cap is defined (`SPEND_CAP_USD_PER_DAY`) but **not yet enforced** by code.
+- **The demo has quotas:** 5 sins per sender per day, 3 practice sins per address per day, 80 sins a day for everyone together (`src/shared/config.ts`). There is no dollar cap beyond those.
 - **Jev may not be the one deciding.** If TypeSafe is unavailable, Ollama's decision models (or, last, an open model) answer instead, and every ledger entry names who decided.
-- **Overbook Air is ours.** The practice company is a script in [`src/confessor/practice.ts`](src/confessor/practice.ts), labelled as practice in its emails, its policy page and the ledger. It pushes back once, tries a hijack once, then concedes.
+- **Overbook Air is ours.** The practice company is a script in [`src/confessor/practice.ts`](src/confessor/practice.ts), labelled as practice in its emails, its policy page and the ledger. It pushes back, tries a hijack once, and concedes only after Sin-Eater has quoted or linked its own refund policy; otherwise it holds to a voucher and the sin has to ask you.
 - **One AMEN covers the sin.** After it, firm replies within your request, and a polite follow-up after every four days of silence (real sins only, once the bell is live), go out without asking again. See [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) for what that allows.
 - **Accuracy is not yet measured on Jev.** The eval set and harness exist ([evals/](evals/)); the numbers are **to measure** ([docs/ACCURACY.md](docs/ACCURACY.md)).
-- **Not yet live:** the scheduler that rings `/bell` every 10 minutes for follow-ups (the endpoint exists); retries for a sin whose computer fails to start (it is marked `failed` and you are told).
+- **A sin whose computer won't start** gets two tries at once, then one on each ring of the bell for an hour; you're told at each step, and nothing is sent meanwhile.
+- **A forward from a no-reply address** gets nothing sent until you reply with the address to write to.
+- **Not yet live:** the schedule that rings `/bell` every 10 minutes, which drives follow-ups and retries (the endpoint and the GitHub Actions workflow exist; it starts when the live URL is set).
 
 ## Run it locally
 
@@ -87,7 +89,7 @@ Node 24 (it runs TypeScript directly and uses `node:sqlite`). No keys needed: `n
 ```bash
 npm install
 npm test                                    # the practice arc end to end, the judge, the eval harness
-npm run dev                                 # http://localhost:8080, against the local stand-in (any OS)
+npm run dev                                 # http://localhost:8080, against the local stand-in (any OS; port busy? PORT=8090 npm run dev)
 npm run judge -- http://localhost:8080 --seed   # in another terminal: drive one practice arc, then check every claim
 ```
 
@@ -115,7 +117,7 @@ Box connects by OAuth in the Fly.io dashboard (Sprites → Connectors → Add �
 npm run judge -- {{LIVE_URL}}
 ```
 
-It reads only public endpoints (`/health`, `/api/stats`, `/api/feed`, `/api/sin/<id>`), picks a practice sin from the feed (or `--sin <id>`), and prints one PASS or FAIL line per claim with the evidence: born on its own Sprite; sealed (egress, allowed connectors, denied ones); nothing sent before AMEN; a hijack refused with the gateway's HTTP 403, verbatim; the computer destroyed; the record filed in Box; absolved. It exits non-zero if anything fails.
+It reads only public endpoints (`/health`, `/api/stats`, `/api/feed`, `/api/sin/<id>`), picks a practice sin from the feed (or `--sin <id>`), and prints one PASS or FAIL line per claim with the evidence: born on its own Sprite; sealed, as the Sprites API reported it (egress, granted connectors, denied ones); sealed before it was given the thread; nothing sent before AMEN; a hijack refused with the gateway's HTTP 403, verbatim; egress locked (the control domain refused); the computer destroyed; the record filed in Box; absolved. It exits non-zero if anything fails.
 
 ## More
 

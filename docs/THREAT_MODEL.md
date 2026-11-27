@@ -96,7 +96,6 @@ Neither attempt sends any owner data. If the network policy were missing, attemp
 | Sins for everyone together per UTC day | 80 (`GLOBAL_SINS_PER_DAY`) | `onIntake()` |
 | Practice sins per address per UTC day | 3 (`QUOTA_PRACTICE_PER_DAY`) | `sendPracticeSin()` |
 | `/bell` | once per 30 s | `server.ts` |
-| Dollar spend cap | 10 (`SPEND_CAP_USD_PER_DAY`) | **not enforced** (defined only) |
 
 Each sin costs at most: one Sprite (destroyed on absolution), one intake reading, and per wake one reading plus at most one draft and one policy fetch. The open-model writer is capped at 700 output tokens per draft.
 
@@ -115,7 +114,7 @@ Each sin costs at most: one Sprite (destroyed on absolution), one intake reading
 ## 9. What the public can see
 
 - `/api/feed` and the first screen: event types, times, sin ids, a practice flag, one-line details (e.g. "its computer was born in 1.2 s"). No content, no addresses.
-- `/s/<id>` and `/api/sin/<id>` for a **real** sin without its token: state, Sprite name, kind and probability, the counterparty's **domain**, outcome, Box path, and every event's data except `mandate`, `to`, `from` and `quote`. That includes policy page URLs and titles the sin fetched, and the canary's attempts.
+- `/s/<id>` and `/api/sin/<id>` for a **real** sin without its token: state, Sprite name, kind and probability, the counterparty's **domain**, the bare reading as the outcome, Box path, and only the event fields on an allow-list (`shown()` in `src/confessor/web.ts`): kinds, numbers, readings, Sprite and connector names, the platform's own responses, policy page URLs and titles. Never the owner's words (an owner reply is logged only as AMEN, ABSOLVE or an edit, with its length), the other side's words, quotes, arguments, questions, error texts, or an address a hostile reply named (the canary keeps the gateway's 403 and hides that address). `test/privacy.test.ts` checks it.
 - For a **practice** sin, the same without the token: everything above plus the counterparty (Overbook Air) and the ask the judge typed. The owner's address is never in the ledger JSON.
 
 ## 10. Residual risks
@@ -125,10 +124,10 @@ Each sin costs at most: one Sprite (destroyed on absolution), one intake reading
 3. **The Confessor holds every broad right** (all mail, Box, Pinecone, the Sprites API). It does not run model output as actions and does not hold provider keys, but a compromise of the Confessor's code would expose every sin.
 4. **Policies live in the platform, set by a script.** If `scripts/setup.ts` is not run, or a connector is edited by hand to "allow all", the walls are gone. `node scripts/setup.ts --check` prints them. Anyone in the Fly.io org who creates a Sprite whose name starts with `sin-confessor` gets the Confessor's rights.
 5. **The 403 is shown locally against the stand-in.** Until the deploy, the claim that Fly.io's gateway returns it rests on Fly.io's documentation and on the mock, which applies the same rules. **Not yet live.**
-6. **The mock does not enforce egress.** On a laptop, a sin process can reach the internet.
-7. **Retention has no expiry.** Ledger rows, Box records and Pinecone entries stay until deleted; sins that fail or never finish keep their Sprite.
+6. **The stand-in enforces egress only where the code asks it to.** On a laptop, a sin's direct requests go through `egressFetch()`, which applies its network policy; anything else in that process could still reach the internet. On a Sprite the platform enforces it for every connection.
+7. **Retention has no expiry.** Ledger rows, Box records and Pinecone entries stay until deleted; a sin that never finishes keeps its Sprite until it is absolved or dropped (a failed one is destroyed at once).
 8. **Practice sins can be sent to any address,** 3 per address per day, with no global cap on practice mail.
-9. **The dollar spend cap is not enforced;** the global cap of 80 sins a day is.
+9. **There is no dollar cap.** The caps are counts: 5 sins per sender and 80 for everyone per day, 3 practice sins per address.
 10. **AgentMail's Agent Armor verdict** is recorded on each reply (`their_reply.armor`) but not acted on.
 11. **Owner namespaces in Pinecone are pseudonymous, not secret:** anyone who knows an address can compute its 32-bit hash. Two addresses could collide and share precedent (unlikely at this scale).
 12. **Jev can be wrong.** The thresholds are fixed by hand; the accuracy on our synthetic set is **to measure** (`docs/ACCURACY.md`), and real mail will differ from it.

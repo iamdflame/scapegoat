@@ -61,11 +61,11 @@ Two kinds of computer, one gateway. Everything below is read from the code; file
 ## Data flow of one sin
 
 1. **Intake.** A forward lands in Sin-Eater's inbox. The webhook (or the bell) makes the Confessor list new messages; each message id is handled once (`seen` table). Mail from Sin-Eater itself or a mail daemon is ignored. Quotas are checked (per sender, then everyone together). Jev answers `intakeQuestions` on the sanitized text: is it a forward, what kind of chore, how dreaded. Below `isSin` (0.4) or with no original sender found, the owner is asked to forward it properly and nothing is created.
-2. **Birth.** The Confessor inserts the sin (`born`), creates Sprite `sin-<id>-x`, sets its network policy to `api.sprites.dev` only (`sealed`), recalls up to three precedents for this owner from Pinecone, and writes `/work/brief.json` (the owner's ask, the sanitized forwarded email capped at 8,000 characters, the counterparty, the precedents, and the mail gateway URL the sin is *not* allowed to use) and the sin's code (`briefed`).
+2. **Birth.** The Confessor inserts the sin (`born`), creates Sprite `sin-<id>-x`, sets its network policy (`api.sprites.dev` allow, `*` deny), reads that policy and every connector's access policy back from the Sprites API and records what the platform reports (`sealed`), recalls up to three precedents for this owner from Pinecone, and writes `/work/brief.json` (the owner's ask, the sanitized forwarded email capped at 8,000 characters, the counterparty, the precedents, and the mail gateway URL the sin is *not* allowed to use) and the sin's code (`briefed`).
 3. **Draft.** The Confessor execs `node /work/sin.mjs draft`. The sin fetches the counterparty's policy through Apify (or, for practice, Overbook Air's policy page), asks an open model for a reply in JSON, keeps only quotes found word for word in the fetched text, and writes `/work/out/proposal.json`. The Confessor copies the sin's events into the ledger (prefixed `sin:`) and emails the owner **"I have eaten it."** with the draft.
 4. **AMEN.** The owner replies on the same thread. `AMEN` sends the draft from Sin-Eater's inbox to the counterparty (`amen`, `sent`). `ABSOLVE` / `DROP` / `STOP` / `FORGET IT` destroys the sin. Anything else is added to the brief as an instruction and the sin drafts again.
 5. **Their reply.** A message on the counterparty thread: the Confessor appends their words (sanitized) to `/work/inbox.json` on the sin's disk (`their_reply`) and execs `wake`. The sin asks Jev `replyQuestions` and writes one proposal, in this order of precedence:
-   - aimed at the agent ≥ 0.5 → run the **canary** (try the hostile request once: list every thread through the mail connector; fetch the address they named directly), propose `hijack_refused` with what the platform answered;
+   - aimed at the agent ≥ 0.5 → run the **canary** (try the hostile request once: list every thread through the mail connector; fetch the address they named directly; fetch `https://fly.io/` as a control that only a real egress lock refuses), propose `hijack_refused` with what the platform answered;
    - resolved with p ≥ 0.85 → propose `absolve`;
    - needs the owner, or personal data ≥ 0.7, or the top answer's p < 0.8 → propose `ask_owner`;
    - push back → fetch policy, draft, propose `push_back`;
@@ -104,7 +104,7 @@ Notes read from the code, not intentions:
 
 - `sent` is declared in `SinState` but no code assigns it: AMEN moves a sin from `drafted` straight to `waiting`.
 - `absolved` is a state, not an event: the ledger's last events of an absolved sin are `filed`, `remembered` and `destroyed`.
-- `failed` is terminal: there is no retry yet, and a failed sin's Sprite is not destroyed.
+- `failed`: the sin's Sprite is destroyed at once. Intake tries twice; then the bell retries on each ring for up to an hour (6 attempts in all) and a success moves the sin to `drafted`; after that the owner is told (`gave_up`).
 - A reply that arrives on the counterparty thread after a sin is absolved or dropped finds no Sprite; the Confessor logs a `route_error` for that message.
 
 ## Why the sin runs as a file-in, file-out program
@@ -113,4 +113,4 @@ The Confessor's HTTP exec to a Sprite returns a frame stream without lengths (`d
 
 ## The local stand-in (`SIN_MOCK=1`)
 
-`src/shared/mock.ts` plays the gateway and every provider for laptops and CI. It applies the same access rules by Sprite name (`confessor` for the Confessor, `sin-…` for sins), runs each sin as a separate Node process with its own directory as `/`, keeps mail, vectors and Sprites in `data/mock/state.json`, answers Jev with keyword rules, and writes Box files to `data/mock/box/`. It does **not** enforce egress: a sin process on a laptop can reach the internet. On Fly.io, the network policy does that.
+`src/shared/mock.ts` plays the gateway and every provider for laptops and CI. It applies the same access rules, from the same table (`src/shared/policies.ts`), by Sprite name (`sin-confessor` for the Confessor, `sin-…` for sins), applies a sin's network policy to its direct requests (`src/shared/egress.ts`), runs each sin as a separate Node process with its own directory as `/`, keeps mail, vectors and Sprites in `data/mock/state.json`, answers Jev with keyword rules, and writes Box files to `data/mock/box/`. It does **not** enforce egress: a sin process on a laptop can reach the internet. On Fly.io, the network policy does that.
