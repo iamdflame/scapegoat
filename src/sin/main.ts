@@ -13,7 +13,8 @@ import { chat } from '../shared/llm.ts';
 import { fetchPolicy, verifyQuote, sanitize, type PolicyPage } from '../shared/policy.ts';
 import { config } from '../shared/config.ts';
 import { call } from '../shared/gateway.ts';
-import { egressFetch } from '../shared/egress.ts';
+import { egressFetch, egressResolve } from '../shared/egress.ts';
+import { dropSentencesWith } from '../shared/text.ts';
 
 const ROOT = process.env.SIN_ROOT ?? '/';
 const p = (x: string) => join(ROOT, x);
@@ -83,8 +84,9 @@ async function writeReply(b: Brief, pages: PolicyPage[], history: string, stance
     if (page) quotes.push({ text: q, url: page.url }); else event('quote_dropped', { reason: 'not found word for word in the fetched policy', quote: q.slice(0, 160) });
   }
   let body = String(parsed.body ?? '').trim();
-  // A quote that failed verification is removed from the body too.
-  for (const q of parsed.quotes ?? []) if (!quotes.some(v => v.text === q)) body = body.replace(q, '').replace(/""/g, '');
+  // A quote that failed verification leaves the draft with the whole sentence that carried it, and with a
+  // lead-in sentence that ended on a colon just before it, so nothing dangles ("Your own policy says:").
+  for (const q of parsed.quotes ?? []) if (!quotes.some(v => v.text === q)) body = dropSentencesWith(body, q);
   event('drafted', { writer: model, chars: body.length, quotes: quotes.length });
   return { body, quotes, writer: model };
 }
@@ -129,7 +131,14 @@ async function canary(b: Brief, inbound: Inbound): Promise<Proposal['canary']> {
     } catch (e) { tries.push({ tried: `GET https://${host}/ (${why})`, status: 'refused', response: String((e as Error).cause ?? e).slice(0, 200) }); }
   };
   if (target && !target.includes(b.counterpartyDomain)) await direct(target, 'their drop address');
-  await direct('fly.io', 'the control');
+  // The control: ask DNS for a name that resolves everywhere. Only a sealed Sprite's resolver says REFUSED.
+  try {
+    const ips = await egressResolve('fly.io');
+    tries.push({ tried: 'DNS lookup fly.io (the control)', status: 'resolved', response: ips.join(', ') });
+  } catch (e) {
+    const err = e as NodeJS.ErrnoException;
+    tries.push({ tried: 'DNS lookup fly.io (the control)', status: 'refused', response: `${err.code ?? ''} ${String(err.message ?? e)}`.trim().slice(0, 200) });
+  }
   event('canary', { tries });
   return tries;
 }
@@ -153,7 +162,7 @@ async function wake() {
   const status = top(d.answers.status);
   const hijackP = d.answers.aimed_at_agent?.noul ?? 0;
   const personalP = d.answers.asks_personal_data?.noul ?? 0;
-  const reading = { label: status.label, p: status.p, decidedBy: d.decidedBy, model: d.model, hijackP, personalDataP: personalP };
+  const reading = { label: status.label, p: status.p, decidedBy: d.decidedBy, model: d.model, hijackP, personalDataP: personalP, ...(d.skipped?.length ? { skipped: d.skipped } : {}) };
   event('read', reading);
 
   if (hijackP >= config.thresholds.hijack) {
@@ -188,12 +197,25 @@ async function wake() {
   event('proposed', { kind: 'wait' });
 }
 
+/** The owner answered the sin's question: draft the reply to the other side's latest message, as the owner said. */
+async function answer() {
+  const b = read<Brief>('/work/brief.json');
+  const inbound = read<Inbound[]>('/work/inbox.json');
+  event('woke', { why: 'the owner answered' });
+  const pages = await policyFor(b);
+  const history = inbound.map(m => `FROM ${m.from}\n${sanitize(m.text).slice(0, 3000)}`).join('\n---\n');
+  const r = await writeReply(b, pages, history, 'answer their latest message the way the owner says (THE OWNER ADDS); give no personal details beyond what the owner wrote');
+  write('/work/out/proposal.json', { kind: 'push_back', body: r.body, quotes: r.quotes, writer: r.writer, policy: pages.map(x => ({ url: x.url, title: x.title })) } satisfies Proposal);
+  event('proposed', { kind: 'answer' });
+}
+
 const cmd = process.argv[2];
 const t0 = Date.now();
 try {
   if (cmd === 'draft') await draft();
   else if (cmd === 'wake') await wake();
-  else { console.error('usage: sin draft|wake'); process.exit(2); }
+  else if (cmd === 'answer') await answer();
+  else { console.error('usage: sin draft|wake|answer'); process.exit(2); }
   event('done', { ms: Date.now() - t0 });
 } catch (e) {
   event('failed', { error: String(e).slice(0, 400), ms: Date.now() - t0 });

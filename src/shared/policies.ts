@@ -26,10 +26,15 @@ export const CONNECTOR_POLICIES: Record<string, AccessPolicy> = {
 /** A sin's egress: the gateway and nothing else. Anything unlisted gets DNS REFUSED; the `*` deny says so explicitly. */
 export const SIN_EGRESS: NetworkRule[] = [{ domain: 'api.sprites.dev', action: 'allow' }, { domain: '*', action: 'deny' }];
 
-/** Does this policy let a Sprite with this name (and labels) use the connector at all? Default: no. */
+/** Does this policy let a Sprite with this name (and labels) use the connector at all? Default: no.
+ *  Fly.io (docs/sprites/concepts/connectors): allow-all overrides; name prefix and labels can be combined,
+ *  and then both must match; a policy that names neither refuses every Sprite. */
 export function grants(p: AccessPolicy | undefined, sprite: string, labels: string[] = []): boolean {
   if (!p) return false;
-  return !!(p.allow_all || (p.name_prefix && sprite.startsWith(p.name_prefix)) || p.sprite_labels?.some(l => labels.includes(l)));
+  if (p.allow_all) return true;
+  const byName = !!p.name_prefix, byLabel = !!p.sprite_labels?.length;
+  if (!byName && !byLabel) return false;
+  return (!byName || sprite.startsWith(p.name_prefix!)) && (!byLabel || p.sprite_labels!.some(l => labels.includes(l)));
 }
 
 /** Does this policy let a request to this path through? `*` at the end of a pattern matches any suffix. */

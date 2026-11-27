@@ -13,7 +13,7 @@ import { connection } from '../shared/gateway.ts';
 import { sanitize } from '../shared/policy.ts';
 import * as memory from '../shared/memory.ts';
 import * as box from '../shared/box.ts';
-import { db, logEvent, getSin, sinByCpThread, sinByOwnerThread, update, firstSight, unsee, bumpQuota, now, kvGet, kvSet, events, type Sin } from './db.ts';
+import { db, logEvent, getSin, sinByCpThread, sinByOwnerThread, sinByCounterparty, update, firstSight, unsee, bumpQuota, now, kvGet, kvSet, events, type Sin } from './db.ts';
 import type { Brief, Inbound, Proposal } from '../sin/main.ts';
 import * as views from './mailviews.ts';
 import { practiceTurn, practicePolicyUrl, witnessTurn } from './practice.ts';
@@ -79,6 +79,10 @@ async function route(conn: Awaited<ReturnType<typeof mail.confessorMail>>, inbox
     }
     return onOwner(conn, own, m);
   }
+  // The other side sometimes answers in a new thread. Anything from an open sin's counterparty that isn't
+  // itself a forward goes to that sin (a forward is always a new sin, whoever sends it).
+  const byCp = !mail.parseForward(m).from ? sinByCounterparty(from) : undefined;
+  if (byCp) return onCounterparty(conn, byCp, m);
   return onIntake(conn, m);
 }
 
@@ -111,7 +115,7 @@ async function onIntake(conn: Awaited<ReturnType<typeof mail.confessorMail>>, m:
     VALUES (?, ?, ?, ?, 'born', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
     id, owner, ownerName || null, sprite, kind.label, kind.p, d.decidedBy, fwd.ask || defaultAsk(kind.label), fwd.from, domainOf(fwd.from), fwd.subject ?? m.subject ?? '(no subject)',
     m.thread_id, m.message_id, practice, now(), randomBytes(9).toString('base64url'));
-  logEvent(id, 'eaten', { kind: kind.label, p: kind.p, decidedBy: d.decidedBy, model: d.model, ms: d.ms, dread: d.answers.dread?.score ?? null, practice: !!practice });
+  logEvent(id, 'eaten', { kind: kind.label, p: kind.p, decidedBy: d.decidedBy, model: d.model, ms: d.ms, dread: d.answers.dread?.score ?? null, practice: !!practice, ...(d.skipped?.length ? { skipped: d.skipped } : {}) });
   // A no-reply sender can't read an answer: the owner is asked for the right address before anything goes out.
   if (NO_REPLY.test(mail.addr(fwd.from))) { kvSet(`noreply:${id}`, '1'); logEvent(id, 'no_reply_sender', { what: 'asked the owner where to write' }); }
 
@@ -158,7 +162,10 @@ async function birth(sin: Sin, fwd: ReturnType<typeof mail.parseForward>, conn: 
   const created = await sprites.create(sin.sprite);
   logEvent(sin.id, 'born', { sprite: sin.sprite, ms: created.ms, route: await sprites.routeName() });
   await sprites.lockNetwork(sin.sprite);
-  logEvent(sin.id, 'sealed', await readSeal(sin.sprite));
+  const seal = await readSeal(sin.sprite);
+  logEvent(sin.id, 'sealed', seal);
+  const flaw = sealFlaw(seal);
+  if (flaw) { logEvent(sin.id, 'seal_check_failed', { why: flaw }); throw new Error(`seal check failed: ${flaw}`); }
   // Precedent reaches a sin as argument patterns only: no counterparty names or domains from the
   // owner's other sins, so a hostile reply can never coax them out of this computer.
   let precedent: Brief['precedent'] = [];
@@ -207,8 +214,21 @@ async function readSeal(sprite: string): Promise<Record<string, unknown>> {
   return out;
 }
 
+/** What must be true of a sin's seal, as the platform reported it, before it is given anything. */
+function sealFlaw(seal: Record<string, unknown>): string | null {
+  const egress = seal.egress, granted = seal.connectors;
+  if (!Array.isArray(egress)) return `egress policy unreadable (${String(egress)})`;
+  if (!egress.includes('api.sprites.dev allow')) return 'egress does not allow the gateway';
+  const open = egress.filter(r => r !== 'api.sprites.dev allow' && !/ deny$/.test(String(r)));
+  if (open.length) return `egress allows more than the gateway: ${open.join(', ')}`;
+  if (!Array.isArray(granted)) return `connector policies unreadable (${String(granted)})`;
+  const extra = granted.filter(g => !['ollama', 'typesafe', 'apify'].some(p => String(g).startsWith(p)));
+  if (extra.length) return `connectors granted beyond the three: ${extra.join(', ')}`;
+  return null;
+}
+
 /** Wake the sin's computer to do one thing, and fold what it wrote into the ledger. */
-async function runSin(sin: Sin, what: 'draft' | 'wake') {
+async function runSin(sin: Sin, what: 'draft' | 'wake' | 'answer') {
   const asleepMs = sin.slept_at ? Date.now() - Date.parse(sin.slept_at) : 0;
   const entry = useBundle() ? '/work/sin.mjs' : '/work/sin.ts';
   const r = await sprites.exec(sin.sprite, ['node', entry, what], { env: { SIN_INBOX: config.inbox, SPRITE_NAME_SELF: sin.sprite }, timeoutMs: 300_000 });
@@ -258,7 +278,7 @@ async function onOwner(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin
   }
   // Anything else is an instruction for the next draft.
   await sprites.writeFile(sin.sprite, '/work/brief.json', JSON.stringify({ ...(JSON.parse((await sprites.readFile(sin.sprite, '/work/brief.json')) ?? '{}') as Brief), ask: `${sin.ask}\nTHE OWNER ADDS: ${said.slice(0, 600)}` }));
-  await runSin(getSin(sin.id)!, sin.state === 'asked_owner' ? 'wake' : 'draft');
+  await runSin(getSin(sin.id)!, sin.state === 'asked_owner' ? 'answer' : 'draft');
   const proposal = await loadProposal(getSin(sin.id)!);
   update(sin.id, { state: 'drafted', proposal: JSON.stringify(proposal) });
   await mail.reply(conn, config.inbox, m.message_id, views.eaten(getSin(sin.id)!, proposal, ledgerUrl(sin), true, precedentFor(sin)));
@@ -324,7 +344,7 @@ async function onCounterparty(conn: Awaited<ReturnType<typeof mail.confessorMail
     }
     case 'ask_owner': {
       update(sin.id, { state: 'asked_owner' });
-      await mail.reply(conn, config.inbox, ownerMsg, views.question(fresh, p, ledgerUrl(fresh)));
+      await mail.reply(conn, config.inbox, ownerMsg, views.question(fresh, p, ledgerUrl(fresh), sanitize(mail.plain(m))));
       break;
     }
     case 'absolve': {

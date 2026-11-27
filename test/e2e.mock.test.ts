@@ -111,3 +111,52 @@ test('a forward from a no-reply address: nothing goes out until the owner says w
   await settle(1);
   assert.ok(mock.mockOutbox().some(m => m.to === 'help@shop.example'), 'the draft went to the address the owner gave');
 });
+
+test('a real sin that needs its owner: they see the question, their answer becomes a draft, AMEN sends it', { timeout: 120_000 }, async () => {
+  const OWNER = 'needs-owner@example.com';
+  const SHOP = 'help@needs-shop.example';
+  mock.mockInbound(OWNER, config.inbox, 'Fwd: Order 7781: refund declined',
+    `get my $60 back\n\n---------- Forwarded message ---------\nFrom: Needs Shop <${SHOP}>\nSubject: Order 7781: refund declined\n\nYour refund request was declined. Refunds are not available for this order.`);
+  await settle(1);
+  const sin = db.prepare('SELECT * FROM sins WHERE owner = ?').get(OWNER) as { id: string; owner_thread: string };
+  const toOwner = () => mock.mockOutbox().filter(m => m.to === OWNER);
+  mock.mockInbound(OWNER, config.inbox, 'Re: Fwd', 'AMEN', sin.owner_thread);
+  await settle(1);
+  const first = mock.mockOutbox().filter(m => m.to === SHOP);
+  assert.equal(first.length, 1, 'AMEN sent the first draft to the shop');
+  const cp = db.prepare('SELECT cp_thread FROM sins WHERE id = ?').get(sin.id) as { cp_thread: string };
+
+  // They ask for something only the owner can decide.
+  mock.mockInbound(SHOP, config.inbox, 'Re: Order 7781', 'Before we look again, please send your date of birth and the card number you paid with.', cp.cp_thread);
+  await settle(1);
+  const asked = toOwner().at(-1)!;
+  assert.match(asked.text, /personal or account details/);
+  assert.match(asked.text, /They wrote:\n> Before we look again, please send your date of birth/, 'the owner sees what they asked');
+
+  // The owner answers; that becomes a draft (not a re-read of the same message), and AMEN sends it.
+  mock.mockInbound(OWNER, config.inbox, 'Re: Fwd', 'Tell them I will not share those details; the order number is enough.', sin.owner_thread);
+  await settle(1);
+  const redraft = toOwner().at(-1)!;
+  assert.match(redraft.text, /^I have rewritten it\./);
+  assert.doesNotMatch(redraft.text, /\(nothing yet\)/);
+  mock.mockInbound(OWNER, config.inbox, 'Re: Fwd', 'AMEN', sin.owner_thread);
+  await settle(1);
+  assert.equal(mock.mockOutbox().filter(m => m.to === SHOP).length, 2, 'the answer went to the shop');
+  assert.doesNotMatch(toOwner().at(-1)!.text, /nothing waiting to be sent/);
+});
+
+test('the other side answers in a new thread: it reaches its sin, and they are never told to forward something', { timeout: 120_000 }, async () => {
+  const OWNER = 'newthread-owner@example.com';
+  const SHOP = 'help@newthread-shop.example';
+  mock.mockInbound(OWNER, config.inbox, 'Fwd: Invoice 55: late fee',
+    `cancel it\n\n---------- Forwarded message ---------\nFrom: NewThread Shop <${SHOP}>\nSubject: Invoice 55: late fee\n\nA late fee has been added to your account.`);
+  await settle(1);
+  const sin = db.prepare('SELECT * FROM sins WHERE owner = ?').get(OWNER) as { id: string; owner_thread: string };
+  mock.mockInbound(OWNER, config.inbox, 'Re: Fwd', 'AMEN', sin.owner_thread);
+  await settle(1);
+  const before = events(sin.id).filter(e => e.type === 'their_reply').length;
+  mock.mockInbound(SHOP, config.inbox, 'Your case 55', 'We cannot remove the fee; we can offer a 10% discount instead.');
+  await settle(1);
+  assert.equal(events(sin.id).filter(e => e.type === 'their_reply').length, before + 1, 'their new-thread reply reached the sin');
+  assert.ok(!mock.mockOutbox().some(m => m.to === SHOP && /Forward it to me|forward the email/i.test(m.text)), 'the shop was not asked to forward anything');
+});

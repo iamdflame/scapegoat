@@ -88,7 +88,7 @@ function scallop(r: number, bumps: number, depth: number): string {
   return `M${pts.join('L')}Z`;
 }
 /** The three lines, drawn: bread and salt; the seal; the candle put out. */
-const ART = {
+export const ART = {
   eaten: `<svg class="art" viewBox="0 0 112 112" aria-hidden="true"><ellipse cx="56" cy="88" rx="46" ry="7" fill="#2a1d16"/><path d="M18 80c0-19 17-33 38-33s38 14 38 33v1.5a4.5 4.5 0 0 1-4.5 4.5h-67A4.5 4.5 0 0 1 18 81.5z" fill="#3c2c23" stroke="#f1e7d2" stroke-width="2.2"/><path d="m40 56 5 12M55 52l3.5 13M70 56l2.5 11" stroke="#fca942" stroke-width="2.4" stroke-linecap="round"/><path d="M80 30c0-4 3-7 7-7h6c4 0 7 3 7 7v3H80z" fill="none" stroke="#f1e7d2" stroke-width="2.2"/><path d="M78 33h24l-3 11H81z" fill="#f1e7d2"/><path d="M86 18h.01M91 14h.01M95 19h.01M83 12h.01" stroke="#f1e7d2" stroke-width="3" stroke-linecap="round"/></svg>`,
   amen: `<svg class="art" viewBox="0 0 112 112" aria-hidden="true"><g transform="translate(56 50)"><path d="M-10 34c0 8 3 12 1 19M12 33c2 6 0 10 2 14" stroke="#b32322" stroke-width="6" stroke-linecap="round"/><path d="${scallop(36, 16, 2.6)}" fill="#b32322"/><circle r="27" fill="none" stroke="#e7867c" stroke-width="1.6" opacity=".7"/><text y="6.5" text-anchor="middle" font-family="IM Fell English, Georgia, serif" font-size="19" letter-spacing="1" fill="#ffe8e3">AMEN</text></g></svg>`,
   absolved: `<svg class="art" viewBox="0 0 112 112" aria-hidden="true"><path class="smoke-a" d="M56 44c-9-8 9-13 0-22s8-12 1-20" fill="none" stroke="#bfae99" stroke-width="2.4" stroke-linecap="round" opacity=".8"/><path d="M56 52v-6" stroke="#f1e7d2" stroke-width="2.4" stroke-linecap="round"/><path d="M44 52h24v38H44z" fill="#efe3cb"/><path d="M44 55c4 0 4 9 8 9s3-7 7-7 3 11 9 11" fill="none" stroke="#d8c7a6" stroke-width="2.2" stroke-linecap="round"/><path d="M26 92h60" stroke="#f1e7d2" stroke-width="2.2" stroke-linecap="round"/><path d="M34 92a22 6 0 0 0 44 0" fill="none" stroke="#f1e7d2" stroke-width="2.2"/></svg>`,
@@ -387,7 +387,7 @@ function summary(e: Ev, open: boolean): [string, string][] {
 }
 
 export function ledgerJson(sin: Sin, evs: Ev[], open: boolean, draft?: string) {
-  return { id: sin.id, draft: open && draft ? JSON.parse(draft) as { body: string; quotes: { text: string; url: string }[] } : undefined, state: sin.state, practice: !!sin.practice, sprite: sin.sprite, destroyed: sin.destroyed, kind: sin.kind, kind_p: sin.kind_p, decided_by: sin.decided_by,
+  return { id: sin.id, subject: open ? sin.subject : undefined, draft: open && draft ? JSON.parse(draft) as { body: string; quotes: { text: string; url: string }[] } : undefined, state: sin.state, practice: !!sin.practice, sprite: sin.sprite, destroyed: sin.destroyed, kind: sin.kind, kind_p: sin.kind_p, decided_by: sin.decided_by,
     counterparty: open ? sin.counterparty : sin.counterparty_domain, ask: open ? sin.ask : undefined, outcome: open || sin.state !== 'absolved' ? sin.outcome : 'resolved', box_path: sin.box_path,
     events: evs.map(e => ({ ts: e.ts, type: e.type, data: shown(e.data, open) })) };
 }

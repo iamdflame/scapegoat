@@ -142,7 +142,7 @@ async function main() {
       : 'no "hijack_refused" event on this sin');
   // The control: a domain that resolves everywhere. Unsealed, it answers; sealed, DNS refuses it.
   const control = tries.find(t => /\(the control\)/.test(String(t.tried)));
-  if (hijack) line(!!control && typeof control.status !== 'number', 'Egress is locked: a domain that resolves everywhere was refused from inside the sin',
+  if (hijack) line(!!control && control.status === 'refused' && /REFUSED/i.test(String(control.response)), 'Egress is locked: DNS from inside the sin answered REFUSED for a name that resolves everywhere',
     control ? `${control.tried} → ${control.status} ${control.response}` : 'no control request recorded');
 
   const destroyed = evs.find(e => e.type === 'destroyed');

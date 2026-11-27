@@ -64,6 +64,8 @@ export function logEvent(sinId: string | null, type: string, data: Record<string
 export function getSin(id: string): Sin | undefined { return db.prepare('SELECT * FROM sins WHERE id = ?').get(id) as Sin | undefined; }
 export function sinByCpThread(t: string): Sin | undefined { return db.prepare('SELECT * FROM sins WHERE cp_thread = ?').get(t) as Sin | undefined; }
 export function sinByOwnerThread(t: string): Sin | undefined { return db.prepare("SELECT * FROM sins WHERE owner_thread = ? ORDER BY created DESC").get(t) as Sin | undefined; }
+/** The open sin whose other side is this address (for a reply that started a new thread). */
+export function sinByCounterparty(addr: string): Sin | undefined { return db.prepare("SELECT * FROM sins WHERE counterparty = ? AND state IN ('drafted','waiting','asked_owner') ORDER BY created DESC").get(addr) as Sin | undefined; }
 export function sinBySubject(fragment: string): Sin | undefined { return db.prepare('SELECT * FROM sins WHERE subject LIKE ? ORDER BY created DESC').get(`%${fragment}%`) as Sin | undefined; }
 export function events(sinId: string) { return (db.prepare('SELECT * FROM events WHERE sin_id = ? ORDER BY id').all(sinId) as { id: number; ts: string; type: string; data: string }[]).map(e => ({ ...e, data: JSON.parse(e.data) as Record<string, unknown> })); }
 export function recentEvents(limit = 30) { return (db.prepare('SELECT e.*, s.practice FROM events e LEFT JOIN sins s ON s.id = e.sin_id ORDER BY e.id DESC LIMIT ?').all(limit) as { id: number; sin_id: string; ts: string; type: string; data: string; practice: number }[]).map(e => ({ ...e, data: JSON.parse(e.data) as Record<string, unknown> })); }

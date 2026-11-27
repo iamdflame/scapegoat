@@ -222,8 +222,8 @@ function pineconeFake<T>(path: string, json: Record<string, any>): GatewayRespon
 
 // ---- Box (files on disk) ----
 function boxFake<T>(path: string, init: { body?: BodyInit; json?: unknown }): GatewayResponse<T> {
-  const share = path.match(/^\/2\.0\/files\/([^/?]+)\?fields=shared_link/);
-  if (share) return ok({ shared_link: { url: `https://app.box.com/s/stand-in-${share[1]}`, access: 'open' } } as T);
+  const share = path.match(/^\/2\.0\/files\/([^/?]+)$/);
+  if (share && (init.json as { shared_link?: unknown } | undefined)?.shared_link) return ok({ shared_link: { url: `https://app.box.com/s/stand-in-${share[1]}`, access: 'open' } } as T);
   if (path.startsWith('/2.0/folders') && path.includes('/items')) return ok({ entries: [] } as T);
   if (path === '/2.0/folders') return ok({ id: `fold_${Date.now()}` } as T);
   if (path === '/upload/files/content') {

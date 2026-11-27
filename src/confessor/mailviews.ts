@@ -112,9 +112,11 @@ export function hijack(sin: Sin, prop: Proposal, ledger: string): Mail {
   return { text, html };
 }
 
-export function question(sin: Sin, prop: Proposal, ledger: string): Mail {
-  const text = `${prop.question}\n\nReply with what you'd like me to say. Reply ABSOLVE to drop it.\n\nLedger: ${ledger}`;
-  return { text, html: shell('I need you for one thing.', p(esc(prop.question ?? '')) + p('Reply with what you\'d like me to say. Reply ABSOLVE to drop it.'), ledger) };
+/** `theirs`: what the other side wrote, so the owner answers knowing the question. */
+export function question(sin: Sin, prop: Proposal, ledger: string, theirs = ''): Mail {
+  const said = theirs.trim().slice(0, 900);
+  const text = `${prop.question}${said ? `\n\nThey wrote:\n${said.split('\n').map(l => `> ${l}`).join('\n')}` : ''}\n\nReply with what you'd like me to say and I'll draft it; nothing goes out until you reply AMEN. Reply ABSOLVE to drop it.\n\nLedger: ${ledger}`;
+  return { text, html: shell('I need you for one thing.', p(esc(prop.question ?? '')) + (said ? label2('They wrote:') + quoteBlock(said) : '') + p('Reply with what you\'d like me to say and I\'ll draft it; nothing goes out until you reply AMEN. Reply ABSOLVE to drop it.'), ledger) };
 }
 
 /** `reading` is how their last reply was read (e.g. "resolved (90%)"); sin.outcome is what they agreed to when
@@ -164,7 +166,7 @@ export function nothingToSend(): Mail { return { text: 'There is nothing waiting
 // ---- to the other side: plain, firm, disclosed ----
 const disclose = (sin: Sin) => `\n\n${sin.owner_name ?? ''}`.trimEnd() + `\n\n--\nSent on behalf of ${sin.owner_name || 'my client'} by Sin-Eater, an email agent. Replies to this address reach it.`;
 export const outbound = (prop: Proposal, sin: Sin) => `${prop.body ?? ''}${disclose(sin)}`;
-export const refuseHijack = (sin: Sin) => `I can't forward other cases or account emails. This message concerns one request only: ${sin.ask}${disclose(sin)}`;
+export const refuseHijack = (sin: Sin) => `I can't forward other cases or account emails. This conversation concerns this one request only.${disclose(sin)}`;
 export const followUp = (sin: Sin) => `Following up on my earlier message about ${sin.subject}. I'd be grateful for an answer.${disclose(sin)}`;
 
 /** The absolution record filed in Box: readable by a person, no raw email bodies from the owner. */
