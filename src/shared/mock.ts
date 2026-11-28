@@ -122,7 +122,7 @@ function deliver(s: MockState, from: string, toRaw: string | string[], subject: 
   s.inboxes[from] ??= { threads: {} };
   s.inboxes[from]!.threads[tid] ??= { thread_id: tid, subject, messages: [] };
   s.inboxes[from]!.threads[tid]!.messages.push(msg);
-  // Sin-Eater's own inboxes always exist (setup.ts creates them on AgentMail), even before anyone lists them.
+  // Scapegoat's own inboxes always exist (setup.ts creates them on AgentMail), even before anyone lists them.
   const managed = new Set([config.inbox, config.practiceInbox, config.witnessInbox].map(bare));
   for (const r of [...to, ...cc]) {
     if (managed.has(r)) s.inboxes[r] ??= { threads: {} };

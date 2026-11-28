@@ -22,7 +22,7 @@ function fenced(text: string): string {
   return `${fence}text\n${text.trim()}\n${fence}`;
 }
 
-/** Sin-Eater/<practice|sins>/<YYYY-MM-DD>-sin-<id>, made once per sin and remembered in the ledger's kv. */
+/** Scapegoat/<practice|sins>/<YYYY-MM-DD>-sin-<id>, made once per sin and remembered in the ledger's kv. */
 async function open(sin: Sin): Promise<box.BoxFolder> {
   const kept = kvGet(`casefolder:${sin.id}`);
   if (kept) return JSON.parse(kept) as box.BoxFolder;

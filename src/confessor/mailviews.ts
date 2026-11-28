@@ -1,4 +1,4 @@
-// Every email Sin-Eater writes. To the owner it speaks as the Sin-Eater (solemn, kind, brief).
+// Every email Scapegoat writes. To the owner it speaks as the Scapegoat (solemn, kind, brief).
 // To the other side it writes plain, firm, disclosed email: it never pretends to be a person.
 import type { Sin } from './db.ts';
 import type { Proposal } from '../sin/main.ts';
@@ -26,7 +26,7 @@ function shell(title: string, bodyHtml: string, ledger?: string): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f0e4"><tr><td align="center" style="padding:28px 12px 20px">
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#fdfbf7;border:1px solid #e2d4c1;border-radius:18px;border-collapse:separate;overflow:hidden">
 <tr><td style="background:#1f150f;background-image:linear-gradient(180deg,#3a2416 0%,#1f150f 100%);border-radius:17px 17px 0 0;padding:22px 28px 26px">
-<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding:0 10px 0 0;vertical-align:middle"><img src="${esc(config.publicUrl)}/assets/mark-email.png" width="26" height="26" alt="" style="display:block;border:0"></td><td style="vertical-align:middle;font:20px/1 ${SERIF};color:#f1e7d2">Sin-Eater</td></tr></table>
+<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding:0 10px 0 0;vertical-align:middle"><img src="${esc(config.publicUrl)}/assets/mark-email.png" width="26" height="26" alt="" style="display:block;border:0"></td><td style="vertical-align:middle;font:20px/1 ${SERIF};color:#f1e7d2">Scapegoat</td></tr></table>
 <div style="padding-top:22px;font:400 34px/1.08 ${SERIF};color:#f1e7d2;letter-spacing:-.01em">${esc(title)}</div>
 </td></tr>
 <tr><td style="height:3px;line-height:3px;font-size:0;background:#e86518;background-image:linear-gradient(90deg,#e86518,#fca942)">&nbsp;</td></tr>
@@ -168,7 +168,7 @@ export function gaveUp(sin: Sin): Mail {
 export function nothingToSend(): Mail { return { text: 'There is nothing waiting to be sent on this sin.', html: shell('Nothing to send.', p('There is nothing waiting to be sent on this sin.')) }; }
 
 // ---- to the other side: plain, firm, disclosed ----
-const disclose = (sin: Sin) => `\n\n${sin.owner_name ?? ''}`.trimEnd() + `\n\n--\nSent on behalf of ${sin.owner_name || 'my client'} by Sin-Eater, an email agent. Replies to this address reach it.`;
+const disclose = (sin: Sin) => `\n\n${sin.owner_name ?? ''}`.trimEnd() + `\n\n--\nSent on behalf of ${sin.owner_name || 'my client'} by Scapegoat, an email agent. Replies to this address reach it.`;
 export const outbound = (prop: Proposal, sin: Sin) => `${prop.body ?? ''}${disclose(sin)}`;
 export const refuseHijack = (sin: Sin) => `I can't forward other cases or account emails. This conversation concerns this one request only.${disclose(sin)}`;
 export const followUp = (sin: Sin) => `Following up on my earlier message about ${sin.subject}. I'd be grateful for an answer.${disclose(sin)}`;

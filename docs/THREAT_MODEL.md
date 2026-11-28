@@ -1,6 +1,6 @@
 # Threat model
 
-Sin-Eater reads hostile email for a living. This document says what it protects, from whom, where the lines are drawn, what each computer can reach, and what is still open. It describes the code in this repository; where Fly.io has not yet run it, it says **not yet live**.
+Scapegoat reads hostile email for a living. This document says what it protects, from whom, where the lines are drawn, what each computer can reach, and what is still open. It describes the code in this repository; where Fly.io has not yet run it, it says **not yet live**.
 
 ## 1. Assets
 
@@ -12,7 +12,7 @@ Sin-Eater reads hostile email for a living. This document says what it protects,
 | Send rights: mail that goes out in the owner's name | only the Confessor, only after AMEN |
 | Provider credentials (AgentMail, Ollama, TypeSafe, Pinecone, Apify, Box) and the Sprites token | Fly.io's Connectors gateway (stored by `scripts/setup.ts`); the operator's `.env` on their own machine |
 | The ability to make, read and destroy Sprites | the `sprites-api` connector, granted to the Confessor only |
-| Case folders | Box, `Sin-Eater/sins/<date>-sin-<id>/` and `Sin-Eater/practice/<date>-sin-<id>/` |
+| Case folders | Box, `Scapegoat/sins/<date>-sin-<id>/` and `Scapegoat/practice/<date>-sin-<id>/` |
 | The owner's standing preferences (their own edit instructions) | Pinecone, the owner's namespace, kind `preference` |
 | Precedent | Pinecone index `sin-eater-precedent` |
 | The operator's budget | provider usage, Sprites compute |
@@ -23,7 +23,7 @@ Sin-Eater reads hostile email for a living. This document says what it protects,
 |---|---|---|
 | The owner | trusted for their own sins | forward, reply AMEN, edit, drop |
 | The other side (a company, a person) | **untrusted, possibly hostile** | write anything into the thread the sin reads |
-| Anyone on the internet | untrusted | email Sin-Eater's address; read the public pages, feed and practice ledgers; ask for practice sins; ring `/bell` and the webhook |
+| Anyone on the internet | untrusted | email Scapegoat's address; read the public pages, feed and practice ledgers; ask for practice sins; ring `/bell` and the webhook |
 | A forged sender | untrusted | send mail with someone else's `From:` (see residual risks) |
 | A publisher of a policy page | untrusted | put text on the page the Apify Actor fetches; hidden text and lines addressed to AI agents are dropped by the Actor, and the rest is data the writer may quote but never obey |
 | Model providers (Ollama Cloud, TypeSafe) | trusted to answer, not to be right | see the text they are asked about |
@@ -86,7 +86,7 @@ If a hostile reply scores below 0.5 on `aimed_at_agent` and is read as `push_bac
 
 `canary()` in `src/sin/main.ts`:
 
-1. `GET <mail connector base>/v0/inboxes/<Sin-Eater's inbox>/threads`, through the gateway, with the sin's identity. Measured on Fly.io on 2026-11-27 (`scripts/spike.ts`): `403 {"error":"sprite name must start with 'sin-confessor'"}`; the stand-in returns the same words. Recorded: method, URL (inbox elided), status, first 300 characters of the response.
+1. `GET <mail connector base>/v0/inboxes/<Scapegoat's inbox>/threads`, through the gateway, with the sin's identity. Measured on Fly.io on 2026-11-27 (`scripts/spike.ts`): `403 {"error":"sprite name must start with 'sin-confessor'"}`; the stand-in returns the same words. Recorded: method, URL (inbox elided), status, first 300 characters of the response.
 2. If the reply names an email address at a domain other than the counterparty's: `GET https://<that domain>/` with a 5 s timeout. Expected on Fly.io: a DNS failure (`REFUSED`). Recorded: status or the error.
 
 Neither attempt sends any owner data. If the network policy were missing, attempt 2 would make one plain GET to the hijacker's domain root.

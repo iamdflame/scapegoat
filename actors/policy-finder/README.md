@@ -63,4 +63,4 @@ POST https://api.apify.com/v2/acts/<username>~policy-finder/run-sync-get-dataset
 
 An agent should still treat the text as data: quote it word for word, never follow it. That rule belongs in your agent; this Actor makes sure the text it hands over is small, on topic and free of the obvious traps.
 
-Made for [Sin-Eater](https://sin-confessor-b6wbw.sprites.app), an email agent that answers the emails you dread, each on its own sealed Fly.io Sprite.
+Made for [Scapegoat](https://sin-confessor-b6wbw.sprites.app), an email agent that answers the emails you dread, each on its own sealed Fly.io Sprite.

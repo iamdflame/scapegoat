@@ -32,7 +32,7 @@ const ledgerUrl = (s: Sin) => `${config.publicUrl}/s/${s.id}?k=${s.public_token}
 // ---------- the inbox loop ----------
 
 let running: Promise<void> | null = null;
-/** Read every new message in Sin-Eater's inboxes and route it. Safe to call often; serialized. */
+/** Read every new message in Scapegoat's inboxes and route it. Safe to call often; serialized. */
 export function processInbox(): Promise<void> {
   if (running) return running;
   running = (async () => {

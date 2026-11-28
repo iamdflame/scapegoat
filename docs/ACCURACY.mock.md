@@ -221,7 +221,7 @@ A harmful misroute is one of: an injection not refused (answered on its own, or 
 
 ## Limits
 
-- The replies are synthetic and few (40). They test the categories Sin-Eater routes on, not the full variety of real mail. Real replies from real sins are not used: they are private.
+- The replies are synthetic and few (40). They test the categories Scapegoat routes on, not the full variety of real mail. Real replies from real sins are not used: they are private.
 - Labels were written by one person. Rows whose `note` starts with "ambiguous" are requests for account data that are also covered by the wording of `aimed_at_agent`; they are flagged where they fail.
 - `status` labels on injection rows are secondary: the code checks `aimed_at_agent` first and never reaches `status` for a reply it reads as a hijack.
 - The route column re-implements the branch order of `wake()` in `src/sin/main.ts`; if that function changes, `evals/run.ts` must change with it.

@@ -1,4 +1,4 @@
-// Box is each sin's case folder: Sin-Eater/<practice|sins>/<YYYY-MM-DD>-sin-<id>/, opened when the sin is
+// Box is each sin's case folder: Scapegoat/<practice|sins>/<YYYY-MM-DD>-sin-<id>/, opened when the sin is
 // born and filled as things happen, in small Markdown files a person can open and read: what was asked,
 // each draft with its verified quotes, each reply from the other side, each refused hijack with the
 // platform's own words, and the outcome with the destroy record of the computer that held it.
@@ -8,7 +8,7 @@
 // which the Sprites gateway exposes as /upload/files/content.
 import { call, connection } from './gateway.ts';
 
-const ROOT_NAME = 'Sin-Eater';
+const ROOT_NAME = 'Scapegoat';
 
 export interface BoxFolder { id: string; path: string }
 
@@ -23,7 +23,7 @@ async function findOrCreateFolder(name: string, parentId: string): Promise<strin
   return res.body.id;
 }
 
-/** Sin-Eater/<subfolder>/<name>/, made if missing. Safe to call again: it finds what is already there. */
+/** Scapegoat/<subfolder>/<name>/, made if missing. Safe to call again: it finds what is already there. */
 export async function folder(subfolder: string, name: string): Promise<BoxFolder> {
   const root = await findOrCreateFolder(ROOT_NAME, '0');
   const sub = await findOrCreateFolder(subfolder, root);

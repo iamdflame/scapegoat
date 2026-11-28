@@ -1,4 +1,4 @@
-// The judge command: checks Sin-Eater's claims against a running Confessor, with no keys and no account.
+// The judge command: checks Scapegoat's claims against a running Confessor, with no keys and no account.
 //
 //   npm run judge -- [base-url] [--seed] [--sin <id>]
 //
@@ -52,7 +52,7 @@ async function post<T>(path: string, json?: unknown): Promise<{ status: number; 
 
 // ---------- --seed: one watched practice sin, on any Confessor (live or local) ----------
 // POST /watch starts the same arc anyone can watch from the first screen: Overbook Air denies the witness
-// (a third inbox Sin-Eater runs) a refund, the witness forwards it and says AMEN, and the arc plays out with
+// (a third inbox Scapegoat runs) a refund, the witness forwards it and says AMEN, and the arc plays out with
 // real mail, a real Sprite and the real gateway. This only follows it, then checks that sin.
 
 async function seed(): Promise<string> {
@@ -77,7 +77,7 @@ async function seed(): Promise<string> {
 function idx(evs: LedgerEvent[], type: string) { return evs.findIndex(e => e.type === type); }
 
 async function main() {
-  console.log(`Sin-Eater judge: checking ${base}\n`);
+  console.log(`Scapegoat judge: checking ${base}\n`);
   const seeded = flag('--seed') ? await seed() : undefined;
 
   const health = await get<{ healthy: boolean; lastInboxSweepMinutesAgo: number | null; uptimeS: number }>('/health');

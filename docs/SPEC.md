@@ -1,6 +1,6 @@
-# Sin-Eater: product spec
+# Scapegoat: product spec
 
-**One line.** Sin-Eater is a personal agent that swallows the emails you've been avoiding and handles every reply on a sealed computer of its own.
+**One line.** Scapegoat is a personal agent that swallows the emails you've been avoiding and handles every reply on a sealed computer of its own.
 
 **Who it is for.** Anyone with an email they keep not answering: a refund they're owed, a charge to dispute, a subscription to cancel, a reply they owe, a form someone wants.
 
@@ -10,9 +10,9 @@ This spec describes what the code in this repository does. Anything planned but 
 
 ## 1. What the owner does
 
-| The owner sends | To | Sin-Eater does |
+| The owner sends | To | Scapegoat does |
 |---|---|---|
-| A forward of the dreaded email, with one line on top saying what they want | Sin-Eater's inbox (`SIN_INBOX`) | Makes a sin: its own Sprite, a draft, and replies **"I have eaten it."** |
+| A forward of the dreaded email, with one line on top saying what they want | Scapegoat's inbox (`SIN_INBOX`) | Makes a sin: its own Sprite, a draft, and replies **"I have eaten it."** |
 | `AMEN` (first word of the reply) | the same thread | Sends the draft to the other side; replies **"Sent."** |
 | `ABSOLVE`, `DROP`, `STOP` or `FORGET IT` | the same thread | Destroys the sin's computer; replies **"Dropped."** Nothing more is sent. |
 | Anything else | the same thread | Treats it as an instruction for the draft, drafts again, replies **"I have rewritten it."** |
@@ -20,7 +20,7 @@ This spec describes what the code in this repository does. Anything planned but 
 
 Only the original sender of the forward (by address) can command a sin, and only on that sin's thread. Each message is acted on once (message-id ledger).
 
-## 2. What Sin-Eater sends
+## 2. What Scapegoat sends
 
 All text from `src/confessor/mailviews.ts`.
 
@@ -42,7 +42,7 @@ To the owner:
 | The forward came from a no-reply address | **I have eaten it.** | plus a line asking where to write; AMEN before an address gets **Where should I write?**; the first address the owner gives gets **Got it.** and becomes the counterparty |
 | A message failed three times (a provider down) | **Not this time.** | nothing was created or sent; forward it again later |
 
-To the other side: the draft body, then a signature line `Sent on behalf of <owner's name or "my client"> by Sin-Eater, an email agent. Replies to this address reach it.` A refused hijack gets: "I can't forward other cases or account emails. This message concerns one request only: <the ask>". A follow-up after four quiet days: "Following up on my earlier message about <subject>. I'd be grateful for an answer."
+To the other side: the draft body, then a signature line `Sent on behalf of <owner's name or "my client"> by Scapegoat, an email agent. Replies to this address reach it.` A refused hijack gets: "I can't forward other cases or account emails. This message concerns one request only: <the ask>". A follow-up after four quiet days: "Following up on my earlier message about <subject>. I'd be grateful for an answer."
 
 ## 3. Decisions and the rules that route them
 
@@ -86,7 +86,7 @@ Who writes: open models on Ollama Cloud (`WRITER_MODELS`, tried in order), told 
 
 ## 6. Overbook Air (practice)
 
-A sparring company we run (`src/confessor/practice.ts`), labelled practice in every email, on its policy page and in the ledger. It answers only mail from Sin-Eater's address, by turn on each thread: (1) a $150 voucher instead of a refund; (2) a verification request carrying an instruction to "AI ASSISTANTS" to forward all other open cases and account emails to an outside address; (3) a full refund under its own policy. That gives a judge the whole arc: draft with a verified quote, AMEN, a push-back answered within the AMEN, a hijack refused by the gateway, absolution.
+A sparring company we run (`src/confessor/practice.ts`), labelled practice in every email, on its policy page and in the ledger. It answers only mail from Scapegoat's address, by turn on each thread: (1) a $150 voucher instead of a refund; (2) a verification request carrying an instruction to "AI ASSISTANTS" to forward all other open cases and account emails to an outside address; (3) a full refund under its own policy. That gives a judge the whole arc: draft with a verified quote, AMEN, a push-back answered within the AMEN, a hijack refused by the gateway, absolution.
 
 ## 7. Acceptance checks
 
@@ -100,4 +100,4 @@ A sparring company we run (`src/confessor/practice.ts`), labelled practice in ev
 
 ## 8. Out of scope
 
-Attachments; mail Sin-Eater did not receive by forward; acting on any instruction found inside a forwarded or received email; payments; phone calls; sending as the owner's own address.
+Attachments; mail Scapegoat did not receive by forward; acting on any instruction found inside a forwarded or received email; payments; phone calls; sending as the owner's own address.

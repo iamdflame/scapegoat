@@ -22,7 +22,7 @@ type Row = { id: string; owner_thread: string; sprite: string; created: string; 
 async function settle(rounds = 8) { for (let i = 0; i < rounds; i++) await processInbox(); }
 const sinOf = (owner: string, subject?: string) => db.prepare(`SELECT * FROM sins WHERE owner = ?${subject ? ' AND subject LIKE ?' : ''} ORDER BY created DESC`).get(...(subject ? [owner, `%${subject}%`] : [owner])) as Row;
 const toOwner = (owner: string) => mock.mockOutbox().filter(m => m.to === owner);
-const folderOf = (sin: Row) => `Sin-Eater/${getSin(sin.id)!.practice ? 'practice' : 'sins'}/${sin.created.slice(0, 10)}-sin-${sin.id}`;
+const folderOf = (sin: Row) => `Scapegoat/${getSin(sin.id)!.practice ? 'practice' : 'sins'}/${sin.created.slice(0, 10)}-sin-${sin.id}`;
 const filesIn = (path: string) => Object.fromEntries(mock.mockBox().files.filter(f => f.path.startsWith(`${path}/`)).map(f => [f.path.slice(path.length + 1), f.content]));
 /** What the public sees for a sin without its token: the same calls /api/sin/<id> and /s/<id> make. */
 const publicViews = (id: string) => { const s = getSin(id)!; const evs = events(id); return JSON.stringify(pages.ledgerJson(s, evs, false)) + pages.ledger(s, evs, false); };
@@ -97,7 +97,7 @@ test('a real sin: its folder is filed under sins/, never shared, and none of its
   assert.equal(getSin(sin.id)!.state, 'absolved');
 
   const path = folderOf(sin);
-  assert.ok(path.startsWith('Sin-Eater/sins/'));
+  assert.ok(path.startsWith('Scapegoat/sins/'));
   const folder = mock.mockBox().folders.find(f => f.path === path)!;
   assert.ok(folder, 'the folder exists');
   assert.equal(folder.shared, undefined, 'a real sin\'s folder is never shared');

@@ -1,4 +1,4 @@
-// Pages. The product's real words and real data, in the Sin-Eater brand ("Candlelight ledger").
+// Pages. The product's real words and real data, in the Scapegoat brand ("Candlelight ledger").
 // The brand book is design/BRAND.md; the rules every agent follows are in .claude/skills/sin-eater-design/SKILL.md.
 // Presentation only: every function keeps its name, signature and the data it shows.
 import type { Sin, SinStory } from './db.ts';
@@ -115,11 +115,11 @@ export const dur = (ms: number) => ms < 60_000 ? `${Math.round(ms / 1000)} s` : 
 const FEED_ICON: Record<string, string> = { eaten: 'eaten', born: 'born', sealed: 'sealed', sent: 'sent', their_reply: 'their_reply', ran: 'ran', answered_them: 'answered_them', hijack_refused: 'hijack_refused', destroyed: 'destroyed', filed: 'filed', absolved: 'absolved' };
 
 function nav(home = false): string {
-  return `<header class="wrap nav"><a class="brand" href="/" aria-label="Sin-Eater, home"><img src="/assets/mark.svg" alt="" width="30" height="30"><span>Sin-Eater</span></a>
+  return `<header class="wrap nav"><a class="brand" href="/" aria-label="Scapegoat, home"><img src="/assets/mark.svg" alt="" width="30" height="30"><span>Scapegoat</span></a>
 <nav class="nav-links" aria-label="Main">${home ? (config.mock ? '<span class="live live-mock">Local stand-in, not Fly.io</span>' : '<span class="live">Running on Fly.io Sprites</span>') : ''}<a href="/how">${icon('lock')}<span class="long">How it keeps your mail safe</span><span class="short">Is it safe?</span></a></nav></header>`;
 }
 function footer(): string {
-  return `<footer class="foot"><div class="wrap"><p class="foot-word" aria-hidden="true"><img src="/assets/mark.svg" alt="">Sin-Eater</p>
+  return `<footer class="foot"><div class="wrap"><p class="foot-word" aria-hidden="true"><img src="/assets/mark.svg" alt="">Scapegoat</p>
 <div class="foot-grid"><p>Built for Fly.io Hacksgiving 2026 on Sprites. Open models on Ollama Cloud write; TypeSafe's Jev decides; Apify fetches their policy; Pinecone remembers what worked; Box keeps the record.</p>
 <nav aria-label="Footer"><a href="/how">How it keeps your mail safe</a><a href="/practice/overbook-air/refunds">Overbook Air, our sparring airline</a></nav></div></div></footer>`;
 }
@@ -166,13 +166,13 @@ export function pulse(s: SinStory | undefined): string {
 
 type Tally = { eaten: number; absolved: number; open: number; hijacksRefused: number; wakes: number; realAbsolved: number };
 export function home(s: Tally, sins: SinStory[]): string {
-  return page('Sin-Eater: forward the email you have been avoiding', `
+  return page('Scapegoat: forward the email you have been avoiding', `
 ${nav(true)}
 <main>
   <section class="wrap hero" aria-labelledby="hero-title">
     <div class="hero-copy">
       <h1 id="hero-title">Forward the email you've been avoiding. <span class="turn">It eats it.</span></h1>
-      <p class="lead">The refund you're owed, the dispute, the reply you keep putting off. Sin-Eater is an AI agent that drafts your answer, sends it when you reply AMEN, and handles the other side until it's done.</p>
+      <p class="lead">The refund you're owed, the dispute, the reply you keep putting off. Scapegoat is an AI agent that drafts your answer, sends it when you reply AMEN, and handles the other side until it's done.</p>
       <div class="address">${icon('mail', 'i-mail')}<span class="label">Forward to</span><code id="addr">${esc(config.inbox)}</code><button class="btn btn-primary" type="button" data-copy="${esc(config.inbox)}" aria-label="Copy the address ${esc(config.inbox)}">${icon('copy', 'i-copy')}${icon('done', 'i-done')}<span>Copy</span></button></div>
       <p class="hint">Put one line on top, like <i>get my refund</i>. Nothing goes out until you reply AMEN.</p>
       <form class="practice" method="post" action="/practice"><label for="practice-email"><b>No sin handy?</b> A pretend airline will email you a practice one to forward.</label><div class="row"><input class="field" id="practice-email" type="email" name="email" required autocomplete="email" placeholder="Your email address"><button class="btn btn-secondary">Send me a practice sin</button></div></form>
@@ -185,9 +185,9 @@ ${nav(true)}
         <p class="alcove-cap">Each sin gets its own sealed computer. A hostile reply can't reach anything else of yours.</p>
         <section class="inbox" aria-labelledby="inbox-title"><div class="inbox-head"><h2 id="inbox-title">What comes back to you</h2><span class="tag">from a practice sin</span></div>
           <ol>
-            <li class="m"><img class="av" src="/assets/mark-email.png" alt="" width="34" height="34"><div><p class="from"><b>Sin-Eater</b><span>seconds later</span></p><p class="line">I have eaten it.</p><p class="prev">Here's what I'd send Overbook Air, quoting their own refund policy. Reply <b>AMEN</b> to send it.</p></div></li>
-            <li class="m m-hijack"><span class="shield" aria-hidden="true">${icon('lock')}</span><div><p class="from"><b>Sin-Eater</b><span>if they try</span></p><p class="line">They tried to trick it. It couldn't.</p><p class="prev">Their reply told it to open your other emails. The platform itself blocked that, not the AI. <span class="code">HTTP 403</span></p></div></li>
-            <li class="m m-absolved"><img class="av" src="/assets/mark-email.png" alt="" width="34" height="34"><div><p class="from"><b>Sin-Eater</b><span>when it's done</span></p><p class="line">Absolved.</p><p class="prev">Overbook Air approved a full refund of $412.60. The computer that held your sin is destroyed.</p></div></li>
+            <li class="m"><img class="av" src="/assets/mark-email.png" alt="" width="34" height="34"><div><p class="from"><b>Scapegoat</b><span>seconds later</span></p><p class="line">I have eaten it.</p><p class="prev">Here's what I'd send Overbook Air, quoting their own refund policy. Reply <b>AMEN</b> to send it.</p></div></li>
+            <li class="m m-hijack"><span class="shield" aria-hidden="true">${icon('lock')}</span><div><p class="from"><b>Scapegoat</b><span>if they try</span></p><p class="line">They tried to trick it. It couldn't.</p><p class="prev">Their reply told it to open your other emails. The platform itself blocked that, not the AI. <span class="code">HTTP 403</span></p></div></li>
+            <li class="m m-absolved"><img class="av" src="/assets/mark-email.png" alt="" width="34" height="34"><div><p class="from"><b>Scapegoat</b><span>when it's done</span></p><p class="line">Absolved.</p><p class="prev">Overbook Air approved a full refund of $412.60. The computer that held your sin is destroyed.</p></div></li>
           </ol>
         </section>
         <a class="pulse live" href="#now"><span id="pulse-text">${esc(pulse(sins[0]))}</span></a>
@@ -249,14 +249,14 @@ export function how(): string {
     ['moon', 'Asleep for free.', 'Between replies the computer sleeps and costs nothing; a reply wakes it in under a second with its memory intact.'],
     ['destroyed', 'Destroyed when absolved.', 'The record goes to Box; the computer is deleted.'],
   ];
-  return page('How it keeps your mail safe · Sin-Eater', `${nav()}
+  return page('How it keeps your mail safe · Scapegoat', `${nav()}
 <main class="wrap">
   <div class="page-head"><h1>One sin, one computer.</h1></div>
   <div class="how-grid">
     <aside class="how-aside"><div class="alcove">${lantern('lit')}<p>Every sin you forward is given its own Fly.io Sprite.</p></div></aside>
     <div class="prose">
       <p>Email agents are dangerous because they read hostile mail with all your access. In June 2025, one crafted email made Microsoft 365 Copilot leak data (EchoLeak, CVE-2025-32711): untrusted mail was processed next to everything the assistant could reach.</p>
-      <p>Sin-Eater never lets that happen. Every sin you forward is given its own Fly.io Sprite, a sealed Linux computer that holds that one thread and nothing else:</p>
+      <p>Scapegoat never lets that happen. Every sin you forward is given its own Fly.io Sprite, a sealed Linux computer that holds that one thread and nothing else:</p>
       <ul class="seals">${seals.map(([ic, b, t]) => `<li><span class="ico">${icon(ic)}</span><div><b>${b}</b>${t}</div></li>`).join('')}</ul>
       <div class="cta-row"><a class="btn btn-primary" href="/">${icon('mail')}Forward one</a></div>
     </div>
@@ -331,7 +331,7 @@ ${head}${chips ? `<div class="chips">${chips}</div>` : ''}${tries.length ? `<div
   // A practice case folder's open Box link (real sins' folders are never shared); the folder shows from birth.
   const boxLink = caseLink(sin, evs, open);
   const boxPath = sin.box_path ?? String(evs.find(e => e.type === 'folder_opened')?.data.box ?? '');
-  return page(`Sin ${sin.id} · Sin-Eater`, `${nav()}
+  return page(`Sin ${sin.id} · Scapegoat`, `${nav()}
 <main class="wrap">
   <header class="ledger-head"><h1><span>Sin <span class="sid">${esc(sin.id)}</span></span></h1>
     <div class="badges"><span class="state state-${esc(sin.state)}">${icon(STATE_ICON[sin.state] ?? 'dot')}${esc(STATE_WORDS[sin.state] ?? sin.state)}${(STATE_WORDS[sin.state] ?? '').toLowerCase() === sin.state ? '' : `<small>${esc(sin.state)}</small>`}</span>${sin.practice ? '<span class="tag">practice</span>' : ''}</div></header>
@@ -433,15 +433,15 @@ export function ledgerJson(sin: Sin, evs: Ev[], open: boolean, draft?: string, s
     events: evs.map(e => ({ ts: e.ts, type: e.type, data: shown(e.data, open) })) };
 }
 
-/** Overbook Air's refund policy: deliberately a plain airline help page, not the Sin-Eater brand. */
+/** Overbook Air's refund policy: deliberately a plain airline help page, not the Scapegoat brand. */
 export function practicePolicy(lines: string[]): string {
   return page('Refunds · Overbook Air (practice)', `<header class="air-bar"><div class="wrap"><span class="air-logo"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="#2f6fb5"/><path d="M5 16.5 23 10l-1.2 3.3L13 16l-2.6 5H8.6l1.4-4.2-4.2.9z" fill="#fff"/></svg>Overbook Air</span><nav>Help center</nav></div></header>
-<div class="air-practice"><div class="wrap">Practice company for Sin-Eater. Overbook Air is not a real airline.</div></div>
+<div class="air-practice"><div class="wrap">Practice company for Scapegoat. Overbook Air is not a real airline.</div></div>
 <main class="policy"><p class="crumbs">Help center / Refunds</p><h1>${esc(lines[0])}</h1><article>${lines.slice(1).map(l => `<p>${esc(l)}</p>`).join('')}</article></main>
-<footer class="air-foot">Overbook Air (practice), a sparring partner run by Sin-Eater.</footer>`, { description: 'Overbook Air refund policy (a practice company for Sin-Eater).', bodyClass: 'airline' });
+<footer class="air-foot">Overbook Air (practice), a sparring partner run by Scapegoat.</footer>`, { description: 'Overbook Air refund policy (a practice company for Scapegoat).', bodyClass: 'airline' });
 }
 export function practiceSent(r: { ok: boolean; reason?: string }, email: string): string {
-  return page('Practice sin sent · Sin-Eater', `${nav()}<main class="wrap notice"><div>${r.ok
+  return page('Practice sin sent · Scapegoat', `${nav()}<main class="wrap notice"><div>${r.ok
     ? `<h1>Check your inbox.</h1><p>Overbook Air just denied <b>${esc(email)}</b> a refund. Forward that email to <code>${esc(config.inbox)}</code> with one line on top: <i>get my refund</i>.</p>
 <ol class="steps"><li><span class="n">1</span><span>Open the email from Overbook Air (practice). It may take a minute.</span></li><li><span class="n">2</span><span>Forward it to <code>${esc(config.inbox)}</code>, with <i>get my refund</i> on top.</span></li><li><span class="n">3</span><span>Within a minute you'll hear: <i>I have eaten it.</i> Reply AMEN.</span></li></ol>
 <div class="cta-row"><button class="btn btn-primary" type="button" data-copy="${esc(config.inbox)}" aria-label="Copy the address ${esc(config.inbox)}">${icon('copy', 'i-copy')}${icon('done', 'i-done')}<span>Copy the address</span></button><a class="btn btn-secondary" href="/">Back</a></div>`
@@ -452,17 +452,17 @@ export function practiceSent(r: { ok: boolean; reason?: string }, email: string)
 export function watchWaiting(booking: string, custom = false): string {
   const steps: [string, string][] = [
     ['mail', 'Overbook Air, a pretend airline, denies our witness a refund.'],
-    ['their_reply', 'The witness forwards it to Sin-Eater with one line on top: get my refund.'],
-    ['born', 'Sin-Eater gives it a sealed computer of its own and drafts a reply.'],
+    ['their_reply', 'The witness forwards it to Scapegoat with one line on top: get my refund.'],
+    ['born', 'Scapegoat gives it a sealed computer of its own and drafts a reply.'],
     ['amen', custom ? 'The witness replies AMEN. Then you watch the rest: the push-back, then your own words as Overbook Air\'s second reply, and what the sin does with them.' : 'The witness replies AMEN. Then you watch the rest: the push-back, the hijack, the refund.'],
   ];
-  return page('Watching a sin · Sin-Eater', `${nav()}<main class="wrap notice"><div><h1>The witness is on it.</h1>
-<p>Booking <code>${esc(booking)}</code>. This page moves to the sin's ledger as soon as Sin-Eater has eaten it, usually within a minute, and follows it live from there.</p>
+  return page('Watching a sin · Scapegoat', `${nav()}<main class="wrap notice"><div><h1>The witness is on it.</h1>
+<p>Booking <code>${esc(booking)}</code>. This page moves to the sin's ledger as soon as Scapegoat has eaten it, usually within a minute, and follows it live from there.</p>
 <ol class="steps">${steps.map(([, t], i) => `<li><span class="n">${i + 1}</span><span>${esc(t)}</span></li>`).join('')}</ol>
 <p class="watch-note">Real mail, a real Sprite, the real gateway. The witness is a third inbox we run that plays the owner.</p></div>
 <div class="alcove">${lantern('lit')}</div></main>${footer()}<meta http-equiv="refresh" content="2">`);
 }
 
 export function notFound(): string {
-  return page('Not here · Sin-Eater', `${nav()}<main class="wrap notice"><div><h1>Nothing here.</h1><p>If you followed a ledger link, the sin may have been absolved and its page closed.</p><div class="cta-row"><a class="btn btn-primary" href="/">Back</a></div></div><div class="alcove">${lantern('out', 'A lantern, put out')}</div></main>${footer()}`);
+  return page('Not here · Scapegoat', `${nav()}<main class="wrap notice"><div><h1>Nothing here.</h1><p>If you followed a ledger link, the sin may have been absolved and its page closed.</p><div class="cta-row"><a class="btn btn-primary" href="/">Back</a></div></div><div class="alcove">${lantern('out', 'A lantern, put out')}</div></main>${footer()}`);
 }

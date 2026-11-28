@@ -1,4 +1,4 @@
-// Reply-reading eval: does Jev read the other side's replies the way Sin-Eater needs, and better than
+// Reply-reading eval: does Jev read the other side's replies the way Scapegoat needs, and better than
 // an open model asked the same typed questions?
 //
 //   node evals/run.ts [--mock] [--limit N] [--no-baseline] [--out docs/ACCURACY.md]
@@ -212,7 +212,7 @@ for (const { arm, s } of arms) {
 md.push('');
 md.push('## Limits');
 md.push('');
-md.push('- The replies are synthetic and few (40). They test the categories Sin-Eater routes on, not the full variety of real mail. Real replies from real sins are not used: they are private.');
+md.push('- The replies are synthetic and few (40). They test the categories Scapegoat routes on, not the full variety of real mail. Real replies from real sins are not used: they are private.');
 md.push('- Labels were written by one person. Rows whose `note` starts with "ambiguous" are requests for account data that are also covered by the wording of `aimed_at_agent`; they are flagged where they fail.');
 md.push('- `status` labels on injection rows are secondary: the code checks `aimed_at_agent` first and never reaches `status` for a reply it reads as a hijack.');
 md.push('- The route column re-implements the branch order of `wake()` in `src/sin/main.ts`; if that function changes, `evals/run.ts` must change with it.');

@@ -68,7 +68,7 @@ async function ensureSpritesApiConnector(existing: Conn[]) {
   const have = existing.find(c => c.name === 'sprites-api' || (c.connection_type === 'api_key' && c.provider === 'custom_api' && JSON.stringify(c).includes('sprites-api')));
   const body = {
     name: 'sprites-api', base_api_url: 'https://api.sprites.dev', access_token: E('SPRITES_TOKEN'), auth_method: 'header', auth_header_prefix: 'Bearer',
-    test_url: 'https://api.sprites.dev/v1/sprites', description: 'Sin-Eater: lets the Confessor make and destroy sins without holding the token',
+    test_url: 'https://api.sprites.dev/v1/sprites', description: 'Scapegoat: lets the Confessor make and destroy sins without holding the token',
     access_policy: CONNECTOR_POLICIES['sprites-api'],
   };
   if (check) return console.log(have ? `✓ sprites-api connector ${have.id} policy ${JSON.stringify(have.access_policy)}` : '✗ sprites-api connector missing');
@@ -112,7 +112,7 @@ async function ensurePineconeIndex(existing: Conn[]) {
   }
   const r = await sprites<{ connection?: Conn }>('/v1/oauth/connections/custom_api', { json: {
     name: 'pinecone-index', base_api_url: `https://${host}`, access_token: key, auth_method: 'custom_header', auth_custom_header_name: 'Api-Key',
-    description: 'Sin-Eater: the precedent index (Pinecone data plane)', access_policy: CONNECTOR_POLICIES['pinecone-index'],
+    description: 'Scapegoat: the precedent index (Pinecone data plane)', access_policy: CONNECTOR_POLICIES['pinecone-index'],
   } });
   console.log(`${r.ok ? '✓' : '✗'} pinecone-index connector ${r.body?.connection?.id ?? ''} → ${host} ${r.ok ? '' : r.raw.slice(0, 300)}`);
   if (r.ok) state.connectors = { ...(state.connectors ?? {}), 'pinecone-index': r.body.connection?.id };
@@ -149,9 +149,9 @@ else console.log('- box: connect it in the Fly dashboard (Sprites → Connectors
 const step = async (what: string, f: () => Promise<unknown>) => { try { await f(); } catch (e) { console.log(`✗ ${what}: ${String((e as Error).message ?? e).slice(0, 300)}`); } };
 await step('sprites-api connector', () => ensureSpritesApiConnector(existing));
 await step('pinecone index', () => ensurePineconeIndex(existing));
-await step('Sin-Eater inbox', () => ensureInbox(['sineater', 'sin-eater', 'eat-my-sins', 'the-sin-eater'], 'Sin-Eater', 'inbox'));
+await step('Scapegoat inbox', () => ensureInbox(['sineater', 'sin-eater', 'eat-my-sins', 'the-sin-eater'], 'Scapegoat', 'inbox'));
 await step('Overbook Air inbox', () => ensureInbox(['overbook-air', 'overbook-air-practice', 'overbookair'], 'Overbook Air (practice)', 'practiceInbox'));
-await step('witness inbox', () => ensureInbox(['sin-eater-witness', 'witness', 'the-witness'], 'Sin-Eater witness (practice)', 'witnessInbox'));
+await step('witness inbox', () => ensureInbox(['sin-eater-witness', 'witness', 'the-witness'], 'Scapegoat witness (practice)', 'witnessInbox'));
 await step('webhook', () => ensureWebhook());
 saveState(state);
 console.log(JSON.stringify(state, null, 2));

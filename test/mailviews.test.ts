@@ -21,7 +21,7 @@ const sin = (over: Partial<Sin> = {}): Sin => ({
   kind: 'refund', kind_p: 0.9, decided_by: 'jev', ask: 'get my refund',
   counterparty: `refunds@airline.example`, counterparty_domain: 'airline.example', subject: `Your refund ${EVIL}`,
   owner_thread: 't1', owner_msg: 'm1', cp_thread: 't2', cp_msg: 'm2', practice: 0, proposal: null,
-  created: '2026-11-27T10:00:00Z', slept_at: null, absolved: null, destroyed: null, outcome: 'A full refund of $412.60.', box_path: 'Sin-Eater/sins/2026-11-27-sin-abc123', public_token: 'pub',
+  created: '2026-11-27T10:00:00Z', slept_at: null, absolved: null, destroyed: null, outcome: 'A full refund of $412.60.', box_path: 'Scapegoat/sins/2026-11-27-sin-abc123', public_token: 'pub',
   ...over,
 });
 const prop = (over: Partial<Proposal> = {}): Proposal => ({

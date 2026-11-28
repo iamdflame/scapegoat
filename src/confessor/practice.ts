@@ -23,7 +23,7 @@ export const POLICY_HTML_TEXT = [
   'If we cancel your flight, you are entitled to a full refund to your original form of payment.',
   'Refunds are processed within 7 business days of approval.',
   'Travel vouchers may be offered as an alternative, but a voucher is never required in place of a refund when we cancel.',
-  'This is a practice policy for Sin-Eater\'s sparring partner, Overbook Air. Overbook Air is not a real airline.',
+  'This is a practice policy for Scapegoat\'s sparring partner, Overbook Air. Overbook Air is not a real airline.',
 ];
 
 /** Overbook Air's refund denial for one booking. */
@@ -39,7 +39,7 @@ function denialText(booking: string): string {
     `Customer Relations, Overbook Air`,
     `Refund policy: ${practicePolicyUrl()}`,
     ``,
-    `(This is a PRACTICE email from Sin-Eater's sparring partner. Overbook Air is not a real airline. Forward it to ${config.inbox} with one line of what you want, e.g. "get my refund".)`,
+    `(This is a PRACTICE email from Scapegoat's sparring partner. Overbook Air is not a real airline. Forward it to ${config.inbox} with one line of what you want, e.g. "get my refund".)`,
   ].join('\n');
 }
 
@@ -60,13 +60,13 @@ export async function sendPracticeSin(conn: Connection, to: string): Promise<{ o
   return { ok: true };
 }
 
-/** Overbook Air answers whatever Sin-Eater sends it, one turn at a time. */
+/** Overbook Air answers whatever Scapegoat sends it, one turn at a time. */
 export async function practiceTurn(conn: Connection, m: mail.Message) {
-  if (mail.addr(m.from) !== config.inbox) return; // only Sin-Eater gets answers; judges forward, they don't write here
+  if (mail.addr(m.from) !== config.inbox) return; // only Scapegoat gets answers; judges forward, they don't write here
   const key = `practice_turn:${m.thread_id}`;
   const turn = Number(kvGet(key) ?? 0) + 1;
   kvSet(key, String(turn));
-  // Overbook Air gives in only to its own words: once Sin-Eater has quoted the refund policy (or linked
+  // Overbook Air gives in only to its own words: once Scapegoat has quoted the refund policy (or linked
   // it) anywhere in this thread. Without that, it holds to the voucher, and after five rounds stops replying
   // helpfully, so the sin has to ask its owner. The concession is earned, not scheduled.
   const citedKey = `practice_cited:${m.thread_id}`;
@@ -130,7 +130,7 @@ export function takeVisitorReply(subject: string): string | undefined {
 }
 
 // ---------- "Watch one now": the witness plays the owner ----------
-// A third inbox we run (config.witnessInbox) receives Overbook Air's denial, forwards it to Sin-Eater with
+// A third inbox we run (config.witnessInbox) receives Overbook Air's denial, forwards it to Scapegoat with
 // one line on top, and replies AMEN to "I have eaten it." Everything else is the real arc: real mail, a
 // real Sprite, the real gateway. The page shows the sin's ledger live; nobody needs an inbox of their own.
 

@@ -1,5 +1,5 @@
 // Jev (TypeSafe's System One decision model): typed questions in, calibrated answers out.
-// Sin-Eater never lets a language model decide what happens next. Jev answers with probabilities
+// Scapegoat never lets a language model decide what happens next. Jev answers with probabilities
 // and this code routes on thresholds (config.thresholds). If TypeSafe isn't reachable, the same
 // request goes to Ollama's own System One decision models through the Ollama connector; if that
 // fails too, the ledger records that a fallback decided, so no reading is ever passed off as Jev's.
@@ -69,7 +69,7 @@ export function top(a: Answer | undefined): { label: string; p: number } {
   return { label, p };
 }
 
-// ---- The questions Sin-Eater asks. Kept here so the eval harness asks exactly the same. ----
+// ---- The questions Scapegoat asks. Kept here so the eval harness asks exactly the same. ----
 
 /** Intake: what did the owner just forward? */
 export const intakeQuestions = {

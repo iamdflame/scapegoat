@@ -1,4 +1,4 @@
-// The Sprites Connectors gateway: the only way any Sin-Eater code reaches a provider.
+// The Sprites Connectors gateway: the only way any Scapegoat code reaches a provider.
 // Inside a Sprite, a call to https://api.sprites.dev/v1/gateway/<provider>/<connection>/<path>
 // carries the Sprite's platform identity; the gateway checks the connector's access policy
 // (which Sprites, which paths) and attaches the real credential on the way out.

@@ -27,7 +27,7 @@ const SHOP = 'help@deposit-shop.example';
 const SHOP_PEER = 'manager@deposit-shop.example';
 
 test('a household: everyone in CC hears every step, any of them can act, nobody else can, and no address goes public', { timeout: 240_000 }, async () => {
-  // The owner forwards with two people in CC (and, by habit, Sin-Eater's own address and someone at the shop).
+  // The owner forwards with two people in CC (and, by habit, Scapegoat's own address and someone at the shop).
   mock.mockInbound(`House Owner <${OWNER}>`, config.inbox, 'Fwd: Deposit 12: withheld',
     `get our deposit back\n\n---------- Forwarded message ---------\nFrom: Deposit Shop <${SHOP}>\nSubject: Deposit 12: withheld\n\nYour deposit refund was declined. Refunds are not available.`,
     undefined, [`Partner <${PARTNER}>`, ROOMMATE, config.inbox, SHOP_PEER]);
