@@ -132,14 +132,16 @@ html.js body.is-ready .hero :is(.lead, .addr, .hint, .hero-actions) { opacity: 1
 .ritual-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 6vw, 110px); align-items: start; }
 .steps { list-style: none; margin: 0; padding: 0 0 18vh; }
 .step { min-height: 88vh; display: flex; flex-direction: column; justify-content: center; }
-.step-in { max-width: 440px; transition: opacity .6s var(--ease); }
-html.js .ritual .step:not(.on) .step-in { opacity: .22; }
+.step-in { max-width: 440px; }
+.step-in h3 { transition: opacity .6s var(--ease); }
+html.js .ritual .step:not(.on) .step-in h3 { opacity: .5; }
 .step-n { display: block; font: 600 13px/1 var(--sans); font-stretch: 112%; letter-spacing: .12em; color: var(--cobalt); margin-bottom: 24px; font-variant-numeric: tabular-nums; }
 .step h3 { font: 500 clamp(42px, 4.6vw, 76px)/.93 var(--serif); letter-spacing: -.032em; margin-bottom: 24px; }
 .step p { font-size: clamp(17px, 1.3vw, 19.5px); line-height: 1.58; color: var(--ink-2); text-wrap: pretty; }
 .step p b { color: var(--ink); font-weight: 620; }
 .step p i { display: block; margin-top: 14px; font-style: normal; color: var(--ink-3); font-size: .92em; }
 .step-media { display: none; }
+.step-media > picture img { aspect-ratio: 4 / 5; object-fit: cover; }
 .stage { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; align-items: center; justify-content: flex-end; padding: 6vh 0; }
 .stage-in { position: relative; width: min(100%, 640px); aspect-ratio: 4 / 5; max-height: 84vh; margin-left: auto; }
 .frame { position: absolute; inset: 0; margin: 0; border-radius: 30px; overflow: hidden; background: var(--cobalt); opacity: 0; transform: scale(1.045); transition: opacity 1s var(--ease), transform 1.6s var(--ease); }
@@ -301,7 +303,7 @@ html.js .ritual .step:not(.on) .step-in { opacity: .22; }
 .foot nav { display: flex; flex-direction: column; gap: 14px; }
 .foot nav a { text-decoration: none; color: rgb(255 255 255 / .86); font-size: 15px; }
 .foot nav a:hover { color: #fff; text-decoration: underline; }
-.foot-word { font: 500 clamp(92px, 22.5vw, 380px)/.74 var(--serif); letter-spacing: -.055em; color: var(--cobalt); text-align: center; margin: 18px 0 0; transform: translateY(17%); user-select: none; white-space: nowrap; }
+.foot-word { font: 500 clamp(92px, 22.5vw, 380px)/.74 var(--serif); letter-spacing: -.055em; color: oklch(0.62 0.19 268); text-align: center; margin: 18px 0 0; transform: translateY(17%); user-select: none; white-space: nowrap; }
 
 /* ---- the dock: the address, always one tap away once the hero is gone ---- */
 .dock { position: fixed; z-index: 40; left: 50%; top: 14px; display: flex; align-items: center; gap: 18px; background: var(--night); color: #fff; border-radius: 999px; padding: 6px 6px 6px 24px; box-shadow: 0 24px 60px -24px rgb(0 0 0 / .6), 0 0 0 1px rgb(255 255 255 / .08); transform: translate(-50%, -170%); transition: transform .6s var(--ease); }
@@ -455,7 +457,7 @@ html.js [data-reveal].in { opacity: 1; transform: none; }
   .stage { display: none; }
   .steps { padding-bottom: 40px; }
   .step { min-height: 0; display: block; padding: 0 0 88px; }
-  html.js .ritual .step:not(.on) .step-in { opacity: 1; }
+  html.js .ritual .step:not(.on) .step-in h3 { opacity: 1; }
   .step-media { display: block; position: relative; margin-top: 30px; padding-bottom: 40px; }
   .step-media > picture img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 24px; }
   .step[data-step="0"] .step-media > picture img { object-position: 79% 50%; }
@@ -534,6 +536,89 @@ html.js [data-reveal].in { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   html.js [data-reveal], html.js .hero .ln > span, html.js .hero :is(.lead, .addr, .hint, .hero-actions) { opacity: 1 !important; transform: none !important; }
-  html.js .ritual .step:not(.on) .step-in { opacity: 1; }
+  html.js .ritual .step:not(.on) .step-in h3 { opacity: 1; }
   .loop { display: none; }
+}
+
+/* ==== review round 1 (jury 6.75, Arena 4/5 desktop, 3/5 phone): the fixes, in one place ==== */
+
+/* grain: one photographic grade over every photograph */
+.hero-media::after, .frame::after, .trick-media::after, .herd-media::after, .band::before, .split-media::after, .step-media > picture::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1; opacity: .1; mix-blend-mode: overlay;
+  background: url(/assets/media/grain.png) repeat; background-size: 220px;
+}
+.step-media > picture { position: relative; display: block; }
+.band::before { z-index: 0; }
+
+/* labels read as captions, not template chrome */
+.eyebrow { font: 500 15px/1.3 var(--sans); font-stretch: 100%; letter-spacing: 0; text-transform: none; margin-bottom: 18px; }
+.step-n { font: 500 26px/1 var(--serif); letter-spacing: -.01em; margin-bottom: 18px; }
+
+/* the hero: the photograph sits low, so the horns clear the bar */
+@media (min-width: 761px) {
+  .hero-media img, .hero-media video { top: auto; bottom: 0; height: calc(100% - 56px); object-position: 84% 100%;
+    -webkit-mask-image: linear-gradient(180deg, transparent, #000 9%); mask-image: linear-gradient(180deg, transparent, #000 9%); }
+}
+.hint { font-size: 16px; }
+.hero-live { font-size: 15px; }
+
+/* the ritual: bigger lines, no stray rule */
+.step h3 { font-size: clamp(48px, 5.3vw, 90px); }
+.stage-progress { display: none; }
+
+/* try to trick the goat: the headline runs between the goat and the fence */
+.trick-cut { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.trick-cut img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 50%; }
+.trick-head { position: relative; z-index: 0; }
+@media (max-width: 860px) { .trick-cut { display: none; } }
+.trick-head .display-l { font-size: clamp(48px, 8.6vw, 156px); max-width: none; line-height: .88; }
+.trick-media picture, .trick-media img { object-position: 70% 50%; }
+
+/* the dock: a quiet bar on desktop, a balanced pill on phones; out of the way of forms */
+@media (min-width: 761px) {
+  .dock { left: 0; right: 0; top: 0; transform: translateY(-110%); border-radius: 0; justify-content: space-between; padding: 10px var(--gutter);
+    background: #fff; color: var(--ink); box-shadow: 0 1px 0 var(--line); }
+  .dock.show { transform: none; }
+  .dock .addr { box-shadow: inset 0 0 0 1.5px var(--line); }
+  .dock-line { display: flex; align-items: center; gap: 10px; font-size: 22px; }
+}
+
+/* the ledger: one typeface in the title, quiet markers, raw values behind a toggle */
+.ledger-head .display-l { font-variant-numeric: lining-nums; }
+.dot, .ev-key > .dot, .ev-absolved > .dot, .ev-destroyed > .dot, .ev-hijack_refused > .dot, .ev-restored > .dot { background: #fff; color: var(--cobalt); box-shadow: inset 0 0 0 1.5px var(--line); }
+.ev-key > .dot { box-shadow: inset 0 0 0 2px var(--cobalt); }
+.ev-absolved > .dot, .ev-destroyed > .dot { color: oklch(0.5 0.12 85); box-shadow: inset 0 0 0 2px var(--tag); }
+.ev-hijack_refused > .dot, .ev-restored > .dot { color: var(--refuse); box-shadow: inset 0 0 0 2px var(--refuse); }
+.what .type, .chips:not(.tries .chips) { display: none; }
+body.raw-on .what .type, body.raw-on .chips { display: flex; }
+body.raw-on .what .type { display: inline; }
+.plain { margin-top: 6px; font-size: 14.5px; line-height: 1.55; color: var(--ink-2); }
+.plain code { font-size: 12.5px; background: var(--mist); padding: 1px 6px; border-radius: 5px; color: var(--ink); }
+.rawtoggle { margin-left: 14px; font: 560 13px/1 var(--sans); color: var(--cobalt); background: none; border: 0; padding: 6px 0; cursor: pointer; text-decoration: underline; text-underline-offset: .2em; }
+.state-absolved { background: rgb(255 255 255 / .16); color: #fff; }
+.state-absolved .i { color: var(--tag); }
+.band-pic { overflow: hidden; }
+.band-hills .band-pic img { transform: scale(1.45); transform-origin: 100% 55%; }
+.step-in { max-width: 560px; }
+@media (max-width: 760px) { .timeline h2 { flex-wrap: wrap; } .timeline h2 span { width: 100%; } }
+
+/* phones: the email itself, legible; the hero's goat fades into the page; balanced pill */
+.mailcard { display: none; }
+@media (max-width: 860px) {
+  .step-media { padding-bottom: 0; }
+  .step-media > picture img { aspect-ratio: 4 / 3; border-radius: 22px; }
+  .mailcard { display: block; position: relative; margin: -42px 10px 0; background: #fff; border-radius: 18px; overflow: hidden; height: 460px;
+    box-shadow: 0 30px 60px -30px rgb(8 10 40 / .45), 0 0 0 1px var(--line); }
+  .mailcard::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 90px; background: linear-gradient(180deg, transparent, #fff); }
+  .mailcard .mailhead { padding: 12px 16px; }
+  .mailcard iframe { display: block; width: 100%; height: 900px; border: 0; pointer-events: none; }
+  .step-media .phone { display: none; }
+}
+@media (max-width: 760px) {
+  .hero-media { aspect-ratio: 4 / 5; -webkit-mask-image: linear-gradient(180deg, #000 78%, transparent); mask-image: linear-gradient(180deg, #000 78%, transparent); margin-bottom: 0; }
+  .hero-media picture, .hero-media img, .hero-media video { object-position: 50% 62%; }
+  .dock { padding: 6px; }
+  .dock .addr { padding-left: 18px; }
+  .facts-col { display: block; }
+  .bigtag { width: 78px; margin: 0 0 14px 4px; }
 }

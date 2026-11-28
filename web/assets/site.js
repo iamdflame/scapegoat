@@ -56,6 +56,10 @@
     }
   }));
 
+  // The ledger's raw values: one toggle for the whole page (it survives the live swaps below).
+  const syncRaw = () => document.querySelectorAll('[data-raw]').forEach(b => { const on = document.body.classList.contains('raw-on'); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Hide raw values' : 'Show raw values'; });
+  document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('[data-raw]')) return; document.body.classList.toggle('raw-on'); syncRaw(); });
+
   // Reveal on scroll.
   const rio = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); rio.unobserve(e.target); } }), { rootMargin: '0px 0px -10% 0px' });
   document.querySelectorAll('[data-reveal]').forEach(el => rio.observe(el));
@@ -127,7 +131,11 @@
   if (dock && heroAddr) {
     dock.hidden = false;
     let heroIn = true, footIn = false;
-    const upd = () => dock.classList.toggle('show', !heroIn && !footIn);
+    const formsIn = new Set();
+    const upd = () => dock.classList.toggle('show', !heroIn && !footIn && !formsIn.size);
+    // out of the way of the forms it would cover (the trick letter, the practice form)
+    const fio2 = new IntersectionObserver(es => { es.forEach(e => e.isIntersecting ? formsIn.add(e.target) : formsIn.delete(e.target)); upd(); });
+    document.querySelectorAll('.letter, .practice').forEach(f => fio2.observe(f));
     new IntersectionObserver(([e]) => { heroIn = e.isIntersecting || e.boundingClientRect.top > 0; upd(); }).observe(heroAddr);
     if (foot) new IntersectionObserver(([e]) => { footIn = e.isIntersecting; upd(); }).observe(foot);
   }
@@ -166,7 +174,7 @@
           const now = document.querySelector(sel), next = doc.querySelector(sel);
           if (now && next && now.innerHTML !== next.innerHTML) now.innerHTML = next.innerHTML;
         }
-        document.querySelectorAll('.ledger-grid .phone').forEach(p => fitPhone(p));
+        syncRaw();
         const rows = document.querySelectorAll('.events > li:not(.day)');
         if (rows.length > before) {
           for (const li of [...rows].slice(before)) li.classList.add('is-new');

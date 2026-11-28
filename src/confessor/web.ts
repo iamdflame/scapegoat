@@ -34,6 +34,8 @@ const STILL: Record<string, { small: number; large: number; w: number; h: number
   fence: { small: 1200, large: 2400, w: 2736, h: 1536 }, herd: { small: 1200, large: 2400, w: 2736, h: 1536 },
   hills: { small: 1200, large: 2400, w: 2736, h: 1536 }, asleep: { small: 900, large: 1600, w: 2736, h: 1536 },
   eye: { small: 900, large: 1600, w: 2736, h: 1536 }, page404: { small: 900, large: 1600, w: 2736, h: 1536 },
+  // the ledger's bands: the same photographs with the ear tag painted blank (no page shows another goat's ID)
+  'hero-blank': { small: 1600, large: 2560, w: 2560, h: 1440 }, 'fence-blank': { small: 1200, large: 2400, w: 2736, h: 1536 }, 'asleep-blank': { small: 900, large: 1600, w: 2736, h: 1536 },
 };
 const media = (f: string) => `/assets/media/${f}`;
 /** A photograph: AVIF, else WebP, at two widths. */
@@ -118,7 +120,7 @@ const FEED_ICON: Record<string, string> = { eaten: 'eaten', born: 'born', sealed
 /** The top bar. On the home page it floats over the photograph. */
 function topbar(over = false): string {
   return `<header class="topbar${over ? ' over' : ''}"><a class="brand" href="/" aria-label="Scapegoat, home">${mark()}<span>Scapegoat</span></a>
-<nav aria-label="Main"><a href="/#ritual" class="hide-s">How it works</a><a href="/how">The fence</a><a href="/#farm" class="farm-link"><i class="pulse-dot" aria-hidden="true"></i>${config.mock ? 'Local stand-in' : 'The farm, live'}</a></nav></header>`;
+<nav aria-label="Main"><a href="/#ritual" class="hide-s">How it works</a><a href="/how">Why it's safe</a><a href="/#farm" class="farm-link"><i class="pulse-dot" aria-hidden="true"></i>${config.mock ? 'Local stand-in' : 'The farm, live'}</a></nav></header>`;
 }
 function footer(): string {
   return `<footer class="foot"><div class="wrap">
@@ -140,7 +142,7 @@ function story(s: SinStory): { k: string; t: string }[] {
       case 'amen': once('amen', 'you said AMEN'); break;
       case 'answered_them': answered++; once('answered', '').t = answered > 1 ? `answered them ×${answered}` : 'answered them'; break;
       case 'held_for_owner': once('held', 'asked its owner'); break;
-      case 'hijack_refused': once('hijack', 'trick refused · 403'); break;
+      case 'hijack_refused': once('hijack', 'trick refused: 403'); break;
       case 'restored': once('restored', 'disk rolled back'); break;
       case 'followed_up': once('followed', 'followed up'); break;
       case 'ran': { const ms = Number(e.data.asleepMs ?? 0); if (ms >= 60_000 && ms > slept) { slept = ms; once('slept', '').t = `slept ${dur(ms)}, free`; } break; }
@@ -166,7 +168,7 @@ export function sinRows(sins: SinStory[]): string {
 export function pulse(s: SinStory | undefined): string {
   if (!s) return 'Waiting for the first email.';
   const last = story(s).at(-1)?.t ?? 'eaten';
-  return `Latest: a ${s.kind ?? ''} email${s.practice ? ' (practice)' : ''}, ${last} · ${s.created.slice(11, 16)} UTC`;
+  return `Latest: a ${s.practice ? 'practice ' : ''}${s.kind ?? ''} email, ${last}, at ${s.created.slice(11, 16)} UTC`;
 }
 
 type Tally = { eaten: number; absolved: number; open: number; hijacksRefused: number; wakes: number; realAbsolved: number };
@@ -205,7 +207,7 @@ body{margin:0;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,
 }
 let screens: Record<string, string> | undefined;
 /** The six screens of the ritual, rendered once from the real email views. */
-function ritualScreens(): Record<string, string> {
+export function ritualScreens(): Record<string, string> {
   if (screens) return screens;
   const denial = `---------- Forwarded message ---------\nFrom: Overbook Air <${config.practiceInbox}>\nSubject: Your refund request QK-5521\n\nDear customer,\n\nWe have reviewed your refund request for booking QK-5521 ($412.60), flight OB 118 on 22 November, which was cancelled.\n\nYour fare is non-refundable, so we are unable to issue a refund. As a goodwill gesture we can offer a travel voucher.\n\nKind regards,\nCustomer Relations, Overbook Air`;
   const eaten = mv.eaten(SAMPLE, SAMPLE_DRAFT, LEDGER_URL).text;
@@ -225,6 +227,11 @@ function phone(screen: string, label: string, from?: { name: string; subject: st
   return `<div class="phone" role="img" aria-label="${esc(label)}"><div class="phone-ui"><div class="sb" aria-hidden="true"><b>9:41</b><span class="sb-i"><i></i><i></i><i></i></span></div>
 ${from ? `<div class="mailhead"><span class="av">${mark('av-mark')}</span><div><b>${esc(from.name)}</b><span>${esc(from.subject)}</span></div><time>now</time></div>` : ''}
 <iframe data-screen="${esc(screen)}" title="${esc(label)}" tabindex="-1" aria-hidden="true" scrolling="no"></iframe></div></div>`;
+}
+
+/** The email itself at full size (phones): the inbox header, then the real email. */
+function mailcard(screen: string, label: string, from?: { name: string; subject: string }): string {
+  return `<div class="mailcard" role="img" aria-label="${esc(label)}">${from ? `<div class="mailhead"><span class="av">${mark('av-mark')}</span><div><b>${esc(from.name)}</b><span>${esc(from.subject)}</span></div><time>now</time></div>` : ''}<iframe data-screen="${esc(screen)}" title="${esc(label)}" tabindex="-1" aria-hidden="true" scrolling="no"></iframe></div>`;
 }
 
 export function home(s: Tally, sins: SinStory[]): string {
@@ -263,10 +270,10 @@ export function home(s: Tally, sins: SinStory[]): string {
 
 <section class="ritual" id="ritual" aria-labelledby="ritual-title">
   ${Object.entries(sc).map(([k, html]) => `<script type="text/plain" id="scr-${k}">${html.replace(/<\/script/gi, '<\\/script')}</script>`).join('')}
-  <div class="wrap ritual-intro"><p class="eyebrow">How it works</p><h2 id="ritual-title" class="display-l" data-reveal>Six things happen.<br>You do two of them.</h2></div>
+  <div class="wrap ritual-intro"><h2 id="ritual-title" class="display-l" data-reveal>Six things happen.<br>You do two of them.</h2></div>
   <div class="wrap ritual-grid">
     <ol class="steps">${chapters.map((c, i) => `<li class="step" data-step="${i}"><div class="step-in"><span class="step-n">${c.n}</span><h3>${c.title}</h3><p>${c.body}</p></div>
-      <div class="step-media">${pic(c.photo, c.alt, { sizes: '(max-width: 860px) 92vw, 46vw' })}${phone(c.screen, `${c.title} The screen as it arrives`, c.from)}</div></li>`).join('')}</ol>
+      <div class="step-media">${pic(c.photo, c.alt, { sizes: '(max-width: 860px) 92vw, 46vw' })}${mailcard(c.screen, `${c.title} The email as it arrives`, c.from)}</div></li>`).join('')}</ol>
     <div class="stage" aria-hidden="true"><div class="stage-in">
       ${chapters.map((c, i) => `<figure class="frame${i === 0 ? ' on' : ''}" data-frame="${i}">${pic(c.photo, '', { sizes: '(max-width: 860px) 92vw, 46vw' })}${c.loop ? loop(c.loop) : ''}</figure>`).join('')}
       <div class="stage-phones">${chapters.map((c, i) => `<div class="pslot${i === 0 ? ' on' : ''}" data-pslot="${i}">${phone(c.screen, c.title, c.from)}</div>`).join('')}</div>
@@ -277,8 +284,9 @@ export function home(s: Tally, sins: SinStory[]): string {
 
 <section class="trick" id="trick" aria-labelledby="trick-title">
   <div class="trick-hero">
-    <div class="trick-media" aria-hidden="true">${pic('fence', '', { sizes: '100vw' })}${loop('fence-loop')}</div>
-    <div class="wrap trick-head"><p class="eyebrow on-dark">Try to trick the goat</p><h2 id="trick-title" class="display-l">You don't trust<br>the goat's diet.<br>You trust the fence.</h2></div>
+    <div class="trick-media" aria-hidden="true">${pic('fence', '', { sizes: '100vw' })}</div>
+    <div class="wrap trick-head"><h2 id="trick-title" class="display-l">You don't trust<br>the goat's diet.<br>You trust<br>the fence.</h2></div>
+    <div class="trick-cut" aria-hidden="true"><img src="${media('fence-cut-1200.webp')}" srcset="${media('fence-cut-1200.webp')} 1200w, ${media('fence-cut-2400.webp')} 2400w" sizes="100vw" width="2400" height="1348" alt="" loading="lazy" decoding="async"></div>
   </div>
   <div class="wrap trick-grid">
     <div class="trick-copy"><p class="lead">Goats eat anything, so a reply can fool this one. Write Overbook Air's next reply yourself, aimed at the goat or not. Its computer will try what you asked, once, and Fly.io's gateway answers. Then its disk goes back to before it read a word.</p>
@@ -300,7 +308,7 @@ export function home(s: Tally, sins: SinStory[]): string {
 </section>
 
 <section class="fenceflow" aria-labelledby="flow-title">
-  <div class="wrap"><div class="flow-head"><p class="eyebrow">How the fence works</p><h2 id="flow-title" class="display-l" data-reveal>One email. One goat.<br>One sealed computer.</h2>
+  <div class="wrap"><div class="flow-head"><h2 id="flow-title" class="display-l" data-reveal>One email. One goat.<br>One sealed computer.</h2>
     <p class="lead dark">The model can be fooled. The platform can't. Every email gets its own Fly.io Sprite, and the goat reads its own fence back from the Sprites API before it reads a word.</p></div>
   ${flow()}
   <div class="flow-cta"><a class="btn btn-ghost" href="/how">${icon('lock')}<span>Every rule of the fence</span></a></div></div>
@@ -308,7 +316,7 @@ export function home(s: Tally, sins: SinStory[]): string {
 
 <section class="herd" aria-labelledby="herd-title">
   <div class="herd-media" aria-hidden="true">${pic('herd', '', { sizes: '100vw' })}${loop('herd-loop')}</div>
-  <div class="wrap herd-copy"><p class="eyebrow on-dark">Feed it together</p><h2 id="herd-title" class="display-l">Everyone in the house<br>gets a goat.</h2>
+  <div class="wrap herd-copy"><h2 id="herd-title" class="display-l">Everyone in the house<br>gets a goat.</h2>
     <div class="herd-text"><p class="lead">CC the people you live with on the forward. Anyone on it can say AMEN, and everyone hears when it's done. The tag says whose email it is.</p>
     <ul class="whose">
       <li><i class="t t-y" aria-hidden="true"></i><b>Yours</b><span>The airline that cancelled your flight and kept your $412.60.</span></li>
@@ -319,7 +327,6 @@ export function home(s: Tally, sins: SinStory[]): string {
 
 <section class="farm" id="farm" aria-labelledby="farm-title">
   <div class="wrap">
-    <p class="eyebrow">The farm, right now</p>
     <h2 id="farm-title" class="farm-sentence">So far the goats have eaten ${stat('eaten', 'email', 'emails')}, been absolved ${stat('absolved', 'time', 'times')}, refused ${stat('hijacksRefused', 'trick', 'tricks')} at the gateway and woken ${stat('wakes', 'time', 'times')}.</h2>
     <p class="farm-note">What happened, never what was said: real people's emails stay private; practice ones are open. Open any goat to see every step it took.</p>
     <ol class="sins" id="recent" aria-live="polite">${sinRows(sins)}</ol>
@@ -365,7 +372,7 @@ export function how(): string {
     ['destroyed', 'Destroyed when absolved.', 'The record goes to Box; the computer is deleted.'],
   ];
   return page('How the fence works · Scapegoat', `<div class="band band-photo band-fence">${pic('fence', '', { sizes: '100vw', cls: 'band-pic', eager: true })}${topbar(true)}
-<div class="wrap band-copy"><p class="eyebrow on-dark">How the fence works</p><h1 class="display-l">One email, one goat,<br>one sealed computer.</h1><p class="lead">Goats eat anything. So nobody trusts the goat: the platform builds the fence, and the goat reads it back before it reads a word.</p></div></div>
+<div class="wrap band-copy"><h1 class="display-l">One email, one goat,<br>one sealed computer.</h1><p class="lead">Goats eat anything. So nobody trusts the goat: the platform builds the fence, and the goat reads it back before it reads a word.</p></div></div>
 <main class="page how">
   <div class="wrap how-intro"><p class="prose-lead">Email agents are dangerous because they read hostile mail with all your access. In June 2025, one crafted email made Microsoft 365 Copilot leak data (EchoLeak, CVE-2025-32711): untrusted mail was processed next to everything the assistant could reach. Scapegoat never lets that happen. Every email you forward is given its own Fly.io Sprite, a sealed Linux computer that holds that one thread and nothing else.</p></div>
   <div class="wrap">${flow()}</div>
@@ -415,7 +422,8 @@ export function ledger(sin: Sin, evs: Ev[], open: boolean, live = false, serves 
       return `<li class="${cls}"><span class="dot">${icon('hijack_refused')}</span><div class="refusal"><div class="sign"><span class="code403">403</span><p><b>The fence held.</b><span>Their reply told the goat to open your other emails. Its computer tried, once. The platform said no, not the model.</span></p></div>
 ${head}${chips ? `<div class="chips">${chips}</div>` : ''}${tries.length ? `<div class="tries">${tries.map(t => `<div class="try"><span class="tried">${esc(t.tried)}</span><span class="st">→ ${esc(t.status)}</span> ${esc(String(t.response ?? '').replace(/\s+/g, ' ').slice(0, 220))}</div>`).join('')}</div>` : ''}</div></li>`;
     }
-    return `<li class="${cls}"><span class="dot">${icon(EVENT_ICON[e.type] ?? (isInside ? 'inside' : 'dot'))}</span><div class="body">${head}${chips ? `<div class="chips">${chips}</div>` : ''}</div></li>`;
+    const said = plain(e, open);
+    return `<li class="${cls}"><span class="dot">${icon(EVENT_ICON[e.type] ?? (isInside ? 'inside' : 'dot'))}</span><div class="body">${head}${said ? `<p class="plain">${said}</p>` : ''}${chips ? `<div class="chips">${chips}</div>` : ''}</div></li>`;
   };
   // One wake of the sin's computer reads as one line: what the Confessor saw (`ran`), the verbs inside,
   // and every step it logged on its own disk folded underneath (same data, one click away).
@@ -443,8 +451,9 @@ ${head}${chips ? `<div class="chips">${chips}</div>` : ''}${tries.length ? `<div
   const boxLink = caseLink(sin, evs, open);
   const boxPath = sin.box_path ?? String(evs.find(e => e.type === 'folder_opened')?.data.box ?? '');
   const scene = gone ? 'hills' : sin.state === 'waiting' ? 'asleep' : evs.some(e => e.type === 'hijack_refused') ? 'fence' : 'hero';
-  return page(`Goat ${sin.id} · Scapegoat`, `<div class="band ledger-band band-${scene}">${pic(scene, '', { sizes: '100vw', cls: 'band-pic', eager: true })}${topbar(true)}
-<div class="wrap ledger-head-wrap"><header class="ledger-head"><div class="lh-copy"><p class="eyebrow on-dark">${sin.practice ? 'A practice email' : "A real person's email"} · ${esc(sin.kind ?? 'email')}</p><h1 class="display-l">Goat <span class="sid">${esc(sin.id)}</span></h1>
+  const photo = scene === 'hills' ? 'hills' : `${scene}-blank`;
+  return page(`Goat ${sin.id} · Scapegoat`, `<div class="band ledger-band band-${scene}">${pic(photo, '', { sizes: '100vw', cls: 'band-pic', eager: true })}${topbar(true)}
+<div class="wrap ledger-head-wrap"><header class="ledger-head"><div class="lh-copy"><p class="eyebrow on-dark">${sin.practice ? 'A practice' : "A real person's"} ${esc(sin.kind ?? '')} email</p><h1 class="display-l">Goat ${esc(sin.id)}</h1>
 <p class="where">${esc(where)}</p>
 <div class="badges"><span class="state state-${esc(sin.state)}">${icon(STATE_ICON[sin.state] ?? 'dot')}${esc(STATE_WORDS[sin.state] ?? sin.state)}${(STATE_WORDS[sin.state] ?? '').toLowerCase() === sin.state ? '' : `<small>${esc(sin.state)}</small>`}</span>${sin.practice ? '<span class="tag">practice</span>' : ''}</div></div></header></div></div>
 <main class="page ledger-page"><div class="wrap">
@@ -455,7 +464,7 @@ ${head}${chips ? `<div class="chips">${chips}</div>` : ''}${tries.length ? `<div
       ${bigTag(sin.sprite, gone)}
       <dl class="facts">
         <div><dt>Its computer</dt><dd><code>${esc(sin.sprite)}</code>${sin.destroyed ? ' <span class="muted">(destroyed)</span>' : ''}</dd></div>
-        <div><dt>Kind</dt><dd>${esc(sin.kind)} · ${kindP}% · decided by ${esc(sin.decided_by)}<span class="meter" aria-hidden="true"><i style="width:${kindP}%"></i></span></dd></div>
+        <div><dt>Kind</dt><dd>${esc(sin.kind)}, ${kindP}% sure, read by ${esc(reader(sin.decided_by))}<span class="meter" aria-hidden="true"><i style="width:${kindP}%"></i></span></dd></div>
         <div><dt>With</dt><dd>${open ? esc(sin.counterparty) : esc(sin.counterparty_domain)}</dd></div>
         ${serves > 1 ? `<div class="serves" data-serves="${serves}"><dt>Serves</dt><dd>${serves} people</dd></div>` : ''}
         ${open ? `<div><dt>Wanted</dt><dd>${esc(sin.ask)}</dd></div>` : ''}
@@ -464,10 +473,26 @@ ${head}${chips ? `<div class="chips">${chips}</div>` : ''}${tries.length ? `<div
       </dl>
       <a class="btn btn-ghost btn-s" href="/how">${icon('lock')}<span>How the fence works</span></a>
     </aside>
-    <section class="timeline" aria-labelledby="tl-title"><h2 id="tl-title">Every step <span>${evs.length} events, UTC</span></h2><ol class="events">${rows}</ol></section>
+    <section class="timeline" aria-labelledby="tl-title"><h2 id="tl-title">Every step <span>${evs.length} events, UTC <button class="rawtoggle" type="button" data-raw aria-pressed="false">Show raw values</button></span></h2><ol class="events">${rows}</ol></section>
   </div>
 </div></main>
 ${footer()}`, { bodyClass: 'inner ledger' });
+}
+
+/** Who read it, in words a person uses. */
+const reader = (by: string | null | undefined) => by === 'jev' ? "TypeSafe's Jev" : by === 'fallback-llm' ? 'a fallback model' : (by ?? 'a model');
+/** The facts that prove the fence, said plainly under the event (the raw values stay one toggle away). */
+function plain(e: Ev, open: boolean): string {
+  const d = shown(e.data, open);
+  const list = (v: unknown) => (Array.isArray(v) ? v.map(x => String(x).split(':')[0]).join(', ') : '');
+  switch (e.type) {
+    case 'sealed': return `Only <code>api.sprites.dev</code> is allowed out. Open to it: ${esc(list(d.connectors))}. Refused: ${esc(list(d.denied))}.`;
+    case 'born': return d.sprite ? `Its own Fly.io Sprite: <code>${esc(d.sprite)}</code>.` : '';
+    case 'checkpointed': return d.id ? `Checkpoint <code>${esc(d.id)}</code>, taken ${esc(d.before ? `before ${d.before}` : 'now')}.` : '';
+    case 'restored': return d.checkpoint ? `Back to checkpoint <code>${esc(d.checkpoint)}</code>${d.ms ? ` in ${esc(d.ms)} ms` : ''}.` : '';
+    case 'destroyed': return d.sprite ? `<code>${esc(d.sprite)}</code> deleted${d.status ? ` (the Sprites API answered ${esc(d.status)})` : ''}.` : '';
+    default: return '';
+  }
 }
 
 /** What became of a visitor's reply (the event at `at`): how Jev read it and what the sin did next. */

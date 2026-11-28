@@ -3,6 +3,8 @@
 //   node scripts/media.ts                 every job whose output is missing
 //   node scripts/media.ts --force         every job
 //   MEDIA_SRC=<dir> node scripts/media.ts  where the sources live (default design/art/v2)
+// The fence cut-out is keyed from fence.jpg: ffmpeg -i fence.jpg -vf "scale=2400:-2,format=yuva444p,chromakey=0x2838D2:0.13:0.05,format=rgba" fence-cut.png
+// The blank-tag stills are the originals with the printed ID painted out (design/tools/blank-tag.py, Pillow).
 // The stills were generated with GPT Image 2.6 on fal.ai and the loops with Kling 4.0 (design/assets.json).
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, statSync } from 'node:fs';
@@ -26,7 +28,18 @@ const STILLS: [string, string, number][] = [
   ['asleep.jpg', 'asleep-1600', 1600], ['asleep.jpg', 'asleep-900', 900],
   ['eye.jpg', 'eye-1600', 1600], ['eye.jpg', 'eye-900', 900],
   ['page404.jpg', 'page404-1600', 1600], ['page404.jpg', 'page404-900', 900],
+  // the ledger's bands: the same photographs with the ear tag blank, so no page shows another goat's ID
+  ['hero-blank.jpg', 'hero-blank-2560', 2560], ['hero-blank.jpg', 'hero-blank-1600', 1600],
+  ['fence-blank.jpg', 'fence-blank-2400', 2400], ['fence-blank.jpg', 'fence-blank-1200', 1200],
+  ['asleep-blank.jpg', 'asleep-blank-1600', 1600], ['asleep-blank.jpg', 'asleep-blank-900', 900],
 ];
+
+// The fence's foreground (goat, gate, sign, letter) keyed off the cobalt backdrop, for type set behind the gate.
+for (const w of [2400, 1200]) {
+  const input = join(SRC, 'fence-cut.png'), out = join(OUT, `fence-cut-${w}.webp`);
+  if (existsSync(input) && (force || !existsSync(out))) ff(['-i', input, '-vf', `scale=${w}:-2:flags=lanczos`, '-c:v', 'libwebp', '-quality', '82', '-pix_fmt', 'yuva420p', out]);
+  if (existsSync(out)) console.log(`fence-cut-${w}: webp ${kb(out)}`);
+}
 for (const [src, name, w] of STILLS) {
   const input = join(SRC, src);
   if (!existsSync(input)) { console.log(`skip ${name}: no ${input}`); continue; }
