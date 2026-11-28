@@ -13,6 +13,10 @@ let route: { kind: 'gateway'; conn: Connection } | { kind: 'token' } | null = nu
 
 async function getRoute() {
   if (route) return route;
+  // Fly's gateway refuses connectors aimed at the Sprites API itself (seen live 2026-11-28: "blocked: base URL
+  // targets the Sprites API itself"), so the Confessor uses its own token when it has one. Sins never get it:
+  // their exec env is SIN_INBOX and their own name only.
+  if (config.spritesToken && !config.mock) { route = { kind: 'token' }; return route; }
   try { route = { kind: 'gateway', conn: await connection('sprites-api') }; }
   catch (e) {
     if (!(e instanceof GatewayError)) throw e;

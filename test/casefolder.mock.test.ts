@@ -156,7 +156,8 @@ test('it learns from your edits: an owner\'s change becomes a standing preferenc
   assert.ok(!mock.mockWriterPrompts().filter(p => p.user.includes('QK-1234')).some(p => p.user.includes('STANDING PREFERENCES')));
   const bMail = toOwner(B).at(-1)!;
   assert.match(bMail.text, /^I have eaten it\./);
-  assert.doesNotMatch(bMail.text, /Written the way you asked before|Booking QK-1234:/);
+  // Only what this email says: the quoted history below it carries B's own forward.
+  assert.doesNotMatch(bMail.text.split(/\n\nOn .+ wrote:\n/)[0]!, /Written the way you asked before|Booking QK-1234:/);
   assert.ok(!events(theirs.id).some(e => e.type === 'learned'));
 
   // Practice sins learn per visitor too: C's edit lands in C's own namespace, not the shared practice one.

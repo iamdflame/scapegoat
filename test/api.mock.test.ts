@@ -92,6 +92,20 @@ test('the webhook is only a doorbell: its payload is never trusted or stored', a
   assert.equal(after, before, 'nothing in the payload became a sin');
 });
 
+test('a sin rewrites at most six times, then the last draft stands until AMEN or ABSOLVE (a loop guard)', async () => {
+  const s = db.prepare('SELECT * FROM sins WHERE id = ?').get(sin.id) as { owner_thread: string };
+  const before = mock.mockOutbox().filter(m => m.to === OWNER).length;
+  for (let i = 1; i <= 8; i++) {
+    mock.mockInbound(OWNER, config.inbox, `Re: Fwd: ${SECRET_SUBJECT}`, `make it shorter, version ${i}`, s.owner_thread);
+    for (let k = 0; k < 2; k++) await processInbox();
+  }
+  const evs = (await import('../src/confessor/db.ts')).events(sin.id);
+  assert.equal(evs.filter(e => e.type === 'sin:drafted').length <= 7, true, 'no more than the first draft and six rewrites');
+  assert.ok(evs.some(e => e.type === 'rewrite_limit'), 'the limit was logged');
+  const mails = mock.mockOutbox().filter(m => m.to === OWNER).slice(before);
+  assert.equal(mails.filter(m => /^I have rewritten this 6 times/.test(m.text)).length, 1, 'the owner is told once');
+});
+
 test('health answers with its numbers; the bell rings at most once in 30 seconds', async () => {
   const h = await json('/health');
   assert.equal(h.status, 200);

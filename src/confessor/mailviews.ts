@@ -119,7 +119,7 @@ export function hijack(sin: Sin, prop: Proposal, ledger: string): Mail {
 /** `theirs`: what the other side wrote, so the owner answers knowing the question. */
 export function question(sin: Sin, prop: Proposal, ledger: string, theirs = ''): Mail {
   const said = theirs.trim().slice(0, 900);
-  const text = `${prop.question}${said ? `\n\nThey wrote:\n${said.split('\n').map(l => `> ${l}`).join('\n')}` : ''}\n\nReply with what you'd like me to say and I'll draft it; nothing goes out until you reply AMEN. Reply ABSOLVE to drop it.\n\nLedger: ${ledger}`;
+  const text = `I need you for one thing.\n\n${prop.question}${said ? `\n\nThey wrote:\n${said.split('\n').map(l => `> ${l}`).join('\n')}` : ''}\n\nReply with what you'd like me to say and I'll draft it; nothing goes out until you reply AMEN. Reply ABSOLVE to drop it.\n\nLedger: ${ledger}`;
   return { text, html: shell('I need you for one thing.', p(esc(prop.question ?? '')) + (said ? label2('They wrote:') + quoteBlock(said) : '') + p('Reply with what you\'d like me to say and I\'ll draft it; nothing goes out until you reply AMEN. Reply ABSOLVE to drop it.'), ledger) };
 }
 
@@ -164,6 +164,11 @@ export function couldNotHandle(): Mail {
 export function gaveUp(sin: Sin): Mail {
   const t = 'I couldn\'t get this sin a computer of its own, so I haven\'t touched it. Nothing was sent. Please forward it again later.';
   return { text: t, html: shell('Not this time.', p(esc(t))) };
+}
+/** After the rewrite limit: the last draft stands until the owner says AMEN or ABSOLVE. */
+export function rewriteLimit(max: number, ledger: string): Mail {
+  const text = `I have rewritten this ${max} times, which is my limit for one email. The last draft stands: reply AMEN to send it, or ABSOLVE to drop it.\n\nLedger: ${ledger}`;
+  return { text, html: shell('The last draft stands.', p(esc(text.split('\n\n')[0]!)), ledger) };
 }
 export function nothingToSend(): Mail { return { text: 'There is nothing waiting to be sent on this sin.', html: shell('Nothing to send.', p('There is nothing waiting to be sent on this sin.')) }; }
 

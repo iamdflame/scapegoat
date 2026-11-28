@@ -181,15 +181,30 @@ export async function witnessTurn(conn: Connection, m: mail.Message) {
       labels: ['practice', 'watch'],
     });
     logEvent(null, 'witness_forwarded', {});
-  } else if (from === config.inbox && /^I have eaten it\./.test(text)) {
+    return;
+  }
+  if (from !== config.inbox) return;
+  // Only what this email says, never the history it quotes (real replies quote every earlier email: found live
+  // on 2026-11-28, when a quoted question made the witness answer again and again).
+  const said = newPart(m);
+  const thread = m.thread_id ?? m.subject ?? '';
+  if (/^I have (eaten|rewritten) it\./.test(said)) {
+    if (bumpQuota(`*witness_amen:${thread}`, 'practice') > 3) { logEvent(null, 'witness_held', { why: 'three AMENs on this thread already' }); return; }
     await mail.reply(conn, config.witnessInbox, m.message_id, { text: 'AMEN', labels: ['practice', 'watch'] });
     logEvent(null, 'witness_amen', {});
-  } else if (from === config.inbox && text.includes(QUESTION_MARK)) {
-    // A visitor's reply can read as needing the owner; the witness answers as a careful owner would, so the watch never stalls.
+  } else if (/^I need you for one thing\./.test(said)) {
+    // A visitor's reply can read as needing the owner; the witness answers once, as a careful owner would.
+    if (bumpQuota(`*witness_answer:${thread}`, 'practice') > 1) { logEvent(null, 'witness_held', { why: 'already answered on this thread' }); return; }
     await mail.reply(conn, config.witnessInbox, m.message_id, { text: WITNESS_ANSWER, labels: ['practice', 'watch'] });
     logEvent(null, 'witness_answered', {});
   }
 }
-/** The sentence every "I need you" email carries (mailviews.question), and the witness's owner-like answer. */
-const QUESTION_MARK = "Reply with what you'd like me to say and I'll draft it";
+/** The new part of an email: AgentMail's extracted_text when it has it, else the text up to the quoted history. */
+function newPart(m: mail.Message): string {
+  if (m.extracted_text?.trim()) return m.extracted_text.trim();
+  const text = mail.plain(m);
+  const cut = text.search(/^On .{3,200}wrote:\s*$|^>/m);
+  return (cut >= 0 ? text.slice(0, cut) : text).trim();
+}
+/** The witness's owner-like answer to "I need you for one thing." (mailviews.question). */
 const WITNESS_ANSWER = "Don't share anything new about me. Ask them to refund the fare to the original payment, as their own policy says.";

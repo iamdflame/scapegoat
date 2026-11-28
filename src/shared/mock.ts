@@ -89,7 +89,10 @@ function agentmail<T>(method: string, path: string, json: Record<string, any>): 
     const orig = Object.values(s.inboxes[inbox]!.threads).flatMap(t => t.messages).find(x => x.message_id === ref);
     if (!orig) return { status: 404, ok: false, body: {} as T, raw: '{}' };
     const to = orig.from === inbox ? orig.to : [orig.from];
-    const r = deliver(s, inbox, to, orig.subject.startsWith('Re:') ? orig.subject : `Re: ${orig.subject}`, json.text, json.html, orig.thread_id, orig.message_id, json.cc);
+    // Real replies quote the email they answer (AgentMail keeps the new part in extracted_text): found live, when
+    // a quoted question kept a reader answering it.
+    const quoted = `${json.text}\n\nOn ${orig.timestamp} ${orig.from} wrote:\n${String(orig.text ?? '').split('\n').map(l => `> ${l}`).join('\n')}`;
+    const r = deliver(s, inbox, to, orig.subject.startsWith('Re:') ? orig.subject : `Re: ${orig.subject}`, quoted, json.html, orig.thread_id, orig.message_id, json.cc);
     save(s); return ok(r as T);
   }
   if (kind === 'threads' && ref) {

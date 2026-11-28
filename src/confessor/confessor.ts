@@ -17,6 +17,8 @@ import { recallPreferences, preferencesFor, learnFromEdit } from './learning.ts'
 import { db, logEvent, getSin, sinByCpThread, sinByOwnerThread, sinByCounterparty, update, firstSight, unsee, bumpQuota, now, kvGet, kvSet, events, addCoOwners, coOwners, type Sin } from './db.ts';
 import type { Brief, Inbound, Proposal } from '../sin/main.ts';
 import * as views from './mailviews.ts';
+/** Rewrites per sin before the last draft stands (a loop guard). */
+const MAX_REWRITES = 6;
 import { practiceTurn, practicePolicyUrl, witnessTurn, takeVisitorReply } from './practice.ts';
 import { grants } from '../shared/policies.ts';
 
@@ -330,6 +332,14 @@ async function onOwner(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin
     update(sin.id, { state: 'dropped', outcome: 'dropped by the owner' });
     await casefolder.close(getSin(sin.id)!, 'dropped by the owner', 'dropped by the owner', '');
     await tell(conn, sin, m.message_id, from, views.dropped(getSin(sin.id)!));
+    return;
+  }
+  // A safety net against loops and runaway threads: at most six rewrites per sin, then it waits for AMEN or
+  // ABSOLVE (a mail loop on 2026-11-28 drafted sixteen times before it was stopped).
+  const rewrites = events(sin.id).filter(e => e.type === 'owner_said' && e.data.as === 'an edit or an answer').length;
+  if (rewrites > MAX_REWRITES) {
+    logEvent(sin.id, 'rewrite_limit', { rewrites });
+    if (rewrites === MAX_REWRITES + 1) await tell(conn, sin, m.message_id, from, views.rewriteLimit(MAX_REWRITES, ledgerUrl(sin)));
     return;
   }
   // Anything else is an instruction for the next draft.

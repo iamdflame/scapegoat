@@ -81,7 +81,7 @@ test('emails about a sin link to its ledger', () => {
 test('the first lines other code reads are exact: "I have eaten it.", "Absolved.", and the question sentence the witness answers', () => {
   assert.match(views.eaten(sin(), prop(), LEDGER).text, /^I have eaten it\./);
   assert.match(views.absolved(sin({ state: 'absolved' }), LEDGER).text, /^Absolved\./);
-  assert.ok(views.question(sin(), prop({ kind: 'ask_owner' }), LEDGER).text.includes("Reply with what you'd like me to say and I'll draft it"), 'practice.ts witness keys on this sentence');
+  assert.match(views.question(sin(), prop({ kind: 'ask_owner' }), LEDGER).text, /^I need you for one thing\./, 'practice.ts witness keys on this first line');
 });
 
 test('"I have eaten it." carries the draft and every verified quote with its source', () => {

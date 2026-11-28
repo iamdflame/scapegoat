@@ -6,7 +6,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { execSync } from 'node:child_process';
-import { sprites, run, put, loadState, saveState } from './fly.ts';
+import { sprites, run, put, loadState, saveState, E } from './fly.ts';
 import { CONFESSOR } from '../src/shared/policies.ts';
 
 const NAME = CONFESSOR; // the access rules in src/shared/policies.ts grant mail, Box and Pinecone to this name only
@@ -48,7 +48,10 @@ console.log('uploaded');
 await sprites(`/v1/sprites/${NAME}/services/confessor`, { method: 'DELETE' });
 const svc = await sprites(`/v1/sprites/${NAME}/services/confessor`, { method: 'PUT', json: {
   cmd: 'node', args: ['dist/confessor.mjs'], needs: [], dir: HOME, http_port: 8080,
-  env: { SPRITE_NAME_SELF: NAME, CONNECTOR_IDS: Object.entries(state.connectors ?? {}).map(([k, v]) => `${k}:${v}`).join(','), PORT: '8080', PUBLIC_URL: state.publicUrl, SIN_INBOX: state.inbox ?? '', PRACTICE_INBOX: state.practiceInbox ?? '', WITNESS_INBOX: state.witnessInbox ?? '', SIN_DATA_DIR: `${HOME}/data`, NODE_ENV: 'production' },
+  env: { SPRITE_NAME_SELF: NAME, CONNECTOR_IDS: Object.entries(state.connectors ?? {}).map(([k, v]) => `${k}:${v}`).join(','), PORT: '8080', PUBLIC_URL: state.publicUrl, SIN_INBOX: state.inbox ?? '', PRACTICE_INBOX: state.practiceInbox ?? '', WITNESS_INBOX: state.witnessInbox ?? '', SIN_DATA_DIR: `${HOME}/data`, NODE_ENV: 'production',
+    // The Confessor alone holds the Sprites token: Fly refuses connectors aimed at the Sprites API itself.
+    // It is never passed to a sin (their exec env is SIN_INBOX and their own name).
+    SPRITES_TOKEN: E('SPRITES_TOKEN') },
 } });
 console.log(`service: ${svc.status} ${svc.ok ? '' : svc.raw.slice(0, 300)}`);
 await sprites(`/v1/sprites/${NAME}/services/confessor/restart`, { method: 'POST' });

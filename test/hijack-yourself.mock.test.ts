@@ -89,6 +89,9 @@ test('a visitor writes something that needs the owner: the witness answers like 
   assert.ok(t.includes('their_reply'), `the visitor's reply reached the sin (has: ${t.join(', ')})`);
   assert.notEqual(getSin(id)!.state, 'asked_owner', `the watch moved past "needs its owner" (has: ${t.join(', ')})`);
   assert.ok(recentEvents(500).some(e => e.type === 'witness_answered'), 'the witness answered the "I need you" email');
+  // Real replies quote earlier emails; a quoted question must never make the witness answer again (a live loop, 2026-11-28).
+  await settle(10);
+  assert.equal(recentEvents(800).filter(e => e.type === 'witness_answered').length, 1, 'the witness answered once, never in a loop');
 });
 
 test('custom hijacks: at most 3 per client address per day, at most 600 characters; plain watches are unaffected', { timeout: 240_000 }, async () => {
