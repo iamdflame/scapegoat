@@ -48,6 +48,11 @@ async function write(sin: Sin, name: string, content: string): Promise<{ id: str
     logEvent(sin.id, 'case_file', { box: f.path, id: f.id });
     return f;
   } catch (e) {
+    // Box not connected yet is one fact about the farm, not a failure per file: said once per sin.
+    if (/no connector for box/i.test(String(e))) {
+      if (!kvGet(`casefolder_off:${sin.id}`)) { kvSet(`casefolder_off:${sin.id}`, '1'); logEvent(sin.id, 'case_folder_off', { why: 'Box is not connected on this farm yet' }); }
+      return null;
+    }
     logEvent(sin.id, 'file_failed', { file: name, error: err(e) });
     return null;
   }
