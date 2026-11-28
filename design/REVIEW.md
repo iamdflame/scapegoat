@@ -36,4 +36,16 @@ What they named, and what changed:
 
 ## Round 2 (28 November, live captures after round 1's fixes)
 
-Pending: two fresh judges (art director, UX designer) on nine live captures.
+**Jury (two fresh judges, nine live captures):** art director 6.9 (Design 7.0, Usability 6.5, Creativity 7.5, Content 6.5); UX designer 6.85 (Design 7.0, Usability 6.0, Creativity 7.5, Content 7.5). Both: an AI coding assistant steered by a real concept, about 75% confident; the hero alone could pass as studio work.
+
+What they named, and what changed (deployed the same day):
+- The farm's list used pastel status chips, the same component as the AI mock, and coloured a refused trick like an error: each goat is now one sentence with an ear tag and an arrow; colour means only yellow (you) and blue (the fence holding).
+- The ledger: the outcome now comes first; the events read in five chapters with housekeeping behind the raw toggle; labels are sentence case; timestamps are sans.
+- The tilted phone mock over a photo, twice: the desktop stage now shows the real email flat and readable.
+- Collisions read as accidents (the fence post through trust and diet, the goat's ear through to): no letter is cut at common window sizes.
+- Phones: the address and Copy were not on the first screen; now they follow the goat directly, the headline sits on the photograph's empty backdrop, and both nav links show.
+- Small tells: the translucent film card and status pills are solid; straight apostrophes are now typographic; the email drops its middle dot and italics.
+
+Not yet addressed: a featured record that succeeded (the live arc to Absolved. runs after the mail allowance resets) and one concrete win next to the counters.
+
+**Lighthouse (live, warm):** mobile performance 87 to 89, accessibility 100; desktop performance 98, accessibility 100, best practices 100, SEO 100.
