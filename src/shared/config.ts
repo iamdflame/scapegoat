@@ -57,6 +57,9 @@ export const config = {
   globalWatchPerDay: Number(process.env.GLOBAL_WATCH_PER_DAY ?? (process.env.SIN_MOCK === '1' ? 40 : 8)), // live: a watched arc sends ~10 emails and the mail plan allows 100 a day
   /** Sins holding a Sprite at once: Fly's Free plan allows 3 Sprites, one of them the Confessor's. */
   maxOpenSins: Number(process.env.MAX_OPEN_SINS ?? (process.env.SIN_MOCK === '1' ? 50 : 2)), // the stand-in has no plan cap
+  /** Once this many emails have left today, no new practice sin or watch starts: the rest of the mail plan's
+   *  100 a day is kept for real forwards (a watched arc sends about ten; a real sin two or three). */
+  practiceSendCeiling: Number(process.env.PRACTICE_SEND_CEILING ?? (process.env.SIN_MOCK === '1' ? 10_000 : 60)),
   /** A practice sin gives its Sprite back after this long. */
   practiceTtlMs: Number(process.env.PRACTICE_TTL_MS ?? 15 * 60_000),
   /** "Hijack it yourself": watches with a visitor's own text, per client address per UTC day, and its length. */

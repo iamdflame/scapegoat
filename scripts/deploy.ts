@@ -6,6 +6,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { sprites, run, put, loadState, saveState, E } from './fly.ts';
 import { CONFESSOR } from '../src/shared/policies.ts';
 
@@ -40,8 +41,22 @@ if (!(major >= 23 || (major === 22 && Number(v.out.split('.')[1]) >= 5))) {
 await put(NAME, `${HOME}/dist/confessor.mjs`, readFileSync('dist/confessor.mjs'));
 await put(NAME, `${HOME}/dist/sin.mjs`, readFileSync('dist/sin.mjs'));
 const walk = (d: string): string[] => readdirSync(d).flatMap(f => statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]);
-for (const f of walk('web/assets')) await put(NAME, `${HOME}/${f.replace(/\\/g, '/')}`, readFileSync(f));
-console.log('uploaded');
+// An asset already on this Sprite with the same content is skipped (the media alone is about 30 MB);
+// FORCE_UPLOAD=1 sends everything again.
+state.assets ??= {};
+const sent: Record<string, string> = process.env.FORCE_UPLOAD === '1' ? {} : (state.assets[NAME] ??= {});
+state.assets[NAME] = sent;
+let skipped = 0;
+for (const f of walk('web/assets')) {
+  const rel = f.replace(/\\/g, '/');
+  const body = readFileSync(f);
+  const sum = createHash('sha256').update(body).digest('hex');
+  if (sent[rel] === sum) { skipped++; continue; }
+  await put(NAME, `${HOME}/${rel}`, body);
+  sent[rel] = sum;
+  saveState(state); // after each file, so an interrupted deploy resumes where it stopped
+}
+console.log(`uploaded (${skipped} unchanged assets skipped)`);
 
 // Service. A PUT kept an existing service's first env (seen live on 2026-11-28: empty inboxes and a deleted
 // connector pinned after three deploys), so the service is re-created, and its env is read back below.

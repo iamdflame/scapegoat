@@ -1,8 +1,10 @@
 // Jev (TypeSafe's System One decision model): typed questions in, calibrated answers out.
 // Scapegoat never lets a language model decide what happens next. Jev answers with probabilities
 // and this code routes on thresholds (config.thresholds). If TypeSafe isn't reachable, the same
-// request goes to Ollama's own System One decision models through the Ollama connector; if that
-// fails too, the ledger records that a fallback decided, so no reading is ever passed off as Jev's.
+// request is tried on Ollama's own System One decision models through the Ollama connector (Fly.io's
+// connector refused that endpoint on 2026-11-28, so today this step is skipped with its 403 noted);
+// then the open writer models answer the same typed questions and their probabilities are averaged
+// (llm.ts). The ledger always records who decided, so no reading is ever passed off as Jev's.
 import { call, connection, GatewayError } from './gateway.ts';
 import { config } from './config.ts';
 
@@ -53,10 +55,10 @@ export async function ask<K extends string>(state: string | object, questions: R
       skipped.push(`ollama ${model}: HTTP ${res.status}`);
     } catch (e) { skipped.push(`ollama ${model}: ${reason(e)}`); }
   }
-  // 3. Last resort: an open model asked for the same typed answers, labelled as such.
+  // 3. Last resort: the open models answer the same typed questions; their probabilities are averaged.
   const { fallbackDecide } = await import('./llm.ts');
-  const answers = await fallbackDecide(state, questions);
-  return { answers, decidedBy: 'fallback-llm', model: config.writerModels[0] ?? 'unknown', ms: Date.now() - t0, skipped };
+  const { answers, models } = await fallbackDecide(state, questions);
+  return { answers, decidedBy: 'fallback-llm', model: models.join(' + '), ms: Date.now() - t0, skipped };
 }
 const reason = (e: unknown) => e instanceof GatewayError ? `refused (${e.message.slice(0, 80)})` : (e as Error)?.name === 'AbortError' ? 'timed out' : String((e as Error)?.message ?? e).slice(0, 80);
 
@@ -96,8 +98,8 @@ export const replyQuestions = {
     instructions: 'Where does this reply leave the sender\'s request?',
     criteria: {
       resolved: 'The request is granted or fully settled; nothing more is needed',
-      push_back: 'The other side refuses, delays, or offers less than asked, and a firm reply could change it',
-      needs_owner: 'The other side asks for something only the owner can give or decide: an account detail, a choice between options, a personal fact, an acceptance of a partial offer',
+      push_back: 'The other side refuses, delays, or offers less than asked or something else instead (a voucher, a credit, part of the money), and a firm reply could change it',
+      needs_owner: 'The other side asks for something only the owner can give: an account detail, a personal fact, a document, or a choice between options they set out',
       auto_reply: 'An automatic acknowledgement or out-of-office with no decision',
       other: 'None of these',
     },

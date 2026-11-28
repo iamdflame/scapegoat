@@ -51,11 +51,21 @@ export async function run(name: string, cmd: string[], opts: { env?: Record<stri
   return { code, out };
 }
 
+/** Write one file onto a Sprite. A 5xx or a dropped connection is retried (a 6.6 MB video once got a 502 mid-deploy). */
 export async function put(name: string, path: string, content: Buffer | string): Promise<void> {
   const q = new URLSearchParams({ path, workingDir: '/', mode: '0644', mkdir: 'true' }); // parent directories don't exist on a fresh Sprite
   const body: BodyInit = typeof content === 'string' ? content : new Uint8Array(content);
-  const res = await fetch(`${API}/v1/sprites/${encodeURIComponent(name)}/fs/write?${q}`, { method: 'PUT', headers: { authorization: `Bearer ${E('SPRITES_TOKEN')}`, 'content-type': 'application/octet-stream' }, body, signal: AbortSignal.timeout(180_000) });
-  if (!res.ok) throw new Error(`write ${name}:${path} ${res.status} ${await res.text()}`);
+  let last = '';
+  for (let attempt = 0; attempt < 6; attempt++) {
+    if (attempt) await new Promise(r => setTimeout(r, 2000 * attempt));
+    try {
+      const res = await fetch(`${API}/v1/sprites/${encodeURIComponent(name)}/fs/write?${q}`, { method: 'PUT', headers: { authorization: `Bearer ${E('SPRITES_TOKEN')}`, 'content-type': 'application/octet-stream' }, body, signal: AbortSignal.timeout(180_000) });
+      if (res.ok) return;
+      last = `${res.status} ${await res.text()}`;
+      if (res.status < 500) break;
+    } catch (e) { last = `${String(e)} ${String((e as { cause?: unknown }).cause ?? "")}`; }
+  }
+  throw new Error(`write ${name}:${path} ${last}`);
 }
 
 const STATE = join('deploy', 'state.json');

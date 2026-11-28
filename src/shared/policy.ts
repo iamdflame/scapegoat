@@ -14,14 +14,28 @@ function actorInput(counterpartyDomain: string, topic: string, url?: string): Re
   return { domain: counterpartyDomain, topic, ...(url ? { url } : {}), maxPages: 3, maxCharsPerPage: 6000 };
 }
 
+type Item = { metadata?: { url?: string; title?: string }; markdown?: string; text?: string; onTopic?: boolean; checks?: { droppedAgentDirectedLines?: number } };
+type Run = { data?: { id?: string; status?: string; defaultDatasetId?: string } };
+
+/** Why a fetch failed, in the gateway's or Apify's own words: the sin logs it rather than quoting nothing silently. */
+export class PolicyFetchError extends Error {}
+
+/**
+ * Fly.io's Apify connector forwards Apify's run API and refuses its synchronous shortcuts: from a sealed sin on
+ * 2026-11-28, POST /v2/acts/<actor>/run-sync-get-dataset-items (and the /v2/actors/ spellings of run-sync) answered
+ * 403 "endpoint is not supported by the Apify connector", while POST /v2/actors/<actor>/runs?waitForFinish=60 and
+ * GET /v2/datasets/<id>/items answered 201 and 200. So: start the run, let Apify hold the request until it
+ * finishes (Policy Finder takes 2 to 4 s), then read the run's dataset.
+ */
 export async function fetchPolicy(counterpartyDomain: string, topic: string, url?: string): Promise<PolicyPage[]> {
   const conn = await connection('apify');
   if (url) { try { counterpartyDomain = new URL(url).hostname; } catch { /* keep */ } }
-  const res = await call<Array<{ metadata?: { url?: string; title?: string }; markdown?: string; text?: string; onTopic?: boolean; checks?: { droppedAgentDirectedLines?: number } }>>(
-    conn, `/v2/acts/${config.policyActor}/run-sync-get-dataset-items`,
-    { json: actorInput(counterpartyDomain, topic, url), timeoutMs: 120_000 },
-  );
-  if (!res.ok || !Array.isArray(res.body)) return [];
+  const run = await call<Run>(conn, `/v2/actors/${config.policyActor}/runs?waitForFinish=60`, { json: actorInput(counterpartyDomain, topic, url), timeoutMs: 90_000, retries: 1 });
+  if (!run.ok) throw new PolicyFetchError(`start: HTTP ${run.status} ${(run.refusal ?? run.raw).slice(0, 160)}`);
+  const { status, defaultDatasetId } = run.body?.data ?? {};
+  if (status !== 'SUCCEEDED' || !defaultDatasetId) throw new PolicyFetchError(`the Actor's run ended ${status ?? 'without a status'} after 60 s`);
+  const res = await call<Item[]>(conn, `/v2/datasets/${encodeURIComponent(defaultDatasetId)}/items?clean=true&format=json`, { timeoutMs: 30_000, retries: 2 });
+  if (!res.ok || !Array.isArray(res.body)) throw new PolicyFetchError(`read: HTTP ${res.status} ${(res.refusal ?? res.raw).slice(0, 160)}`);
   const now = new Date().toISOString();
   return res.body
     .map(item => ({

@@ -6,13 +6,25 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { config } from '../shared/config.ts';
 import { processInbox, bell, slotFree } from './confessor.ts';
-import { db, getSin, events, recentEvents, recentSins, sinBySubject, stats, kvGet, logEvent, serves, latestWin } from './db.ts';
-import { sendPracticeSin, startWatch, watchBooking, watchIsCustom, cleanHijack, clientAddress, POLICY_HTML_TEXT } from './practice.ts';
+import { db, getSin, events, recentEvents, recentSins, sinBySubject, stats, kvGet, logEvent, serves, latestWin, countSend, sendsToday } from './db.ts';
+import { sendPracticeSin, startWatch, watchBooking, watchIsCustom, cleanHijack, clientAddress, POLICY_HTML_TEXT, MAIL_KEPT } from './practice.ts';
 import * as mail from '../shared/mail.ts';
+import * as sprites from '../shared/sprites.ts';
 import * as pages from './web.ts';
 
 const app = new Hono();
 const started = Date.now();
+mail.onEverySend(countSend); // today's sends, against the mail plan's daily allowance
+
+// The page names a partner only while its connector exists in the org (read from the Sprites API, every 5 minutes).
+async function refreshLive() {
+  try {
+    const r = await sprites.connectorPolicies();
+    if (r.connections) pages.setLive({ jev: r.connections.some(c => /typesafe/i.test(c.provider)), box: r.connections.some(c => /^box$/i.test(c.provider)) });
+  } catch { /* keep the last reading */ }
+}
+void refreshLive();
+setInterval(() => void refreshLive(), 5 * 60_000).unref();
 
 // Every page is revalidated on each visit, so a browser never shows a copy from before the last deploy.
 app.use('*', async (c, next) => {
@@ -91,7 +103,7 @@ app.post('/watch', async c => {
     if (/429|limit/i.test(String(e))) return refuse(`The farm has sent all the mail it may send today. It opens again tomorrow.${lastFinished() ? ` Meanwhile, here is one from start to finish: ${lastFinished()}` : ''}`, 429);
     throw e;
   }
-  if (!r.ok) return refuse(r.reason ?? 'Not now.', 429);
+  if (!r.ok) return refuse(r.reason === MAIL_KEPT && lastFinished() ? `${MAIL_KEPT} Or follow one that finished: ${lastFinished()}` : r.reason ?? 'Not now.', 429);
   void processInbox(); // the witness's mail is already waiting
   return wantsHtml ? c.redirect(`/watch/${r.token}`, 303) : c.json(r, 200);
 });
@@ -124,13 +136,16 @@ app.get('/watch/:token', c => {
   return c.html(pages.watchWaiting(w.booking, w.custom));
 });
 
-/** Health asserts outcomes: the inbox was swept recently and the ledger answers. */
-app.get('/health', c => {
-  const sweep = kvGet('last_inbox_sweep');
-  const ageMin = sweep ? (Date.now() - Date.parse(sweep)) / 60_000 : Infinity;
+/** Health asserts outcomes: the inbox can be read and is read, and the ledger answers. The farm is woken by
+ *  AgentMail's doorbell, so with no mail arriving nothing reads the inbox; a health check reads it itself when it
+ *  hasn't been read for two minutes (bounded, and serialized with every other sweep), then reports. */
+app.get('/health', async c => {
+  const age = () => { const sweep = kvGet('last_inbox_sweep'); return sweep ? (Date.now() - Date.parse(sweep)) / 60_000 : Infinity; };
+  if (age() > 2) await Promise.race([processInbox().catch(() => undefined), new Promise(r => setTimeout(r, 8000))]);
+  const ageMin = age();
   const s = stats();
   const healthy = ageMin < 30 || Date.now() - started < 120_000;
-  return c.json({ healthy, lastInboxSweepMinutesAgo: Number.isFinite(ageMin) ? Math.round(ageMin) : null, stats: s, uptimeS: Math.round((Date.now() - started) / 1000) }, healthy ? 200 : 503);
+  return c.json({ healthy, lastInboxSweepMinutesAgo: Number.isFinite(ageMin) ? Math.round(ageMin) : null, sendsToday: sendsToday(), stats: s, uptimeS: Math.round((Date.now() - started) / 1000) }, healthy ? 200 : 503);
 });
 
 // Static assets (brand, fonts, images, video). Byte ranges are served, because Safari plays a <video>

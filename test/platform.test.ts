@@ -64,11 +64,18 @@ test('preferences: the owner\'s latest word first, then the most relevant; the s
   assert.deepEqual(pickPreferences([]), []);
 });
 
-test('when TypeSafe is down, Ollama\'s decision model decides, and the ledger can say why', async () => {
+// Fly.io's Ollama connector refuses /v1/systemone (measured from a sealed sin on 2026-11-28), and the stand-in now
+// refuses it the same way. This test used to expect Ollama's decision model to answer, which can't happen on Fly.
+test('when TypeSafe is down, Fly\'s Ollama connector refuses its decision models, and the open models\' averaged vote decides, saying why', async () => {
   mockFailProvider('typesafe', 2); // the call and its one retry
-  const d = await ask('Thank you for contacting us. As a goodwill gesture we can offer a $150 voucher.', replyQuestions);
-  assert.equal(d.decidedBy, 'ollama-system-one');
+  const d = await ask('Thank you for contacting Overbook Air. Your fare class is non-refundable. As a goodwill gesture we can offer a $150 travel voucher instead of a refund.', replyQuestions);
+  assert.equal(d.decidedBy, 'fallback-llm');
   assert.ok(d.skipped?.some(s => /^typesafe: HTTP 503/.test(s)), `skipped: ${JSON.stringify(d.skipped)}`);
+  assert.ok(d.skipped?.some(s => /^ollama clef: HTTP 403/.test(s)), `skipped: ${JSON.stringify(d.skipped)}`);
+  assert.equal(d.model.split(' + ').length, 3, 'all three writer models voted');
+  const status = top(d.answers.status);
+  assert.equal(status.label, 'push_back');
+  assert.ok(status.p >= 0.8, `a voucher instead of a refund is a confident push-back (${status.p})`);
 });
 
 test('when TypeSafe and every Ollama decision model are down, an open model answers, labelled as the fallback', async () => {
@@ -84,12 +91,23 @@ test('when TypeSafe and every Ollama decision model are down, an open model answ
   } finally { mockFailProvider('ollama', 0); }
 });
 
-test('the open-model fallback keeps its own probabilities: normalised, the top one taken; a bare label stays at 0.5', async () => {
-  const { choiceAnswer } = await import('../src/shared/llm.ts');
-  const a = choiceAnswer({ resolved: 0.9, push_back: 0.05, other: 0.05 }, ['resolved', 'push_back', 'other']) as { choice: string; confidence: number };
-  assert.equal(a.choice, 'resolved');
-  assert.ok(Math.abs(a.confidence - 0.9) < 1e-9);
-  const b = choiceAnswer({ resolved: 2, push_back: 6 }, ['resolved', 'push_back', 'other']) as { choice: string; confidence: number };
-  assert.deepEqual([b.choice, b.confidence], ['push_back', 0.75]);
-  assert.deepEqual(choiceAnswer('resolved', ['resolved']), { type: 'choice', choice: 'resolved', confidence: 0.5 });
+// Changed with the vote (2026-11-28): one model's bare label used to become 0.5, so on live every reading sat
+// below the act-alone thresholds and every step went to the owner. Now models' probabilities are averaged, a
+// bare label is one vote, and a lone model is capped below every threshold that lets code act.
+test('the open-model vote: probabilities normalised and averaged, a bare label is one vote, a lone model never acts alone', async () => {
+  const { voteChoice, distribution, LONE_CAP } = await import('../src/shared/llm.ts');
+  const L = ['resolved', 'push_back', 'other'];
+  assert.deepEqual(distribution({ resolved: 2, push_back: 6 }, L), { resolved: 0.25, push_back: 0.75, other: 0 });
+  assert.deepEqual(distribution('push_back', L), { resolved: 0, push_back: 1, other: 0 });
+  assert.equal(distribution('nonsense', L), null);
+  const agree = voteChoice([{ resolved: 0.9, push_back: 0.05, other: 0.05 }, 'resolved', { resolved: 0.8, other: 0.2 }], L) as { choice: string; confidence: number };
+  assert.equal(agree.choice, 'resolved');
+  assert.ok(Math.abs(agree.confidence - (0.9 + 1 + 0.8) / 3) < 1e-9, `${agree.confidence}`);
+  const split = voteChoice(['resolved', 'push_back', 'resolved'], L) as { choice: string; confidence: number };
+  assert.equal(split.choice, 'resolved');
+  assert.ok(split.confidence < 0.8, 'two of three agreeing is not enough to act alone');
+  const lone = voteChoice([{ resolved: 1 }, 'nonsense', null], L) as { choice: string; confidence: number };
+  assert.equal(lone.choice, 'resolved');
+  assert.equal(lone.confidence, LONE_CAP);
+  assert.ok(LONE_CAP < 0.8, 'below act-alone');
 });

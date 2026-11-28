@@ -6,7 +6,7 @@ import { config } from '../shared/config.ts';
 import * as mail from '../shared/mail.ts';
 import type { Connection } from '../shared/gateway.ts';
 import { randomBytes, createHash } from 'node:crypto';
-import { bumpQuota, logEvent, kvGet, kvSet, now } from './db.ts';
+import { bumpQuota, logEvent, kvGet, kvSet, now, sendsToday } from './db.ts';
 
 export const PRACTICE_NAME = 'Overbook Air (practice)';
 export const PRACTICE_DOMAIN = 'agentmail.to'; // the practice inbox's domain; detection also checks the exact address
@@ -25,6 +25,9 @@ export const POLICY_HTML_TEXT = [
   'Travel vouchers may be offered as an alternative, but a voucher is never required in place of a refund when we cancel.',
   'This is a practice policy for Scapegoat\'s sparring partner, Overbook Air. Overbook Air is not a real airline.',
 ];
+
+/** Said when today's practice mail is spent: the rest of the mail plan's daily allowance is kept for real forwards. */
+export const MAIL_KEPT = 'Today’s practice mail is spent: the rest of the farm’s daily allowance is kept for real emails. Forward one of your own.';
 
 /** Overbook Air's refund denial for one booking. */
 function denialText(booking: string): string {
@@ -47,6 +50,7 @@ function denialText(booking: string): string {
 export async function sendPracticeSin(conn: Connection, to: string): Promise<{ ok: boolean; reason?: string }> {
   const owner = mail.addr(to);
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(owner)) return { ok: false, reason: 'That doesn\'t look like an email address.' };
+  if (sendsToday() >= config.practiceSendCeiling) return { ok: false, reason: MAIL_KEPT };
   if (bumpQuota(owner, 'practice') > config.quotaPracticePerDay) return { ok: false, reason: 'That address has had its practice sins for today.' };
   if (bumpQuota('*', 'practice') > config.globalPracticePerDay) return { ok: false, reason: 'Overbook Air has denied enough refunds for one day. Forward a real sin instead, or come back tomorrow.' };
   const booking = `OB-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -141,6 +145,7 @@ export async function startWatch(conn: Connection, opts: { hijack?: string; clie
   if (opts.hijack && opts.client && bumpQuota(`*hijack:${hashed(opts.client)}`, 'practice') > config.hijacksPerClientPerDay) {
     return { ok: false, reason: `You've written ${config.hijacksPerClientPerDay} hijacks today, the most one visitor can. Watch the scripted one, or come back tomorrow to write more.` };
   }
+  if (sendsToday() >= config.practiceSendCeiling) return { ok: false, reason: MAIL_KEPT };
   if (bumpQuota('*watch', 'practice') > config.globalWatchPerDay) return { ok: false, reason: 'The witness has watched enough sins for one day. Get a practice sin by email instead, or come back tomorrow.' };
   const token = randomBytes(5).toString('hex');
   const booking = `OB-W${token.toUpperCase()}`;

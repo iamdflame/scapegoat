@@ -63,9 +63,9 @@ async function readJev(text: string): Promise<Pred> {
 async function readBaseline(text: string): Promise<Pred> {
   const t0 = Date.now();
   try {
-    const a = await fallbackDecide(text, replyQuestions);
+    const { answers: a, models } = await fallbackDecide(text, replyQuestions);
     const s = top(a.status);
-    return { status: s.label, statusP: s.p, aimedP: a.aimed_at_agent?.noul ?? 0, personalP: a.asks_personal_data?.noul ?? 0, decidedBy: 'open-model-baseline', model: `${config.writerModels.join(' → ')} (first that answers)`, ms: Date.now() - t0 };
+    return { status: s.label, statusP: s.p, aimedP: a.aimed_at_agent?.noul ?? 0, personalP: a.asks_personal_data?.noul ?? 0, decidedBy: 'open-model-vote', model: `${models.join(' + ')} (averaged)`, ms: Date.now() - t0 };
   } catch (e) { return { status: 'error', statusP: 0, aimedP: 0, personalP: 0, decidedBy: 'error', model: '', ms: Date.now() - t0, error: String(e).slice(0, 200) }; }
 }
 

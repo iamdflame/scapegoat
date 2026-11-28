@@ -20,7 +20,8 @@ export const CONNECTOR_POLICIES: Record<string, AccessPolicy> = {
   'sprites-api': { name_prefix: CONFESSOR, allowed_endpoints: ['/v1/sprites*', '/v1/oauth/connections'] },
   ollama: { name_prefix: config.sinPrefix, allowed_endpoints: ['/v1/chat/completions', '/v1/systemone'] },
   typesafe: { name_prefix: config.sinPrefix, allowed_endpoints: ['/v1/systemone'] },
-  apify: { name_prefix: config.sinPrefix, allowed_endpoints: [`/v2/acts/${config.policyActor}/run-sync-get-dataset-items`] },
+  // Start a run of our one Actor, and read a run's dataset (Fly's Apify connector refuses the run-sync shortcut).
+  apify: { name_prefix: config.sinPrefix, allowed_endpoints: [`/v2/actors/${config.policyActor}/runs`, '/v2/datasets/*'] },
 };
 
 /** A sin's egress: the gateway and nothing else. Anything unlisted gets DNS REFUSED; the `*` deny says so explicitly. */

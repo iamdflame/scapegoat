@@ -48,9 +48,9 @@ From `POLICIES` in `scripts/setup.ts` and the network policies set in `src/share
 
 | Connector | Access policy | A sin (`sin-<6 hex>-x`) | The Confessor (`sin-confessor`) |
 |---|---|---|---|
-| Ollama Cloud | name prefix `sin-`; endpoints `/v1/chat/completions`, `/v1/systemone` | yes, those two paths | yes, those two paths |
+| Ollama Cloud | name prefix `sin-`; endpoints `/v1/chat/completions`, `/v1/systemone` (Fly.io's Ollama connector refuses the second itself) | yes, those two paths | yes, those two paths |
 | TypeSafe | name prefix `sin-`; endpoint `/v1/systemone` | yes | yes |
-| Apify | name prefix `sin-`; endpoint `/v2/acts/maturer_quantity~policy-finder/run-sync-get-dataset-items` (our Actor, `actors/policy-finder`) | yes, that Actor only | yes |
+| Apify | name prefix `sin-`; endpoints `/v2/actors/maturer_quantity~policy-finder/runs` (start our Actor, `actors/policy-finder`) and `/v2/datasets/*` (read a run's results). Fly.io's Apify connector refuses the `run-sync` shortcuts. `/v2/datasets/*` lets a sin read any dataset in the account, which holds only Policy Finder's public policy text | yes, that Actor only, and datasets | yes |
 | AgentMail | name prefix `sin-confessor` | **no** (403) | yes, every path |
 | Box | name prefix `sin-confessor` | **no** | yes |
 | Pinecone | name prefix `sin-confessor` | **no** | yes |

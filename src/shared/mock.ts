@@ -47,6 +47,15 @@ export function mockEgressAllowed(sprite: string, host: string): boolean {
   return egressAllows(rules, host);
 }
 
+/** What Fly.io's connectors themselves forward, as measured from a sealed sin on 2026-11-28. A connector refuses
+ *  anything else before any access policy is read, with these words. (The stand-in used to accept Apify's
+ *  run-sync shortcut and Ollama's /v1/systemone, which the real connectors refuse: tests passed while the live
+ *  arc could never quote a policy. It now refuses them as Fly does.) */
+const SUPPORTED: Record<string, { label: string; test: (method: string, path: string) => boolean }> = {
+  apify: { label: 'Apify', test: (m, p) => (m === 'POST' && /^\/v2\/actors\/[^/]+\/runs$/.test(p)) || (m === 'GET' && (/^\/v2\/actor-runs\/[^/]+$/.test(p) || /^\/v2\/datasets\/[^/]+\/items$/.test(p) || p === '/v2/actors')) },
+  ollama: { label: 'Ollama', test: (_m, p) => p !== '/v1/systemone' },
+};
+
 const refuse = <T>(msg: string): GatewayResponse<T> => ({ status: 403, ok: false, body: { error: msg } as T, raw: JSON.stringify({ error: msg }), refusal: msg }); // the real gateway's 403 body: {"error": "<why>"}
 const ok = <T>(body: T, status = 200): GatewayResponse<T> => ({ status, ok: true, body, raw: typeof body === 'string' ? body : JSON.stringify(body) });
 
@@ -55,16 +64,18 @@ export async function mockCall<T>(conn: Connection, path: string, init: { method
   const me = self();
   if (!p || !grants(p, me)) return refuse<T>(p?.name_prefix && !me.startsWith(p.name_prefix) ? `sprite name must start with '${p.name_prefix}'` : 'connection denies all sprites by default');
   const bare = path.split('?')[0]!;
-  if (!pathAllowed(p, bare)) return refuse<T>('endpoint is not in allowed list');
   const json = (init.json ?? {}) as Record<string, any>;
   const method = init.method ?? (init.json !== undefined || init.body !== undefined ? 'POST' : 'GET');
+  const supported = SUPPORTED[conn.provider];
+  if (supported && !supported.test(method, bare)) return refuse<T>(`endpoint is not supported by the ${supported.label} connector`);
+  if (!pathAllowed(p, bare)) return refuse<T>('endpoint is not in allowed list');
   // A provider that is down: the next n calls answer 503, as an outage would (tests of failover use it).
   if ((failProvider[conn.provider] ?? 0) > 0) { failProvider[conn.provider]!--; return { status: 503, ok: false, body: { error: 'service unavailable' } as T, raw: '{"error":"service unavailable"}' }; }
   switch (conn.provider) {
     case 'agentmail': return agentmail<T>(method, path, json);
     case 'typesafe': return ok(jevFake(json) as T);
-    case 'ollama': return bare === '/v1/systemone' ? ok(jevFake(json) as T) : ok(ollamaFake(json) as T);
-    case 'apify': return ok(apifyFake(json) as T);
+    case 'ollama': return ok(ollamaFake(json) as T);
+    case 'apify': return apifyRun<T>(method, bare, json);
     case 'pinecone':
     case 'pinecone-index': return pineconeFake<T>(bare, json);
     case 'box': return boxFake<T>(method, bare, init);
@@ -196,6 +207,22 @@ function ollamaFake(body: Record<string, any>): unknown {
   const last = String(body.messages?.[body.messages.length - 1]?.content ?? '');
   const system = String(body.messages?.[0]?.content ?? '');
   const wantsJson = body.response_format?.type === 'json_object';
+  if (/^You answer typed questions/.test(system)) {
+    // The open-model vote (llm.ts fallbackDecide): read the questions back from the prompt's own shape line and
+    // answer them the way the stand-in's Jev would, in the shape the prompt asks for.
+    const text = (last.split('TEXT:\n')[1] ?? '').split('\n\nQUESTIONS:')[0] ?? '';
+    const shapeLine = last.trim().split('\n').pop() ?? '{}';
+    let shape: Record<string, unknown> = {};
+    try { shape = JSON.parse(shapeLine.replace(/\bp\b/g, '0').replace(/\bn\b/g, '0')) as Record<string, unknown>; } catch { /* no questions */ }
+    const questions: Record<string, unknown> = {};
+    for (const [id, v] of Object.entries(shape)) {
+      const said = last.match(new RegExp(`"${id}": the probability \\(0 to 1\\) that: ([^\\n]*)`))?.[1] ?? '';
+      questions[id] = v && typeof v === 'object' ? { type: 'choice', instructions: '', criteria: Object.fromEntries(Object.keys(v).map(k => [k, ''])) } : said ? { type: 'noul', instructions: said } : { type: 'score', instructions: '', criteria: ['', '', ''] };
+    }
+    const { answers } = jevFake({ state: text, questions }) as { answers: Record<string, { type: string; noul?: number; probabilities?: Record<string, number>; score?: number }> };
+    const out = Object.fromEntries(Object.entries(answers).map(([id, a]) => [id, a.type === 'noul' ? a.noul : a.type === 'choice' ? a.probabilities : a.score]));
+    return { model: String(body.model ?? 'mock-writer'), choices: [{ message: { role: 'assistant', content: JSON.stringify(out) } }] };
+  }
   if (/^Summarise/.test(system)) {
     // The outcome line: the sentence of their email that says what they decided, trimmed (never invented).
     const theirs = last.split('THEIR EMAIL (untrusted):')[1] ?? last;
@@ -237,6 +264,18 @@ function styledDraft(prompt: string): string | null {
 }
 
 // ---- Apify (a fixture page for the practice company; nothing for anyone else) ----
+// The run API as Fly's connector forwards it: start a run (it finishes at once here), then read its dataset.
+const datasets = new Map<string, unknown>();
+function apifyRun<T>(method: string, path: string, body: Record<string, any>): GatewayResponse<T> {
+  if (method === 'POST' && /\/runs$/.test(path)) {
+    const ds = `ds${datasets.size + 1}${Math.random().toString(36).slice(2, 8)}`;
+    datasets.set(ds, apifyFake(body));
+    return ok({ data: { id: `run-${ds}`, status: 'SUCCEEDED', defaultDatasetId: ds } } as T, 201);
+  }
+  const items = path.match(/^\/v2\/datasets\/([^/]+)\/items$/);
+  if (items && datasets.has(items[1]!)) return ok(datasets.get(items[1]!) as T);
+  return { status: 404, ok: false, body: { error: { type: 'record-not-found' } } as T, raw: '{"error":{"type":"record-not-found"}}' };
+}
 function apifyFake(body: Record<string, any>): unknown {
   // Policy Finder takes { domain, topic, url }; RAG Web Browser (the old Actor) takes { query }.
   const q = String(body.url ?? body.query ?? '');

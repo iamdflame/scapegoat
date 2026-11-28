@@ -77,9 +77,11 @@ test('the real connector table: only the Confessor reaches mail, files and memor
   for (const name of ['ollama', 'apify']) assert.ok(grants(CONNECTOR_POLICIES[name], sin), `${name}: the sin may`);
   assert.ok(pathAllowed(CONNECTOR_POLICIES.ollama!, '/v1/chat/completions'));
   assert.ok(!pathAllowed(CONNECTOR_POLICIES.ollama!, '/api/pull'), 'a sin cannot pull models or reach other Ollama endpoints');
-  assert.ok(pathAllowed(CONNECTOR_POLICIES.apify!, '/v2/acts/maturer_quantity~policy-finder/run-sync-get-dataset-items?timeout=60'));
-  assert.ok(!pathAllowed(CONNECTOR_POLICIES.apify!, '/v2/acts/apify~website-content-crawler/run-sync-get-dataset-items'), 'only our one Actor');
+  assert.ok(pathAllowed(CONNECTOR_POLICIES.apify!, '/v2/actors/maturer_quantity~policy-finder/runs?waitForFinish=60'));
+  assert.ok(pathAllowed(CONNECTOR_POLICIES.apify!, '/v2/datasets/azE9KAbOCj4SW11Ns/items?clean=true&format=json'));
+  assert.ok(!pathAllowed(CONNECTOR_POLICIES.apify!, '/v2/actors/apify~website-content-crawler/runs'), 'only our one Actor');
   assert.ok(!pathAllowed(CONNECTOR_POLICIES.apify!, '/v2/users/me'));
+  assert.ok(!pathAllowed(CONNECTOR_POLICIES.apify!, '/v2/actor-runs/abc/metamorph'), 'no run controls');
   assert.ok(pathAllowed(CONNECTOR_POLICIES['sprites-api']!, '/v1/sprites/sin-3f2a9c-x/exec'));
   assert.ok(!pathAllowed(CONNECTOR_POLICIES['sprites-api']!, '/v1/organizations'));
 });

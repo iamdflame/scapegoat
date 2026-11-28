@@ -153,3 +153,24 @@ test('health answers with its numbers; the bell rings at most once in 30 seconds
   assert.equal(second.body.skipped, 'rang recently');
   assert.equal((await app.request('/bell')).status, 404, 'the bell is POST only');
 });
+
+test('the mail plan\'s daily allowance: once practice has spent its share, no new practice or watch starts, and a real forward still does', async () => {
+  const { kvSet, now, sendsToday } = await import('../src/confessor/db.ts');
+  assert.ok(sendsToday() > 0, 'every email that left today was counted');
+  const before = sendsToday();
+  kvSet(`sends:${now().slice(0, 10)}`, String(config.practiceSendCeiling));
+  try {
+    const w = await app.request('/watch', { method: 'POST' });
+    assert.equal(w.status, 429);
+    assert.match(String((await w.json() as { reason?: string }).reason), /kept for real emails/);
+    const p = await app.request('/practice?email=judge%40example.com', { method: 'POST' });
+    assert.equal(p.status, 400);
+    assert.match(String((await p.json() as { reason?: string }).reason), /kept for real emails/);
+    const sinsBefore = (db.prepare('SELECT COUNT(*) AS n FROM sins WHERE practice = 0').get() as { n: number }).n;
+    mock.mockInbound('Second Owner <second@example.com>', config.inbox, 'Fwd: Your claim 7781',
+      `get my money back\n\n---------- Forwarded message ---------\nFrom: Northwind Insurance <claims@northwind.example>\nSubject: Your claim 7781\n\nWe are unable to pay this claim.`);
+    for (let i = 0; i < 4; i++) await processInbox();
+    const sinsAfter = (db.prepare('SELECT COUNT(*) AS n FROM sins WHERE practice = 0').get() as { n: number }).n;
+    assert.equal(sinsAfter, sinsBefore + 1, 'a real forward is still eaten');
+  } finally { kvSet(`sends:${now().slice(0, 10)}`, String(before)); }
+});

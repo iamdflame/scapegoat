@@ -34,11 +34,17 @@ export interface OutMail { to: string | string[]; subject: string; text: string;
 
 const enc = encodeURIComponent;
 
+/** Called after every email that actually left (send or reply), so the Confessor can count today's sends
+ *  against the mail plan's daily allowance. */
+let afterSend: (() => void) | null = null;
+export function onEverySend(f: () => void) { afterSend = f; }
+
 export async function confessorMail(): Promise<Connection> { return connection('agentmail'); }
 
 export async function send(conn: Connection, inbox: string, m: OutMail): Promise<{ message_id: string; thread_id: string }> {
   const res = await call<{ message_id: string; thread_id: string }>(conn, `/v0/inboxes/${enc(inbox)}/messages/send`, { json: m });
   if (!res.ok) throw new Error(`send failed ${res.status}: ${res.raw.slice(0, 300)}`);
+  afterSend?.();
   return res.body;
 }
 
@@ -46,6 +52,7 @@ export async function send(conn: Connection, inbox: string, m: OutMail): Promise
 export async function reply(conn: Connection, inbox: string, messageId: string, m: { text: string; html?: string; labels?: string[]; cc?: string[] }): Promise<{ message_id: string; thread_id: string }> {
   const res = await call<{ message_id: string; thread_id: string }>(conn, `/v0/inboxes/${enc(inbox)}/messages/${enc(messageId)}/reply`, { json: m });
   if (!res.ok) throw new Error(`reply failed ${res.status}: ${res.raw.slice(0, 300)}`);
+  afterSend?.();
   return res.body;
 }
 

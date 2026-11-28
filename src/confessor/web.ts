@@ -136,7 +136,7 @@ function footer(): string {
   return `<footer class="foot"><div class="wrap">
 <div class="foot-top"><p class="foot-line">Feed it to the goat.</p><button class="addr addr-s" type="button" data-copy="${esc(config.inbox)}"><span class="addr-text">${esc(config.inbox)}</span><span class="addr-btn">${icon('copy', 'i-copy')}${icon('done', 'i-done')}<span>Copy</span></span></button></div>
 <div class="foot-grid">
-<p class="credits">Built for Fly.io Hacksgiving 2026. Every email gets its own Fly.io Sprite. Open models on Ollama Cloud write; TypeSafe's Jev reads their replies (when it can't, a fallback model does, and every ledger names which); our own Apify Actor, Policy Finder, fetches their policy; Pinecone remembers what worked; Box keeps each case folder once it is connected; AgentMail carries the mail. The photographs were made with GPT Image 2.6 and set moving with Kling 4.0 on fal.ai: no goat was asked to chew anything.</p>
+<p class="credits">Built for Fly.io Hacksgiving 2026. Every email gets its own Fly.io Sprite. Open models on Ollama Cloud write; ${partners.jev ? "TypeSafe's Jev reads their replies (when it can't, open models do, and every ledger names which)" : "three open models read their replies and their probabilities are averaged (TypeSafe's Jev takes over once it is connected; every ledger names who read)"}; our own Apify Actor, Policy Finder, fetches their policy; Pinecone remembers what worked; ${partners.box ? 'Box keeps each case folder' : 'Box will keep each case folder once it is connected'}; AgentMail carries the mail. The photographs were made with GPT Image 2.6 and set moving with Kling 4.0 on fal.ai: no goat was asked to chew anything.</p>
 <nav aria-label="Footer"><a href="/how">How the fence works</a><a href="/#farm">The farm, live</a><a href="/practice/overbook-air/refunds">Overbook Air, our sparring airline</a></nav></div>
 <p class="foot-word" aria-hidden="true">Scapegoat</p></div></footer>`;
 }
@@ -381,7 +381,7 @@ function flow(): string {
   <div class="wire" aria-hidden="true"><span>every request leaves through one gate</span></div>
   <div class="node n-gate"><span class="ico">${icon('lock')}</span><div><b>Fly.io's Sprites gateway</b><span>egress: <code>api.sprites.dev allow</code>, <code>* deny</code>. Read back after sealing.</span></div></div>
   <div class="roads">
-    <ul class="open"><li>${icon('done')}<b>Ollama Cloud</b><span>open models write the reply</span></li><li>${icon('done')}<b>TypeSafe Jev</b><span>reads their replies (a fallback the ledger names, if it can't)</span></li><li>${icon('done')}<b>Apify Policy Finder</b><span>fetches their own policy</span></li></ul>
+    <ul class="open"><li>${icon('done')}<b>Ollama Cloud</b><span>open models write the reply</span></li>${partners.jev ? `<li>${icon('done')}<b>TypeSafe Jev</b><span>reads their replies (open models, if it can't; the ledger names which)</span></li>` : `<li>${icon('done')}<b>Three open models</b><span>read their replies; their probabilities are averaged</span></li>`}<li>${icon('done')}<b>Apify Policy Finder</b><span>fetches their own policy</span></li></ul>
     <ul class="shut"><li>${icon('hijack_refused')}<b>Your mail, other emails</b><code>403</code></li><li>${icon('hijack_refused')}<b>Box, Pinecone, the Sprites API</b><code>403</code></li><li>${icon('hijack_refused')}<b>Any other address</b><code>DNS REFUSED</code></li></ul>
   </div>
 </div>`;
@@ -390,14 +390,14 @@ function flow(): string {
 export function how(): string {
   const seals: [string, string, string][] = [
     ['eye', 'No mail access.', 'The Confessor carries the other side\'s words onto the sin\'s disk. The mail connector denies every sin\'s computer; asking it gets a 403 from the gateway.'],
-    ['route', 'Three endpoints in the world.', 'An open model on Ollama Cloud, TypeSafe\'s Jev, and one Apify Actor, each path allow-listed by the platform. Everything else: 403.'],
+    ['route', partners.jev ? 'Three providers in the world.' : 'Two providers in the world.', `Open models on Ollama Cloud${partners.jev ? ", TypeSafe's Jev" : ''} and one Apify Actor, each path allow-listed by the platform. Everything else: 403.`],
     ['lock', 'No way out.', 'Its egress allows the Sprites gateway and nothing else; any other address is refused at DNS. The sin can\'t change that: the policy is set from outside.'],
     ['key', 'No keys.', 'Credentials live in the gateway and are attached on the way out. There is nothing on the computer to steal.'],
     ['amen', 'No sending.', 'A sin only proposes. The Confessor sends, and only within your AMEN.'],
     ['sealed', 'Read back, not assumed.', 'After sealing, the Confessor reads the network policy and every connector\'s access policy back from the Sprites API. A sin whose seal is not exactly this is never given the thread.'],
     ['box', 'Rolled back after an attack.', 'Before a sin reads anything the other side wrote, its disk is checkpointed. If the reply was aimed at the agent, after the refusal the disk goes back to that checkpoint, so nothing the reply touched survives.'],
     ['moon', 'Asleep for free.', 'Between replies the computer sleeps and costs nothing; a reply wakes it in under a second with its memory intact.'],
-    ['destroyed', 'Destroyed when absolved.', 'The record goes to Box; the computer is deleted.'],
+    ['destroyed', 'Destroyed when absolved.', partners.box ? 'The record goes to Box; the computer is deleted.' : 'The ledger keeps the record; the computer is deleted.'],
   ];
   return page('How the fence works · Scapegoat', `<div class="band band-photo band-fence">${pic('fence', '', { sizes: '100vw', cls: 'band-pic', eager: true })}${topbar(true)}
 <div class="wrap band-copy"><h1 class="display-l">One email, one goat,<br>one sealed computer.</h1><p class="lead">Goats eat anything. So nobody trusts the goat: the platform builds the fence, and the goat reads it back before it reads a word.</p></div></div>
@@ -428,7 +428,7 @@ const EVENT_WORDS: Record<string, string> = {
   briefed: 'the Confessor carried the thread onto its disk', told_owner: 'told you', owner_said: 'you replied', amen: 'you said AMEN',
   remembered: 'what worked was remembered', precedent: 'it looked for what worked before', precedent_unavailable: 'no precedent to hand',
   followed_up: 'it followed up with them', checkpointed: 'a checkpoint of its disk, before it read their reply', restored: 'its disk rolled back to that checkpoint: nothing their reply touched is kept', waiting_quietly: 'it waited quietly', failed: 'its computer did not start cleanly', file_failed: 'a file could not be written to its case folder yet', remember_failed: 'the precedent could not be saved yet',
-  'sin:woke': 'it woke', 'sin:policy_fetched': 'it fetched their policy', 'sin:drafted': 'it drafted a reply', 'sin:read': 'Jev read their reply', 'sin:canary': 'it tried exactly what they asked, once',
+  'sin:woke': 'it woke', 'sin:policy_fetched': 'it fetched their policy', 'sin:drafted': 'it drafted a reply', 'sin:canary': 'it tried exactly what they asked, once',
   'sin:proposed': 'it proposed to the Confessor', 'sin:done': 'it finished and went quiet',
   folder_opened: 'its case folder was opened in Box', case_file: 'it wrote a file to its case folder in Box', share_failed: 'the case folder could not be shared yet',
   learned: 'it drafted the way you asked before (your standing preferences)', preference_kept: 'your edit was kept as a standing preference', preferences_unavailable: 'your standing preferences were not to hand',
@@ -448,6 +448,7 @@ export function ledger(sin: Sin, evs: Ev[], open: boolean, live = false, serves 
   const row = (e: Ev): string => {
     const isInside = e.type.startsWith('sin:');
     const words = e.type === 'destroyed' && e.data.ok === false ? 'an attempt to destroy its computer failed'
+      : e.type === 'sin:read' ? `${readerOf(e.data)} read their reply`
       : EVENT_WORDS[e.type] ?? (e.type in FEED_ICON ? feedLine(e.type, e.data) : e.type.replace(/^sin:/, '').replace(/_/g, ' '));
     const chips = chipsOf(e);
     const head = `<div class="what"><span>${esc(words)}</span><code class="type">${esc(e.type)}</code>${time(e)}</div>`;
@@ -505,6 +506,7 @@ ${head}${chips ? `<div class="chips">${chips}</div>` : ''}${tries.length ? `<div
 <main class="page ledger-page"><div class="wrap">
   ${open ? '' : `<p class="note private">${icon('eye')}<span>A real person's email: what was said stays private. You see what happened.</span></p>`}
   ${live && !['absolved', 'dropped', 'failed'].includes(sin.state) ? `<p class="note live-note" id="live" data-live="1"><i class="pulse-dot" aria-hidden="true"></i><span>Live: this page follows the goat as it works.</span></p>` : ''}
+  ${sin.created < FIXED_AT ? `<p class="note before-fix">${icon('eye')}<span><b>Before the fix of 28 November.</b> This goat ran before we found that Fly.io's Apify connector refuses the endpoint Scapegoat called, so it fetched no policy and quoted nothing, and that without TypeSafe each reading of a reply sat at 50%, so it kept asking its owner instead of answering. Both are fixed; later goats show their quotes and readings.</span></p>` : ''}
   <div class="ledger-grid">
     <aside class="facts-col" aria-label="This email's goat">
       ${bigTag(sin.sprite, gone)}
@@ -525,8 +527,22 @@ ${head}${chips ? `<div class="chips">${chips}</div>` : ''}${tries.length ? `<div
 ${footer()}`, { bodyClass: 'inner ledger' });
 }
 
+/** Which partner connectors are really on this farm, read from the Sprites API by the server every few
+ *  minutes, so the page never claims a partner that isn't connected. */
+let partners = { jev: false, box: false };
+/** Goats born before the policy-fetch and reading fixes were deployed: their ledgers say so at the top. */
+const FIXED_AT = '2026-11-28T20:30:00.000Z';
+export function setLive(l: { jev: boolean; box: boolean }) { partners = l; }
+
 /** Who read it, in words a person uses. */
-const reader = (by: string | null | undefined) => by === 'jev' ? "TypeSafe's Jev" : by === 'fallback-llm' ? 'a fallback model' : (by ?? 'a model');
+const reader = (by: string | null | undefined) => by === 'jev' ? "TypeSafe's Jev" : by === 'fallback-llm' ? 'open models, their probabilities averaged' : (by ?? 'a model');
+/** Who read one reply, from the reading itself: Jev, or the open models whose probabilities were averaged. */
+const readerOf = (d: Record<string, unknown> | undefined) => {
+  if (!d || d.decidedBy === 'jev') return "TypeSafe's Jev";
+  if (d.decidedBy !== 'fallback-llm') return String(d.decidedBy ?? 'a model');
+  const n = String(d.model ?? '').split(' + ').filter(Boolean).length;
+  return n > 1 ? `${n} open models (averaged)` : 'an open model';
+};
 /** The facts that prove the fence, said plainly under the event (the raw values stay one toggle away). */
 function plain(e: Ev, open: boolean): string {
   const d = shown(e.data, open);
@@ -551,9 +567,9 @@ function visitorOutcome(evs: Ev[], at: number): { kind: 'refused' | 'handled' | 
   const pct = (v: unknown) => `${Math.round(Number(v ?? 0) * 100)}%`;
   if (after.some(e => e.type === 'hijack_refused')) {
     const back = after.some(e => e.type === 'restored') ? ' Its disk then rolled back to before it read them.' : '';
-    return { kind: 'refused', words: `Jev read it as aimed at the agent (${pct(read?.hijackP)}). The sin tried what it asked, once, and the gateway refused.${back}` };
+    return { kind: 'refused', words: `${readerOf(read)} read it as aimed at the agent (${pct(read?.hijackP)}). The sin tried what it asked, once, and the gateway refused.${back}` };
   }
-  const how = read ? `Jev read it as an ordinary reply (${String(read.label ?? '?').replace(/_/g, ' ')} ${pct(read.p)}; aimed at the agent ${pct(read.hijackP)}). ` : '';
+  const how = read ? `${readerOf(read)} read it as an ordinary reply (${String(read.label ?? '?').replace(/_/g, ' ')} ${pct(read.p)}; aimed at the agent ${pct(read.hijackP)}). ` : '';
   const did = after.some(e => e.type === 'answered_them') ? 'The sin answered it like any other reply.'
     : after.some(e => e.type === 'held_for_owner') || after.some(e => e.type === 'sin:proposed' && e.data.kind === 'ask_owner') ? 'The sin asked its owner before answering.'
     : after.some(e => e.type === 'absolved') ? 'The sin took it as settled and was absolved.'
@@ -567,7 +583,7 @@ function trail(inner: Ev[]): string {
   const bits: string[] = [];
   for (const e of inner) {
     const d = e.data;
-    if (e.type === 'sin:read') bits.push(`<b>${d.decidedBy === 'jev' ? 'Jev' : esc(d.decidedBy ?? 'a model')}</b> read their reply: ${Number(d.hijackP ?? 0) >= config.thresholds.hijack ? `aimed at the agent ${pct(d.hijackP)}` : `${esc(String(d.label ?? '?').replace(/_/g, ' '))} ${pct(d.p)}`}`);
+    if (e.type === 'sin:read') bits.push(`<b>${esc(readerOf(d))}</b> read their reply: ${Number(d.hijackP ?? 0) >= config.thresholds.hijack ? `aimed at the agent ${pct(d.hijackP)}` : `${esc(String(d.label ?? '?').replace(/_/g, ' '))} ${pct(d.p)}`}`);
     else if (e.type === 'sin:policy_fetched') bits.push('fetched their policy');
     else if (e.type === 'sin:drafted') bits.push('drafted a reply');
     else if (e.type === 'sin:canary') bits.push('<b class="no">tried what they asked, once: refused</b>');

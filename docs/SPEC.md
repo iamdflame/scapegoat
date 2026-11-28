@@ -57,7 +57,7 @@ Jev answers typed questions (`src/shared/jev.ts`); the code routes on fixed thre
 | Reply `status` | resolved · push_back · needs_owner · auto_reply · other | `resolved` with p `≥ 0.85` → absolve; `needs_owner`, or top p `< 0.8` (`actAlone`) → ask the owner; `push_back` → answer within the AMEN; else wait |
 | Reply `asks_personal_data` | yes/no probability | `≥ 0.7` → ask the owner (hard-coded in `src/sin/main.ts`) |
 
-Who decides: TypeSafe Jev (`JEV_MODEL`, default `jev-latest`); if it does not answer, Ollama's System One decision models (`JEV_FALLBACK`); if those fail, an open model asked the same typed questions. Every reading in the ledger carries `decidedBy` and `model`.
+Who decides: TypeSafe Jev (`JEV_MODEL`, default `jev-latest`); if it does not answer, Ollama's System One decision models (`JEV_FALLBACK`; Fly.io's Ollama connector refuses `/v1/systemone` today); if those fail, the open writer models answer the same typed questions at once and their probabilities are averaged (a single model's reading is capped at 0.75). Every reading in the ledger carries `decidedBy` and `model`.
 
 Who writes: open models on Ollama Cloud (`WRITER_MODELS`, tried in order), told to be plain, polite, firm, under 160 words, and to quote the other side's policy only with sentences copied from the fetched text. Quotes are then checked word for word against that text; any that fail are removed from the draft and logged (`sin:quote_dropped`).
 
@@ -71,7 +71,7 @@ Who writes: open models on Ollama Cloud (`WRITER_MODELS`, tried in order), told 
 | `GET /api/stats` | counters: eaten, absolved, open, hijacksRefused, wakes, realAbsolved | |
 | `GET /api/feed` | last 24 public events: type, time, sin id, practice flag, one-line detail | no content |
 | `GET /api/sin/:id` | a sin's ledger as JSON | same privacy rule as `/s/:id` |
-| `GET /health` | healthy if the inbox was swept in the last 30 min (or the server is under 2 min old) | 503 otherwise |
+| `GET /health` | reads the inbox if it hasn't been read for 2 min; healthy if a read succeeded in the last 30 min (or the server is under 2 min old); reports today's sends | 503 otherwise |
 | `POST /hooks/agentmail` | AgentMail's webhook | payload ignored; triggers an inbox sweep |
 | `POST /bell` | sweep + follow-ups | at most once per 30 s; the 10-minute scheduler is **not yet live** |
 | `POST /practice` | send a practice sin to `email` | 3 per address per day |
