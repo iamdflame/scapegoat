@@ -72,6 +72,12 @@
   const pro = 'ResizeObserver' in window ? new ResizeObserver(es => es.forEach(e => fitPhone(e.target))) : null;
   document.querySelectorAll('.phone').forEach(p => { fitPhone(p); pro?.observe(p); });
 
+  // A phone's screen is the real email, kept once in the page (<script type="text/plain" id="scr-…">) and
+  // poured into the phone's frame only when that phone is about to be seen.
+  const fill = f => { if (!f || f.srcdoc) return; const src = document.getElementById(`scr-${f.dataset.screen}`); if (src) f.srcdoc = src.textContent; };
+  const fio = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { fill(e.target); fio.unobserve(e.target); } }), { rootMargin: '600px 0px' });
+  document.querySelectorAll('iframe[data-screen]').forEach(f => { if (!f.closest('.pslot')) fio.observe(f); });
+
   // Loops: silent, started in view and paused out of it; never under reduced motion or Save-Data.
   const motionOk = !reduce && !(navigator.connection && navigator.connection.saveData);
   const webm = document.createElement('video').canPlayType('video/webm; codecs="vp9"') !== '';
@@ -103,11 +109,16 @@
       frames.forEach((f, k) => f.classList.toggle('on', k === i));
       slots.forEach((f, k) => f.classList.toggle('on', k === i));
       bar?.style.setProperty('--p', String((i + 1) / steps.length));
+      if (stageIn) [i, i + 1].forEach(k => fill(slots[k]?.querySelector('iframe')));
       playFrames();
     };
     const sio = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) set(steps.indexOf(e.target)); }), { rootMargin: '-48% 0px -48% 0px' });
     steps.forEach(s => sio.observe(s));
-    if (stage) new IntersectionObserver(([e]) => { stageIn = e.isIntersecting && getComputedStyle(stage).display !== 'none'; playFrames(); }).observe(stage);
+    if (stage) new IntersectionObserver(([e]) => {
+      stageIn = e.isIntersecting && getComputedStyle(stage).display !== 'none';
+      if (stageIn) [cur, cur + 1].forEach(k => fill(slots[k]?.querySelector('iframe')));
+      playFrames();
+    }, { rootMargin: '400px 0px' }).observe(stage);
     set(0);
   }
 

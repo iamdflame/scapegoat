@@ -14,7 +14,7 @@
   --night-2: oklch(0.23 0.08 274);
   --ink: oklch(0.21 0.07 274);         /* #0E1437 */
   --ink-2: oklch(0.42 0.04 274);
-  --ink-3: oklch(0.6 0.03 274);
+  --ink-3: oklch(0.52 0.03 274);       /* 5:1 on white */
   --paper: #fff;
   --mist: oklch(0.965 0.006 274);
   --line: oklch(0.91 0.012 274);

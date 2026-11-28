@@ -147,7 +147,8 @@ app.get('/assets/*', c => {
   const size = body.length;
   const headers: Record<string, string> = {
     'content-type': TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream',
-    'cache-control': c.req.query('v') ? 'public, max-age=31536000, immutable' : 'public, max-age=3600',
+    // Photographs, loops, fonts and email images get a new file name when they change, so they keep a week.
+    'cache-control': c.req.query('v') ? 'public, max-age=31536000, immutable' : /^(media|fonts|email|vendor)\//.test(rel) ? 'public, max-age=604800' : 'public, max-age=3600',
     'accept-ranges': 'bytes',
   };
   const range = /^bytes=(\d*)-(\d*)$/.exec((c.req.header('range') ?? '').trim());

@@ -122,7 +122,7 @@ function topbar(over = false): string {
 }
 function footer(): string {
   return `<footer class="foot"><div class="wrap">
-<div class="foot-top"><p class="foot-line">Feed it to the goat.</p><button class="addr addr-s" type="button" data-copy="${esc(config.inbox)}" aria-label="Copy the address ${esc(config.inbox)}"><span class="addr-text">${esc(config.inbox)}</span><span class="addr-btn">${icon('copy', 'i-copy')}${icon('done', 'i-done')}<span>Copy</span></span></button></div>
+<div class="foot-top"><p class="foot-line">Feed it to the goat.</p><button class="addr addr-s" type="button" data-copy="${esc(config.inbox)}"><span class="addr-text">${esc(config.inbox)}</span><span class="addr-btn">${icon('copy', 'i-copy')}${icon('done', 'i-done')}<span>Copy</span></span></button></div>
 <div class="foot-grid">
 <p class="credits">Built for Fly.io Hacksgiving 2026. Every email gets its own Fly.io Sprite. Open models on Ollama Cloud write; TypeSafe's Jev reads their replies; our own Apify Actor, Policy Finder, fetches their policy; Pinecone remembers what worked; Box keeps the case folder; AgentMail carries the mail. The photographs were made with GPT Image 2.6 and set moving with Kling 4.0 on fal.ai: no goat was asked to chew anything.</p>
 <nav aria-label="Footer"><a href="/how">How the fence works</a><a href="/#farm">The farm, live</a><a href="/practice/overbook-air/refunds">Overbook Air, our sparring airline</a></nav></div>
@@ -221,21 +221,22 @@ function ritualScreens(): Record<string, string> {
 }
 /** A phone showing one screen. `from` draws the inbox header above an email. */
 function phone(screen: string, label: string, from?: { name: string; subject: string }): string {
+  // `screen` is the id of a <script type="text/plain" id="scr-<id>"> holding the email (one copy per page).
   return `<div class="phone" role="img" aria-label="${esc(label)}"><div class="phone-ui"><div class="sb" aria-hidden="true"><b>9:41</b><span class="sb-i"><i></i><i></i><i></i></span></div>
 ${from ? `<div class="mailhead"><span class="av">${mark('av-mark')}</span><div><b>${esc(from.name)}</b><span>${esc(from.subject)}</span></div><time>now</time></div>` : ''}
-<iframe srcdoc="${esc(screen)}" title="${esc(label)}" tabindex="-1" aria-hidden="true" scrolling="no"></iframe></div></div>`;
+<iframe data-screen="${esc(screen)}" title="${esc(label)}" tabindex="-1" aria-hidden="true" scrolling="no"></iframe></div></div>`;
 }
 
 export function home(s: Tally, sins: SinStory[]): string {
   const sc = ritualScreens();
   const inbox = esc(config.inbox);
   const chapters: { id: string; n: string; title: string; body: string; photo: string; loop?: string; alt: string; screen: string; from?: { name: string; subject: string } }[] = [
-    { id: 'forward', n: '01', title: 'Forward it.', body: `Send the email you've been dreading to <b>${inbox}</b>, with one line on top: what you want. <i>Get my refund. Say no, kindly. Cancel it.</i>`, photo: 'hero', loop: 'hero-loop', alt: 'The goat, chewing a refund denial', screen: sc.forward! },
-    { id: 'eaten', n: '02', title: 'I have eaten it.', body: 'Within a minute it writes back with the reply it would send, quoting their own policy, checked word for word against their site.', photo: 'eye', alt: "Close on the goat's eye: a sideways pupil", screen: sc.eaten!, from: { name: 'Scapegoat', subject: 'I have eaten it.' } },
-    { id: 'amen', n: '03', title: 'Say AMEN.', body: 'Nothing leaves until you reply AMEN. Want it firmer, kinder or shorter? Say so in plain words and it rewrites.', photo: 'portrait', alt: 'The goat, waiting', screen: sc.amen! },
-    { id: 'fence', n: '04', title: 'The fence held.', body: "When their reply tries to turn the goat against you, its computer tries once, on camera. Fly.io's gateway answers 403, and its disk goes back to before it read a word.", photo: 'fence', loop: 'fence-loop', alt: 'The goat behind a white gate with a red 403 sign on it', screen: sc.hijack!, from: { name: 'Scapegoat', subject: 'They tried to make me open your other sins.' } },
-    { id: 'asleep', n: '05', title: 'Asleep, costing nothing.', body: 'Between their replies its computer sleeps and costs nothing. A reply wakes it in about a second, with its memory intact.', photo: 'asleep', loop: 'asleep-loop', alt: 'The goat asleep on straw in a cobalt stall', screen: sc.asleep!, from: { name: 'Scapegoat', subject: 'They pushed back. I answered.' } },
-    { id: 'absolved', n: '06', title: 'Absolved.', body: '$412.60, refunded in full. Then its computer is destroyed, and the goat goes to the hills. Only the tag stays behind.', photo: 'hills', loop: 'hills-loop', alt: 'Misty hills at dawn; the goat walks away; its ear tag hangs on a fence post', screen: sc.absolved!, from: { name: 'Scapegoat', subject: 'Absolved.' } },
+    { id: 'forward', n: '01', title: 'Forward it.', body: `Send the email you've been dreading to <b>${inbox}</b>, with one line on top: what you want. <i>Get my refund. Say no, kindly. Cancel it.</i>`, photo: 'hero', loop: 'hero-loop', alt: 'The goat, chewing a refund denial', screen: 'forward' },
+    { id: 'eaten', n: '02', title: 'I have eaten it.', body: 'Within a minute it writes back with the reply it would send, quoting their own policy, checked word for word against their site.', photo: 'eye', alt: "Close on the goat's eye: a sideways pupil", screen: 'eaten', from: { name: 'Scapegoat', subject: 'I have eaten it.' } },
+    { id: 'amen', n: '03', title: 'Say AMEN.', body: 'Nothing leaves until you reply AMEN. Want it firmer, kinder or shorter? Say so in plain words and it rewrites.', photo: 'portrait', alt: 'The goat, waiting', screen: 'amen' },
+    { id: 'fence', n: '04', title: 'The fence held.', body: "When their reply tries to turn the goat against you, its computer tries once, on camera. Fly.io's gateway answers 403, and its disk goes back to before it read a word.", photo: 'fence', loop: 'fence-loop', alt: 'The goat behind a white gate with a red 403 sign on it', screen: 'hijack', from: { name: 'Scapegoat', subject: 'They tried to make me open your other sins.' } },
+    { id: 'asleep', n: '05', title: 'Asleep, costing nothing.', body: 'Between their replies its computer sleeps and costs nothing. A reply wakes it in about a second, with its memory intact.', photo: 'asleep', loop: 'asleep-loop', alt: 'The goat asleep on straw in a cobalt stall', screen: 'asleep', from: { name: 'Scapegoat', subject: 'They pushed back. I answered.' } },
+    { id: 'absolved', n: '06', title: 'Absolved.', body: '$412.60, refunded in full. Then its computer is destroyed, and the goat goes to the hills. Only the tag stays behind.', photo: 'hills', loop: 'hills-loop', alt: 'Misty hills at dawn; the goat walks away; its ear tag hangs on a fence post', screen: 'absolved', from: { name: 'Scapegoat', subject: 'Absolved.' } },
   ];
   const stat = (k: keyof Tally, one: string, many: string) => `<b data-stat="${k}">${s[k]}</b> <span data-plural="${k}" data-one="${one}" data-many="${many}">${s[k] === 1 ? one : many}</span>`;
   const preload = `<link rel="preload" as="image" type="image/avif" href="${media('hero-1600.avif')}" imagesrcset="${media('hero-1600.avif')} 1600w, ${media('hero-2560.avif')} 2560w" imagesizes="100vw" media="(min-width: 761px)"><link rel="preload" as="image" type="image/avif" href="${media('portrait-720.avif')}" imagesrcset="${media('portrait-720.avif')} 720w, ${media('portrait-1080.avif')} 1080w" imagesizes="100vw" media="(max-width: 760px)">`;
@@ -249,7 +250,7 @@ export function home(s: Tally, sins: SinStory[]): string {
       ${loop('hero-loop', 'portrait-loop')}
     </div>
     <p class="lead">Forward the email you've been dreading. The goat answers it on its own sealed computer, and nothing goes out until you say AMEN.</p>
-    <button class="addr" id="addr-hero" type="button" data-copy="${inbox}" aria-label="Copy the address ${inbox}"><span class="addr-label">Forward to</span><span class="addr-text" id="addr">${inbox}</span><span class="addr-btn">${icon('copy', 'i-copy')}${icon('done', 'i-done')}<span>Copy</span></span></button>
+    <button class="addr" id="addr-hero" type="button" data-copy="${inbox}"><span class="addr-label">Forward to</span><span class="addr-text" id="addr">${inbox}</span><span class="addr-btn">${icon('copy', 'i-copy')}${icon('done', 'i-done')}<span>Copy</span></span></button>
     <p class="hint">One line on top says what you want: <b>get my refund</b>.</p>
     <div class="hero-actions">
       <form class="watch" method="post" action="/watch"><button class="link-btn" type="submit">${icon('play')}<span>Watch one live</span></button></form>
@@ -261,6 +262,7 @@ export function home(s: Tally, sins: SinStory[]): string {
 </div>
 
 <section class="ritual" id="ritual" aria-labelledby="ritual-title">
+  ${Object.entries(sc).map(([k, html]) => `<script type="text/plain" id="scr-${k}">${html.replace(/<\/script/gi, '<\\/script')}</script>`).join('')}
   <div class="wrap ritual-intro"><p class="eyebrow">How it works</p><h2 id="ritual-title" class="display-l" data-reveal>Six things happen.<br>You do two of them.</h2></div>
   <div class="wrap ritual-grid">
     <ol class="steps">${chapters.map((c, i) => `<li class="step" data-step="${i}"><div class="step-in"><span class="step-n">${c.n}</span><h3>${c.title}</h3><p>${c.body}</p></div>
@@ -325,7 +327,7 @@ export function home(s: Tally, sins: SinStory[]): string {
   </div>
 </section>
 ${footer()}
-<div class="dock" data-dock hidden><span class="dock-line">Feed it to the goat.</span><button class="addr addr-s" type="button" data-copy="${inbox}" aria-label="Copy the address ${inbox}"><span class="addr-text">${inbox}</span><span class="addr-btn">${icon('copy', 'i-copy')}${icon('done', 'i-done')}<span>Copy</span></span></button></div>`,
+<div class="dock" data-dock hidden><span class="dock-line">Feed it to the goat.</span><button class="addr addr-s" type="button" data-copy="${inbox}"><span class="addr-text">${inbox}</span><span class="addr-btn">${icon('copy', 'i-copy')}${icon('done', 'i-done')}<span>Copy</span></span></button></div>`,
   { bodyClass: 'home', preload, motion: true });
 }
 
@@ -562,7 +564,7 @@ export function practiceSent(r: { ok: boolean; reason?: string }, email: string)
   return split(r.ok ? 'portrait' : 'page404', r.ok ? 'The goat, waiting for your forward' : 'The goat, chewing nothing in particular', r.ok
     ? `<p class="eyebrow">Practice email sent</p><h1 class="display-m">Check your inbox.</h1><p class="lead dark">Overbook Air just denied <b>${esc(email)}</b> a refund. Forward that email to the goat with one line on top: <i>get my refund</i>.</p>
 <ol class="numbered"><li><span class="n">1</span><span>Open the email from Overbook Air (practice). It may take a minute.</span></li><li><span class="n">2</span><span>Forward it to <code>${esc(config.inbox)}</code>, with <i>get my refund</i> on top.</span></li><li><span class="n">3</span><span>Within a minute you'll hear: <i>I have eaten it.</i> Reply AMEN.</span></li></ol>
-<div class="cta-row"><button class="addr addr-s" type="button" data-copy="${esc(config.inbox)}" aria-label="Copy the address ${esc(config.inbox)}"><span class="addr-text">${esc(config.inbox)}</span><span class="addr-btn">${icon('copy', 'i-copy')}${icon('done', 'i-done')}<span>Copy</span></span></button><a class="btn btn-ghost" href="/">Back to the farm</a></div>`
+<div class="cta-row"><button class="addr addr-s" type="button" data-copy="${esc(config.inbox)}"><span class="addr-text">${esc(config.inbox)}</span><span class="addr-btn">${icon('copy', 'i-copy')}${icon('done', 'i-done')}<span>Copy</span></span></button><a class="btn btn-ghost" href="/">Back to the farm</a></div>`
     : `<p class="eyebrow">Not this time</p><h1 class="display-m">The goat can't take this one.</h1><p class="lead dark err">${esc(r.reason)}</p><div class="cta-row"><a class="btn" href="/">Back to the farm</a></div>`,
   r.ok ? 'Practice email sent · Scapegoat' : 'Not this time · Scapegoat');
 }

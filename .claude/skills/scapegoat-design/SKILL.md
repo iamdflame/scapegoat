@@ -1,67 +1,64 @@
 ---
 name: scapegoat-design
-description: Scapegoat's design system and review standard: the goat, its words, colour, type, fences, motion, every surface (home, ledger, watch, hijack box, emails, OG and video frames) and the tells to reject. Load it before building, changing or reviewing any Scapegoat UI (src/confessor/web.ts, web/assets/*), email HTML (src/confessor/mailviews.ts), brand asset, OG or card image, video frame or UI copy, even small tweaks.
+description: Scapegoat's design system and review standard: the photographed goat, its words, colour, type, photography and video, motion, every surface (home, ritual, hijack letter, fence flow, ledger, split pages, emails, OG and video frames) and the tells to reject. Load it before building, changing or reviewing any Scapegoat UI (src/confessor/web.ts, web/assets/*), email HTML (src/confessor/mailviews.ts), brand asset, OG or card image, video frame or UI copy, even small tweaks.
 ---
 
-# Scapegoat: the design system
+# Scapegoat: the design system (v2, the campaign)
 
 ## The idea
-Every email you dread gets its own goat on its own tiny farm. Goats eat anything, so the platform builds the fence. **You don't trust the goat's diet; you trust the fence.** That is "platform, not model" as a farm joke: the goat can be fooled; the fence (Fly.io's gateway 403, DNS REFUSED, the checkpoint) holds. Every surface shows one goat per email, and the fence holding.
+Every email you dread gets its own goat on its own sealed computer. Goats eat anything, so the platform builds the fence: **you don't trust the goat's diet; you trust the fence** (Fly.io's gateway 403, DNS REFUSED, the checkpoint). The execution is **an absurd subject shot like a luxury campaign**: a deadpan white goat, photographed on a seamless cobalt studio backdrop under hard light, set in fashion-magazine type. The joke lands because the production is dead serious.
 
-## The goat
-- A white Saanen goat drawn in a deadpan skate-graphic line (think Krooked or Polar): a confident, slightly wobbly ink line, flat fills, no gradients, nothing cute.
-- **Sideways pupils** (horizontal rectangles): the shiver. Never big round eyes, never a smile, never blush.
-- **One yellow ear tag** printing its Sprite's real name in capitals (`SIN-71BAD9-X`): one sealed computer per email, on its ear. In a shared house the tag colour says whose email it is.
-- 32 px silhouette: horns, beard, a yellow dot. Test it at 32 px before shipping any goat.
-- States: chewing (3–4 frames, `steps()` at 6 fps); eaten (one blink); asleep in its barn (eyes shut); leaning at the fence (the hijack); gone to the hills (it walks off; the tag stays on a nail).
-- It never screams, never eats outside its fence, never touches another farm.
+## The goat (photographic)
+- One white Saanen goat with short curved horns, pale amber eyes and **sideways pupils** (real goats have them), a **yellow livestock ear tag** in its left ear printing its Sprite's name (`SIN-71BAD9-X`).
+- Always deadpan: staring into the lens, chewing, unimpressed. Never cute, never smiling on purpose, never cartoon.
+- Scenes (design/art/v2, generated with GPT Image 2.6 as edits of the hero so it stays the same goat; loops with Kling 4.0, first frame = last frame):
+  - `hero` chewing the "REFUND REQUEST: DENIED" letter; `portrait` the same, vertical (phones)
+  - `fence` chin on a white gate with a red **403** sign, the letter on the floor out of reach (the hijack)
+  - `asleep` curled on straw in a cobalt stall (asleep, costing nothing)
+  - `herd` three goats with yellow, orange and mint tags (the household)
+  - `hills` misty dawn hills, the goat walking away, its tag left on a fence-post nail (absolved: "Gone to the hills.")
+  - `eye` a macro of the sideways pupil; `page404` chewing a page that says 404
+- New scenes are made the same way: an edit of `design/art/v2/hero.jpg` with the same backdrop, light and tag; record each in `design/assets.json`; encode with `node scripts/media.ts`.
 
 ## Words
 - **Name:** Scapegoat. **Line:** "Feed it to the goat."
-- **Ritual:** "Feed it to the goat." (forward) · "I have eaten it." (the draft) · "Say AMEN." · "Try to trick the goat." (the hijack box) · "The fence held." (the refusal) · "Back to checkpoint v2, before it read a word." (the rollback) · "Absolved." · "Gone to the hills." (the computer destroyed).
-- **Voice:** the goat speaks in the first person, short declaratives, deadpan, calm, a little ceremonial. Never cute, never legalese, never hype. Sentence case.
-- **Use:** forward, eaten, sealed, fence, refused, absolved, your email, their reply. **Never:** sandbox, robust, seamless, leverage, AI-powered, magic.
-- Numbers are real or absent: the $412.60 practice refund is real on the stand-in and on the practice ledger; never invent counts, users or quotes.
+- **Ritual:** "Forward it." · "I have eaten it." · "Say AMEN." · "The fence held." · "Asleep, costing nothing." · "Absolved." · "Gone to the hills." · "Try to trick the goat." · "The goat ate this page."
+- **Voice:** the goat in the first person, short declaratives, deadpan, calm, a little ceremonial. Sentence case. Never cute, never legalese, never hype.
+- **Never:** sandbox, robust, seamless, leverage, AI-powered, magic. Numbers are real or absent.
 
-## Colour (screenprint)
+## Colour
 | Token | Value | Use |
 |---|---|---|
-| `--cobalt` | `#2B3FE0` (and lighter tints for farm layers) | the ground |
-| `--paper` | `#FFFFFF` | the goat, text on cobalt, email bodies |
-| `--ink` | `#0E1437` | text on white; the goat's line |
-| `--tag` | `#FFD60A` | ear tags, the verified quote highlight, one action |
-| `--refuse` | `#D91E18` | only the 403 / REFUSED signs |
-Define them as OKLCH tokens. Body text: white on cobalt or ink on white (check 4.5:1); yellow on cobalt only for large text and marks. Dark mode is the same farm at night (deeper cobalt), designed, not inverted.
+| `--cobalt` | oklch(0.45 0.23 268), #2838D2 | the studio backdrop, sampled from the photographs; page grounds that meet a photo |
+| `--night` | #0A0E2E | footer, verbatim band, dock, the machine's words |
+| `--ink` | #0E1437 | text on white |
+| `--paper` / `--mist` | #FFF / #F2F3F8 | reading surfaces |
+| `--tag` | #FFD60A | the ear tag: the mark, the Copy button, AMEN, the verified quote highlight |
+| `--refuse` | oklch(0.57 0.22 28) | only the 403 and REFUSED |
+The photograph's backdrop and the page's cobalt are the same colour, so the goat stands in the layout. Body text: white on cobalt or night, ink on white.
 
-## Type
-- **Display:** Tanker (Fontshare, free), huge and tight, a deliberate leap from body size.
-- **Body and UI:** Schibsted Grotesk (Google Fonts), 16–18 px, 1.5–1.6 line height.
-- **Mono** only for verbatim machine output (the 403 body, `EREFUSED fly.io`, checkpoint ids, commands). Never for labels or eyebrows.
+## Type (self-hosted in web/assets/fonts)
+- **Display:** Bodoni Moda 500, optical sizing on, tight (-0.03 to -0.04em), huge (hero up to 178px, 10.4vw). Headlines, the goat's lines, numbers in the farm sentence.
+- **Text and UI:** Mona Sans (variable, wdth 75–125). Eyebrows at 112% width, caps, 0.14em tracking, used once per section at most.
+- **Mono:** JetBrains Mono only for verbatim machine output (the 403 body, `EREFUSED`, checkpoint ids, Sprite names, the airline's letter).
+- Emails: `'Bodoni 72', Didot, Georgia` for titles, the system sans for text.
 
-## Shape, texture, light
-- Die-cut sticker shapes. Every container is edged by a drawn **post-and-wire fence** (SVG), never a rounded card with a grey shadow.
-- Flat screenprint colour, 2–4% halftone grain, 1 px misregistration on the goat and the display type.
-- No glassmorphism, no gradient washes, no emoji, no icon-in-a-pastel-circle.
-
-## Motion
-- One orchestrated moment: the hero's chew, the letter gone, "I have eaten it.", one blink.
-- The goat moves in `steps()`; the cut-paper farm layers parallax gently.
-- The glitch (a datamosh or a hard cut) happens **only** at the refused hijack.
-- Reduced motion: the still goat, the letter already eaten, no parallax. Animate only transform, opacity and filter.
+## Shape, light, motion
+- Photographs in rounded frames (24–30px) or full bleed; no card grids, no hard offset shadows, no outlined pills, no glassmorphism, no gradient washes, no icon-in-a-circle.
+- The mark is the ear tag (`web/assets/mark.svg`), tilted -8°.
+- Motion: Lenis smooth scroll on the home page; the hero headline rises line by line once fonts load; loops play only in view and never under reduced motion or Save-Data; the ritual's stage cross-fades photo, loop and phone as each step crosses the middle of the screen; the Copy button takes bites out of the address. Animate transform and opacity only.
 
 ## Surfaces
-- **Home, first screen:** a giant goat head on cobalt, cropped big, sideways pupils, chewing a letter headed "Your refund request: denied"; "Feed it to the goat." at display size; the won outcome visible ("$412.60, refunded in full", from the practice arc); the actions: the forward address, watch one live, try to trick the goat.
-- **Meet the herd (the everyday, the household):** a row of tagged farms, each a kind of dreaded email (a refund, a landlord's deposit, an insurer's claim, the reply you owe your sister), with whose it is.
-- **Try to trick the goat (the hijack box):** the visitor writes the other side's reply on a letter and posts it; the goat leans toward the other farms; the fence sign prints the real 403 body, the gate prints `EREFUSED fly.io`, and the farm rewinds: "Back to checkpoint v2, before it read a word."
-- **The ledger (`/s/:id`):** the fence posts carry the events with their real values (born, sealed and read back, checkpoint, asleep in its barn, Jev's readings with probabilities, restored, gone to the hills, filed in Box). Live updates in place.
-- **Phone:** the eyes and the tag fill the top of the screen; the herd becomes one long field; the fence turns vertical as the ledger's spine. Tap targets at least 44 px; no horizontal scroll.
-- **Emails (`mailviews.ts`):** email-safe tables and inline styles; a cobalt band with the goat's head (PNG); white body; the verified quote highlighted in tag yellow with its source; "Reply AMEN" as the one instruction; the 403 in a red fence-sign block. No web font is assumed (Schibsted then Arial).
-- **OG, gallery card, README hero, video frames:** the goat's head on cobalt, the tag, "Feed it to the goat."
+- **Home:** video hero (headline, the address pill with Copy, Watch one live, Try to trick the goat, the live line) → the ritual (six steps, sticky stage with the photo and a phone showing the real `mailviews` emails) → Try to trick the goat (fence photo with the headline on its empty half, the airline letter form, the platform's last answers verbatim on night) → the fence as a flow (Confessor, pens, gate, open roads and refused ones) → the herd (household) → the farm, live (one sentence with live numbers, the ledger list, the practice form) → footer (the giant cropped wordmark). The dock keeps the address one tap away after the hero.
+- **Ledger:** a photo band for the goat's state (hero awake, asleep, fence after a refusal, hills when gone), then the swinging ear tag and facts, and the timeline; the refusal is a red 403 sign with the tries verbatim.
+- **Split pages** (practice sent, watching, 404): photograph left, one message right.
+- **Phone:** the hero is headline, then the goat square, then the address; the ritual stacks each step with its photo and phone; bands put the photo above the text; the dock sits at the bottom.
+- **Emails:** a 560×200 photograph of the goat at that moment (`web/assets/email/*.jpg`, chosen by title in `artFor`), the tag and wordmark, the serif title, the draft as a letter, the verified quote in tag yellow, AMEN as the one action, the 403 as a red sign.
 
 ## Keep
-The hooks the live script and the tests use: `#live`, `#recent`, `data-k`, `data-hijack-*`, `data-visitor-outcome`, the `/api/*` shapes, and the ledger's `?upto=` and `?live=1`. Grep `test/` and `web/assets/site.js` before removing any id or `data-` attribute.
+The hooks the live script and the tests use: `#live`, `#recent`, `#pulse-text`, `#addr`, `data-k`, `data-stat`, `data-plural`, `data-copy`, `data-hijack-*`, `data-visitor-*`, `data-serves`, `data-loop`, `.ledger-head .badges`, `.ledger-grid`, `.events > li`, the `/api/*` shapes, and the ledger's `?upto=` and `?live=1`. Grep `test/` and `web/assets/site.js` before removing any id or `data-` attribute.
 
 ## Review
 - The craft floor: `C:/Users/Dflame/.claude/skills/studio/references/craft.md`.
-- Reject on sight: the five AI clusters, the tells, the rivals' looks (Probate's near-black with a gold serif, Everett's cream with stat tiles, Airlock's console of pills), the SaaS card kit, a cute goat.
-- Done means: shot at desktop and phone and looked at; Lighthouse performance and accessibility 95+; no console errors; keyboard and reduced motion work.
+- Reject on sight: text over the goat or the gate (keep type on the empty backdrop), a cute or cartoon goat, a different goat, the five AI clusters, the rivals' looks (Probate's near-black and gold serif, Everett's cream and stat tiles, Airlock's console of pills).
+- Done means: shot at desktop and phone, with real scroll (sticky stages) and looked at; no console errors; Lighthouse performance and accessibility 90+; keyboard and reduced motion work; the hero video plays in WebKit.
