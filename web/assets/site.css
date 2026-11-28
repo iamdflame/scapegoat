@@ -242,8 +242,8 @@ html.js .ritual .step:not(.on) .step-in h3 { opacity: .5; }
 .roads li:first-child { border-top: 0; }
 .roads li .i { width: 18px; height: 18px; align-self: center; stroke-width: 2; }
 .roads li span { grid-column: 2 / -1; font-size: 13.5px; color: var(--ink-2); }
-.open .i { color: var(--ok); }
-.shut .i { color: var(--refuse); }
+.roads .open .i { color: var(--ok); }
+.roads .shut .i { color: var(--refuse); }
 .shut li { grid-template-columns: 22px 1fr auto; }
 .shut code { font: 700 12.5px/1 var(--mono); color: var(--refuse); }
 .flow-cta { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 56px; }
@@ -736,3 +736,11 @@ body.raw-on .events > li.minor { display: grid; }
   .hero-media picture, .hero-media img, .hero-media video { object-position: 50% 30%; }
   .topbar nav a { font-size: 13.5px; }
 }
+
+/* the farm's proof: the newest practice email that reached Absolved. */
+.win { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 8px 0 30px; padding: 22px 26px; max-width: 760px; text-decoration: none; color: var(--ink); background: var(--mist); border-radius: 18px; box-shadow: inset 4px 0 0 var(--tag); transition: transform .35s var(--ease); }
+.win:hover { transform: translateY(-2px); }
+.win-k { font: 600 13px/1.2 var(--sans); color: var(--ink-3); }
+.win-t { font: 500 clamp(22px, 2vw, 30px)/1.2 var(--serif); letter-spacing: -.015em; }
+.win-d { display: inline-flex; align-items: center; gap: 8px; font: 560 14px/1.2 var(--sans); color: var(--cobalt); }
+.win-d .i { width: 16px; height: 16px; }

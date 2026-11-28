@@ -122,6 +122,12 @@ export function recentSins(limit = 8): SinStory[] {
   return sins.map(s => ({ ...s, events: (q.all(s.id) as { type: string; ts: string; data: string }[]).map(e => ({ type: e.type, ts: e.ts, data: parseData(e.data) })) }));
 }
 
+/** The newest practice email that reached Absolved. (practice outcomes are public): the first screen's proof. */
+export type Win = { id: string; outcome: string; created: string; absolved: string };
+export function latestWin(): Win | undefined {
+  return db.prepare("SELECT id, outcome, created, absolved FROM sins WHERE practice = 1 AND state = 'absolved' AND outcome IS NOT NULL AND absolved IS NOT NULL ORDER BY absolved DESC LIMIT 1").get() as Win | undefined;
+}
+
 /** The household: people the owner put in CC, who hear every step and may act on the sin as the owner would. */
 export function addCoOwners(sinId: string, addrs: string[]) {
   const q = db.prepare('INSERT OR IGNORE INTO coowners (sin_id, addr) VALUES (?, ?)');

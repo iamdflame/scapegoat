@@ -3,7 +3,7 @@
 // Rules: .claude/skills/scapegoat-design. Presentation only: every exported function keeps its name, signature and data.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Sin, SinStory } from './db.ts';
+import type { Sin, SinStory, Win } from './db.ts';
 import type { Proposal } from '../sin/main.ts';
 import { config } from '../shared/config.ts';
 import * as mv from './mailviews.ts';
@@ -251,7 +251,7 @@ function mailcard(screen: string, label: string, from?: { name: string; subject:
   return `<div class="mailcard" role="img" aria-label="${esc(label)}">${from ? `<div class="mailhead"><span class="av">${mark('av-mark')}</span><div><b>${esc(from.name)}</b><span>${esc(from.subject)}</span></div><time>now</time></div>` : ''}<iframe data-screen="${esc(screen)}" title="${esc(label)}" tabindex="-1" aria-hidden="true" scrolling="no"></iframe></div>`;
 }
 
-export function home(s: Tally, sins: SinStory[]): string {
+export function home(s: Tally, sins: SinStory[], win?: Win): string {
   const sc = ritualScreens();
   const inbox = esc(config.inbox);
   const chapters: { id: string; n: string; title: string; body: string; photo: string; loop?: string; alt: string; screen: string; from?: { name: string; subject: string } }[] = [
@@ -347,6 +347,7 @@ export function home(s: Tally, sins: SinStory[]): string {
 <section class="farm" id="farm" aria-labelledby="farm-title">
   <div class="wrap">
     <h2 id="farm-title" class="farm-sentence">So far the goats have eaten ${stat('eaten', 'email', 'emails')}${farmClauses(s, stat)}.</h2>
+    ${win ? `<a class="win" href="/s/${esc(win.id)}"><span class="win-k">Latest win, from Overbook Air (a practice run)</span><span class="win-t">${esc(win.outcome.replace(/[.\s]+$/, ''))}.</span><span class="win-d">Goat ${esc(win.id)}, absolved in ${esc(dur(Math.max(0, Date.parse(win.absolved) - Date.parse(win.created))))} ${icon('arrow')}</span></a>` : ''}
     <p class="farm-note">What happened, never what was said: real people's emails stay private; practice ones are open. Open any goat to see every step it took.</p>
     <ol class="sins" id="recent" aria-live="polite">${sinRows(sins)}</ol>
     <form class="practice" method="post" action="/practice"><label for="practice-email">No dreaded email handy? A pretend airline will deny you a refund to forward.</label><div class="practice-row"><input class="field" id="practice-email" type="email" name="email" required autocomplete="email" placeholder="Your email address"><button class="btn">Send me one</button></div></form>

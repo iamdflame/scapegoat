@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { config } from '../shared/config.ts';
 import { processInbox, bell, slotFree } from './confessor.ts';
-import { db, getSin, events, recentEvents, recentSins, sinBySubject, stats, kvGet, logEvent, serves } from './db.ts';
+import { db, getSin, events, recentEvents, recentSins, sinBySubject, stats, kvGet, logEvent, serves, latestWin } from './db.ts';
 import { sendPracticeSin, startWatch, watchBooking, watchIsCustom, cleanHijack, clientAddress, POLICY_HTML_TEXT } from './practice.ts';
 import * as mail from '../shared/mail.ts';
 import * as pages from './web.ts';
@@ -20,7 +20,7 @@ app.use('*', async (c, next) => {
   if ((c.res.headers.get('content-type') ?? '').startsWith('text/html')) c.res.headers.set('cache-control', 'no-cache');
 });
 
-app.get('/', c => c.html(pages.home(stats(), recentSins(8))));
+app.get('/', c => c.html(pages.home(stats(), recentSins(8), latestWin())));
 app.get('/how', c => c.html(pages.how()));
 app.get('/film', c => c.html(pages.film()));
 
