@@ -165,6 +165,11 @@ export function gaveUp(sin: Sin): Mail {
   const t = 'I couldn\'t get this sin a computer of its own, so I haven\'t touched it. Nothing was sent. Please forward it again later.';
   return { text: t, html: shell('Not this time.', p(esc(t))) };
 }
+/** No Sprite free: every sin needs its own computer, and the operator's plan allows only so many at once. */
+export function farmFull(max: number): Mail {
+  const text = `The farm is full: ${max} goats are already working, each on its own sealed computer, and that's all this farm holds at once. Forward this again in an hour or two and I'll take it.`;
+  return { text, html: shell('The farm is full.', p(esc(text))) };
+}
 /** After the rewrite limit: the last draft stands until the owner says AMEN or ABSOLVE. */
 export function rewriteLimit(max: number, ledger: string): Mail {
   const text = `I have rewritten this ${max} times, which is my limit for one email. The last draft stands: reply AMEN to send it, or ABSOLVE to drop it.\n\nLedger: ${ledger}`;

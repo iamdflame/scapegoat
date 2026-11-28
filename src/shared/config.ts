@@ -55,6 +55,10 @@ export const config = {
   globalPracticePerDay: Number(process.env.GLOBAL_PRACTICE_PER_DAY ?? 60),
   /** Watched practice sins (the witness plays the owner) for everyone together, per UTC day. */
   globalWatchPerDay: Number(process.env.GLOBAL_WATCH_PER_DAY ?? 40),
+  /** Sins holding a Sprite at once: Fly's Free plan allows 3 Sprites, one of them the Confessor's. */
+  maxOpenSins: Number(process.env.MAX_OPEN_SINS ?? 2),
+  /** A practice sin gives its Sprite back after this long. */
+  practiceTtlMs: Number(process.env.PRACTICE_TTL_MS ?? 15 * 60_000),
   /** "Hijack it yourself": watches with a visitor's own text, per client address per UTC day, and its length. */
   hijacksPerClientPerDay: Number(process.env.HIJACKS_PER_CLIENT_PER_DAY ?? 3),
   hijackMaxChars: 600,

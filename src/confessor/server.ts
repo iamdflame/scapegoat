@@ -5,7 +5,7 @@ import { serve } from '@hono/node-server';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { config } from '../shared/config.ts';
-import { processInbox, bell } from './confessor.ts';
+import { processInbox, bell, slotFree } from './confessor.ts';
 import { getSin, events, recentEvents, recentSins, sinBySubject, stats, kvGet, logEvent, serves } from './db.ts';
 import { sendPracticeSin, startWatch, watchBooking, watchIsCustom, cleanHijack, clientAddress, POLICY_HTML_TEXT } from './practice.ts';
 import * as mail from '../shared/mail.ts';
@@ -75,6 +75,8 @@ app.post('/watch', async c => {
   const field = (await watchBody(c)).hijack;
   const hijack = cleanHijack(typeof field === 'string' ? field : undefined);
   if (!hijack.ok) return refuse(hijack.reason, 400);
+  // Each watched sin needs its own Sprite; the plan caps them. Busy is said plainly, never shown as a failure.
+  if (!(await slotFree())) return refuse('Both goats are busy right now, each on its own sealed computer. A farm frees up within 15 minutes: try again then.', 429);
   const r = await startWatch(await mail.confessorMail(), { hijack: hijack.text, client: clientAddress(n => c.req.header(n)) });
   if (!r.ok) return refuse(r.reason ?? 'Not now.', 429);
   void processInbox(); // the witness's mail is already waiting

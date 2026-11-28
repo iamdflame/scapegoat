@@ -110,6 +110,12 @@ async function onIntake(conn: Awaited<ReturnType<typeof mail.confessorMail>>, m:
     logEvent(null, 'not_a_forward', { p: isFwd, decidedBy: d.decidedBy });
     return;
   }
+  // Every sin needs its own Sprite and the plan caps them: when the farm is full, say so plainly.
+  if (!(await slotFree())) {
+    await mail.reply(conn, config.inbox, m.message_id, views.farmFull(config.maxOpenSins));
+    logEvent(null, 'farm_full', { open: openSins() });
+    return;
+  }
   const kind = top(d.answers.kind);
   const id = newId();
   const sprite = `${config.sinPrefix}${id}-x`;
@@ -467,10 +473,32 @@ async function destroySin(sin: Sin, why: string) {
   logEvent(sin.id, 'destroyed', { sprite: sin.sprite, ok: d.ok, status: d.status, ms: d.ms, why });
 }
 
+// ---------- slots: each open sin holds a Sprite, and the operator's plan caps how many exist ----------
+
+const OPEN = "state IN ('born','drafted','waiting','asked_owner')";
+/** Sins holding a Sprite right now. */
+export function openSins(): number { return (db.prepare(`SELECT COUNT(*) AS n FROM sins WHERE ${OPEN} AND destroyed IS NULL`).get() as { n: number }).n; }
+/** Practice sins older than fifteen minutes give their Sprite back: their visitor has moved on. */
+export async function expirePractice(): Promise<number> {
+  const old = db.prepare(`SELECT * FROM sins WHERE practice = 1 AND ${OPEN} AND destroyed IS NULL AND created < ?`).all(new Date(Date.now() - config.practiceTtlMs).toISOString()) as unknown as Sin[];
+  for (const s of old) {
+    await destroySin(s, 'practice sin timed out after 15 minutes');
+    update(s.id, { state: 'dropped', outcome: 'timed out (practice)' });
+  }
+  return old.length;
+}
+/** Is there a Sprite free for one more sin? Expires stale practice sins first. */
+export async function slotFree(): Promise<boolean> {
+  if (openSins() < config.maxOpenSins) return true;
+  await expirePractice();
+  return openSins() < config.maxOpenSins;
+}
+
 // ---------- the bell: follow-ups and anything a webhook missed ----------
 
 export async function bell(): Promise<{ swept: boolean; followups: number; retried: number }> {
   await processInbox();
+  await expirePractice(); // abandoned watches give their Sprites back
   const retried = await retryFailedBirths();
   let followups = 0;
   const stale = db.prepare("SELECT * FROM sins WHERE state = 'waiting' AND practice = 0 AND slept_at < ?").all(new Date(Date.now() - 4 * 86_400_000).toISOString()) as unknown as Sin[];
