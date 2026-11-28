@@ -54,7 +54,7 @@ export const config = {
   /** Practice sins for everyone together, per UTC day. */
   globalPracticePerDay: Number(process.env.GLOBAL_PRACTICE_PER_DAY ?? 60),
   /** Watched practice sins (the witness plays the owner) for everyone together, per UTC day. */
-  globalWatchPerDay: Number(process.env.GLOBAL_WATCH_PER_DAY ?? 40),
+  globalWatchPerDay: Number(process.env.GLOBAL_WATCH_PER_DAY ?? (process.env.SIN_MOCK === '1' ? 40 : 8)), // live: a watched arc sends ~10 emails and the mail plan allows 100 a day
   /** Sins holding a Sprite at once: Fly's Free plan allows 3 Sprites, one of them the Confessor's. */
   maxOpenSins: Number(process.env.MAX_OPEN_SINS ?? (process.env.SIN_MOCK === '1' ? 50 : 2)), // the stand-in has no plan cap
   /** A practice sin gives its Sprite back after this long. */

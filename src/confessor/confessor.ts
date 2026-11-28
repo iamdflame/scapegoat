@@ -162,7 +162,13 @@ function inHousehold(sin: Sin, addr: string): boolean { return addr === sin.owne
 
 /** Every email to the owner: a reply to `msgId` (written by `writer`), with the rest of the household in CC, so
  *  each of them reads it in the same thread and their replies come back to this sin. */
-function tell(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin: Sin, msgId: string, writer: string, view: views.Mail) {
+async function tell(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin: Sin, msgId: string, writer: string, view: views.Mail) {
+  // The witness plays the owner of watched sins and acts only on the draft and on a question: the other
+  // notices would spend the day's mail allowance (100 sends on the free plan) on nobody. The ledger shows all.
+  if (sin.owner === config.witnessInbox && !/^(I have eaten it|I have rewritten it|I need you)/.test(view.text)) {
+    logEvent(sin.id, 'notice_skipped', { why: 'the witness reads only drafts and questions' });
+    return { message_id: '', thread_id: '' };
+  }
   const cc = [sin.owner, ...coOwners(sin.id)].filter(a => a !== writer);
   return mail.reply(conn, config.inbox, msgId, cc.length ? { ...view, cc } : view);
 }

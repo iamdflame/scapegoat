@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { config } from '../shared/config.ts';
 import { processInbox, bell, slotFree } from './confessor.ts';
-import { getSin, events, recentEvents, recentSins, sinBySubject, stats, kvGet, logEvent, serves } from './db.ts';
+import { db, getSin, events, recentEvents, recentSins, sinBySubject, stats, kvGet, logEvent, serves } from './db.ts';
 import { sendPracticeSin, startWatch, watchBooking, watchIsCustom, cleanHijack, clientAddress, POLICY_HTML_TEXT } from './practice.ts';
 import * as mail from '../shared/mail.ts';
 import * as pages from './web.ts';
@@ -77,11 +77,22 @@ app.post('/watch', async c => {
   if (!hijack.ok) return refuse(hijack.reason, 400);
   // Each watched sin needs its own Sprite; the plan caps them. Busy is said plainly, never shown as a failure.
   if (!(await slotFree())) return refuse('Both goats are busy right now, each on its own sealed computer. A farm frees up within 15 minutes: try again then.', 429);
-  const r = await startWatch(await mail.confessorMail(), { hijack: hijack.text, client: clientAddress(n => c.req.header(n)) });
+  let r: Awaited<ReturnType<typeof startWatch>>;
+  try { r = await startWatch(await mail.confessorMail(), { hijack: hijack.text, client: clientAddress(n => c.req.header(n)) }); }
+  catch (e) {
+    // The mail plan's daily allowance is spent: say so, and point at a finished watch instead of failing.
+    if (/429|limit/i.test(String(e))) return refuse(`The farm has sent all the mail it may send today. It opens again tomorrow.${lastFinished() ? ` Meanwhile, here is one from start to finish: ${lastFinished()}` : ''}`, 429);
+    throw e;
+  }
   if (!r.ok) return refuse(r.reason ?? 'Not now.', 429);
   void processInbox(); // the witness's mail is already waiting
   return wantsHtml ? c.redirect(`/watch/${r.token}`, 303) : c.json(r, 200);
 });
+/** The newest practice sin that reached the end, as a public ledger link (shown when a live watch can't start). */
+function lastFinished(): string {
+  const s = db.prepare("SELECT id FROM sins WHERE practice = 1 AND state = 'absolved' ORDER BY created DESC LIMIT 1").get() as { id: string } | undefined;
+  return s ? `${config.publicUrl}/s/${s.id}` : '';
+}
 /** The /watch request's fields, from JSON or a form; an empty or unreadable body is a plain watch. */
 async function watchBody(c: Context): Promise<Record<string, unknown>> {
   const type = c.req.header('content-type') ?? '';
