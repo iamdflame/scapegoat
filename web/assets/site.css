@@ -677,3 +677,6 @@ body.raw-on .what .type { display: inline; }
 /* pages cross-fade into each other where the browser supports it (cross-document view transitions) */
 @view-transition { navigation: auto; }
 @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+
+/* below the fold: skip layout and paint until a section is near (not the ritual: its stage is sticky) */
+.trick, .fenceflow, .herd, .farm, .foot { content-visibility: auto; contain-intrinsic-size: auto 1100px; }

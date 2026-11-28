@@ -106,7 +106,9 @@
     v.play().catch(() => {});
   };
   const stop = v => { if (v.src) v.pause(); };
-  const lio = new IntersectionObserver(es => es.forEach(e => (e.isIntersecting ? start : stop)(e.target)), { rootMargin: '150px 0px' });
+  // the page paints first: loops start once it has loaded (and a beat later), not during the first paint
+  const loaded = new Promise(r => (document.readyState === 'complete' ? setTimeout(r, 700) : addEventListener('load', () => setTimeout(r, 700), { once: true })));
+  const lio = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) loaded.then(() => start(e.target)); else stop(e.target); }), { rootMargin: '150px 0px' });
   document.querySelectorAll('video[data-loop]').forEach(v => { if (!v.closest('.frame')) lio.observe(v); });
 
 
