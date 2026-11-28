@@ -18,7 +18,7 @@ const asset = (p: string) => `/assets/${p}?v=${V}`;
 function page(title: string, body: string, opts: { description?: string; bodyClass?: string; preload?: string; motion?: boolean } = {}): string {
   const desc = opts.description ?? "Forward the email you've been dreading. Scapegoat answers it on its own sealed Fly.io Sprite, and nothing goes out until you say AMEN.";
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<script>document.documentElement.classList.add('js')</script>
+<script>document.documentElement.classList.add('js');try{if(document.createElement('canvas').getContext('webgl'))document.documentElement.classList.add('gl')}catch(e){}</script>
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><meta name="theme-color" content="#2838D2">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${config.publicUrl}/assets/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
@@ -45,6 +45,12 @@ function pic(name: string, alt: string, o: { sizes?: string; cls?: string; eager
   const sizes = o.sizes ?? '100vw';
   return `<picture${o.cls ? ` class="${o.cls}"` : ''}><source type="image/avif" srcset="${set('avif')}" sizes="${sizes}"><img src="${media(`${name}-${s.small}.webp`)}" srcset="${set('webp')}" sizes="${sizes}" width="${s.w}" height="${s.h}" alt="${esc(alt)}"${o.eager ? ' fetchpriority="high"' : ' loading="lazy" decoding="async"'}></picture>`;
 }
+/** The film (video/film.ts), offered only once it is encoded for the web. */
+const haveFilm = () => existsSync(join(process.cwd(), 'web', 'assets', 'media', 'film-1080.mp4'));
+function filmVideo(cls = ''): string {
+  return `<video class="${cls}" controls playsinline preload="none" poster="${media('film-poster.webp')}" data-filmvideo><source src="${media('film-1080.mp4')}" type="video/mp4" media="(min-width: 900px)"><source src="${media('film-720.mp4')}" type="video/mp4"><track kind="captions" src="${media('film.vtt')}" srclang="en" label="English" default></video>`;
+}
+
 /** Only loops that exist on disk are offered, so a missing file never shows as a broken video. */
 const haveLoop = (name: string) => existsSync(join(process.cwd(), 'web', 'assets', 'media', `${name}.mp4`));
 /** A silent loop the script starts when it comes into view (never under reduced motion), over its poster. */
@@ -250,6 +256,7 @@ export function home(s: Tally, sins: SinStory[]): string {
   return page('Scapegoat: feed it to the goat', `
 <div class="hero" id="top">
   ${topbar(true)}
+  <canvas class="hero-key" aria-hidden="true" data-key></canvas>
   <main class="hero-copy">
     <h1 class="display"><span class="ln"><span>Feed it to</span></span> <span class="ln"><span>the goat.</span></span></h1>
     <div class="hero-media" aria-hidden="true">
@@ -260,12 +267,13 @@ export function home(s: Tally, sins: SinStory[]): string {
     <button class="addr" id="addr-hero" type="button" data-copy="${inbox}"><span class="addr-label">Forward to</span><span class="addr-text" id="addr">${inbox}</span><span class="addr-btn">${icon('copy', 'i-copy')}${icon('done', 'i-done')}<span>Copy</span></span></button>
     <p class="hint">One line on top says what you want: <b>get my refund</b>.</p>
     <div class="hero-actions">
-      <form class="watch" method="post" action="/watch"><button class="link-btn" type="submit">${icon('play')}<span>Watch one live</span></button></form>
+      <form class="watch" method="post" action="/watch"><button class="link-btn" type="submit">${icon('eye')}<span>Watch one live</span></button></form>
+      ${haveFilm() ? `<button class="link-btn show-s" type="button" data-film>${icon('play')}<span>The film, 1:39</span></button>` : ''}
       <a class="link-btn" href="#trick">${icon('hijack_refused')}<span>Try to trick the goat</span></a>
     </div>
   </main>
   <a class="hero-live" href="#farm"><i class="pulse-dot" aria-hidden="true"></i><span id="pulse-text">${esc(pulse(sins[0]))}</span></a>
-  <a class="hero-down" href="#ritual" aria-label="How it works">${icon('down')}</a>
+  ${haveFilm() ? `<button class="filmcard" type="button" data-film><span class="fc-pic"><img src="${media('film-poster.webp')}" alt="" width="1600" height="900" loading="lazy" decoding="async"></span><span class="fc-txt"><b>Watch the film</b><span>1:39, sound on</span></span><span class="fc-play">${icon('play')}</span></button>` : `<a class="hero-down" href="#ritual" aria-label="How it works">${icon('down')}</a>`}
 </div>
 
 <section class="ritual" id="ritual" aria-labelledby="ritual-title">
@@ -327,15 +335,23 @@ export function home(s: Tally, sins: SinStory[]): string {
 
 <section class="farm" id="farm" aria-labelledby="farm-title">
   <div class="wrap">
-    <h2 id="farm-title" class="farm-sentence">So far the goats have eaten ${stat('eaten', 'email', 'emails')}, been absolved ${stat('absolved', 'time', 'times')}, refused ${stat('hijacksRefused', 'trick', 'tricks')} at the gateway and woken ${stat('wakes', 'time', 'times')}.</h2>
+    <h2 id="farm-title" class="farm-sentence">So far the goats have eaten ${stat('eaten', 'email', 'emails')}${farmClauses(s, stat)}.</h2>
     <p class="farm-note">What happened, never what was said: real people's emails stay private; practice ones are open. Open any goat to see every step it took.</p>
     <ol class="sins" id="recent" aria-live="polite">${sinRows(sins)}</ol>
     <form class="practice" method="post" action="/practice"><label for="practice-email">No dreaded email handy? A pretend airline will deny you a refund to forward.</label><div class="practice-row"><input class="field" id="practice-email" type="email" name="email" required autocomplete="email" placeholder="Your email address"><button class="btn">Send me one</button></div></form>
   </div>
 </section>
 ${footer()}
+${haveFilm() ? `<dialog class="filmbox" data-filmbox aria-label="The Scapegoat film"><div class="fb-in">${filmVideo()}<button class="fb-close" type="button" data-filmclose aria-label="Close the film">${icon('arrow')}</button></div></dialog>` : ''}
 <div class="dock" data-dock hidden><span class="dock-line">Feed it to the goat.</span><button class="addr addr-s" type="button" data-copy="${inbox}"><span class="addr-text">${inbox}</span><span class="addr-btn">${icon('copy', 'i-copy')}${icon('done', 'i-done')}<span>Copy</span></span></button></div>`,
   { bodyClass: 'home', preload, motion: true });
+}
+
+/** The rest of the farm sentence: only the counts that are not zero yet, joined the way a person would say them. */
+function farmClauses(s: Tally, stat: (k: keyof Tally, one: string, many: string) => string): string {
+  const parts = ([['absolved', (x: string) => `been absolved ${x}`, 'time', 'times'], ['hijacksRefused', (x: string) => `refused ${x} at the gateway`, 'trick', 'tricks'], ['wakes', (x: string) => `woken ${x}`, 'time', 'times']] as const)
+    .filter(([k]) => s[k] > 0).map(([k, say, one, many]) => say(stat(k, one, many)));
+  return parts.length ? `, ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]}` : '';
 }
 
 /** The fence as a flow: the Confessor, one pen per email, one gate, three roads open and everything else refused. */
@@ -605,6 +621,15 @@ export function watchWaiting(booking: string, custom = false): string {
 <p class="lead dark">Booking <code>${esc(booking)}</code>. This page moves to the goat's ledger as soon as it has eaten the email, usually within a minute, and follows it live from there.</p>
 <ol class="numbered">${steps.map((t, i) => `<li><span class="n">${i + 1}</span><span>${esc(t)}</span></li>`).join('')}</ol>
 <p class="fine">Real mail, a real Sprite, the real gateway. The witness is a third inbox we run that plays the owner.</p>`, 'Watching a goat · Scapegoat', '<meta http-equiv="refresh" content="2">');
+}
+
+/** The film on its own page: the demo link for the submission. */
+export function film(): string {
+  return page('The film · Scapegoat', `<div class="filmpage">${topbar(true)}<main class="wrap fp-in"><h1 class="display-m">Feed it to the goat.</h1>
+<p class="lead">The film, one minute and thirty-nine seconds. The emails in it are the real ones, and the 403 was recorded live on Fly.io.</p>
+${haveFilm() ? filmVideo('fp-video') : '<p class="lead">The film is on its way.</p>'}
+<div class="cta-row"><a class="btn btn-light" href="/">${icon('mail')}<span>Try it yourself</span></a><a class="btn btn-ghost-light" href="/how">${icon('lock')}<span>Why it's safe</span></a></div></main></div>${footer()}`,
+  { bodyClass: 'inner filmpage-body', description: 'The Scapegoat film: forward the email you dread, and the goat answers it on its own sealed Fly.io Sprite.' });
 }
 
 export function notFound(): string {

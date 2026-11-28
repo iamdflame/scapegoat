@@ -60,6 +60,16 @@
   const syncRaw = () => document.querySelectorAll('[data-raw]').forEach(b => { const on = document.body.classList.contains('raw-on'); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Hide raw values' : 'Show raw values'; });
   document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('[data-raw]')) return; document.body.classList.toggle('raw-on'); syncRaw(); });
 
+  // The film: a full-screen player (the hero's card and the phone link open it).
+  const filmbox = document.querySelector('[data-filmbox]');
+  if (filmbox && filmbox.showModal) {
+    const fv = filmbox.querySelector('video');
+    document.querySelectorAll('[data-film]').forEach(b => b.addEventListener('click', () => { filmbox.showModal(); fv.play().catch(() => {}); }));
+    filmbox.querySelector('[data-filmclose]').addEventListener('click', () => filmbox.close());
+    filmbox.addEventListener('click', e => { if (e.target === filmbox) filmbox.close(); });
+    filmbox.addEventListener('close', () => fv.pause());
+  }
+
   // Reveal on scroll.
   const rio = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); rio.unobserve(e.target); } }), { rootMargin: '0px 0px -10% 0px' });
   document.querySelectorAll('[data-reveal]').forEach(el => rio.observe(el));
@@ -98,6 +108,61 @@
   const stop = v => { if (v.src) v.pause(); };
   const lio = new IntersectionObserver(es => es.forEach(e => (e.isIntersecting ? start : stop)(e.target)), { rootMargin: '150px 0px' });
   document.querySelectorAll('video[data-loop]').forEach(v => { if (!v.closest('.frame')) lio.observe(v); });
+
+
+  // The hero: the goat stands in front of the headline. A small WebGL shader keys the studio's cobalt out of the
+  // hero's own frames (the video while it plays, else the still) and draws only the goat, over the type, in sync.
+  const keyCv = document.querySelector('[data-key]');
+  if (keyCv && document.documentElement.classList.contains('gl') && matchMedia('(min-width: 761px)').matches) {
+    const gl = keyCv.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false });
+    const heroImg = document.querySelector('.hero-media img'), heroVid = document.querySelector('.hero-media video');
+    if (gl && heroImg) {
+      const sh = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); return x; };
+      const prog = gl.createProgram();
+      gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 uv;void main(){uv=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}'));
+      gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec2 uv;uniform sampler2D t;uniform vec2 k;uniform vec2 th;void main(){vec4 c=texture2D(t,uv);float y=dot(c.rgb,vec3(.2126,.7152,.0722));vec2 cc=vec2((c.b-y)*.5389,(c.r-y)*.635);float a=smoothstep(th.x,th.y,distance(cc,k));gl_FragColor=vec4(c.rgb*a,a);}'));
+      gl.linkProgram(prog);
+      if (gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        gl.useProgram(prog);
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+        gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+        for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+        // the key colour is the studio's cobalt, #2838D2, in chroma terms (Rec. 709)
+        const kr = 40 / 255, kg = 56 / 255, kb = 210 / 255, ky = .2126 * kr + .7152 * kg + .0722 * kb;
+        gl.uniform2f(gl.getUniformLocation(prog, 'k'), (kb - ky) * .5389, (kr - ky) * .635);
+        gl.uniform2f(gl.getUniformLocation(prog, 'th'), .075, .16);
+        let heroSeen = true;
+        const draw = () => {
+          const v = heroVid && heroVid.classList.contains('is-playing') && heroVid.readyState >= 2 ? heroVid : null;
+          const s = v || (heroImg.complete && heroImg.naturalWidth ? heroImg : null);
+          if (!s || !heroSeen) return;
+          const dpr = Math.min(window.devicePixelRatio || 1, 2), W = Math.round(keyCv.clientWidth * dpr), H = Math.round(keyCv.clientHeight * dpr);
+          if (!W || !H) return;
+          if (keyCv.width !== W || keyCv.height !== H) { keyCv.width = W; keyCv.height = H; }
+          const iw = v ? v.videoWidth : s.naturalWidth, ih = v ? v.videoHeight : s.naturalHeight;
+          // the photograph's own fit: cover at 84% 100%, or contain at 100% 100% on ultrawide windows (site.css)
+          const wide = W / H > 17 / 9;
+          const sc = wide ? Math.min(W / iw, H / ih) : Math.max(W / iw, H / ih), dw = iw * sc, dh = ih * sc;
+          const x = (W - dw) * (wide ? 1 : .84), y = H - dh;
+          gl.viewport(Math.round(x), Math.round(H - y - dh), Math.round(dw), Math.round(dh));
+          gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, s);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          keyCv.classList.add('on');
+        };
+        const onFrame = () => { draw(); if (heroVid && heroVid.requestVideoFrameCallback) heroVid.requestVideoFrameCallback(onFrame); };
+        if (heroImg.complete) draw(); else heroImg.addEventListener('load', draw, { once: true });
+        if (heroVid) heroVid.addEventListener('playing', () => {
+          if (heroVid.requestVideoFrameCallback) heroVid.requestVideoFrameCallback(onFrame);
+          else { const raf = () => { if (!heroVid.paused) { draw(); requestAnimationFrame(raf); } }; requestAnimationFrame(raf); }
+        });
+        new IntersectionObserver(([e]) => { heroSeen = e.isIntersecting; if (heroSeen) draw(); }).observe(keyCv);
+        addEventListener('resize', () => draw(), { passive: true });
+      }
+    }
+  }
 
   // The ritual: whichever step crosses the middle of the screen sets the stage (photo, loop, phone).
   const steps = [...document.querySelectorAll('.step')];

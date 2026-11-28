@@ -22,6 +22,7 @@ app.use('*', async (c, next) => {
 
 app.get('/', c => c.html(pages.home(stats(), recentSins(8))));
 app.get('/how', c => c.html(pages.how()));
+app.get('/film', c => c.html(pages.film()));
 
 app.get('/s/:id', c => {
   const sin = getSin(c.req.param('id'));
