@@ -79,7 +79,7 @@ test('static files never escape their folder', async () => {
   for (const p of ['/assets/../../.env', '/assets/..%2F..%2F.env', '/assets/....//....//package.json', '/assets/%2e%2e/%2e%2e/package.json', '/assets/..\\..\\package.json']) {
     const r = await app.request(p);
     const body = await r.text();
-    assert.ok(r.status === 404 || !/"name":\s*"sin-eater"|SPRITES_TOKEN|AGENTMAIL_API_KEY/.test(body), `${p} escaped (${r.status})`);
+    assert.ok(r.status === 404 || !/"name":\s*"(sin-eater|scapegoat)"|SPRITES_TOKEN|AGENTMAIL_API_KEY/.test(body), `${p} escaped (${r.status})`);
   }
 });
 
