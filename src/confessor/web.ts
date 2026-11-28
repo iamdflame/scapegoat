@@ -15,6 +15,9 @@ type Ev = { id: number; ts: string; type: string; data: Record<string, unknown> 
 const V = Date.now().toString(36);
 const asset = (p: string) => `/assets/${p}?v=${V}`;
 
+/** Straight apostrophes between letters become typographic ones (text only; attributes and code use double quotes). */
+const curly = (html: string) => html.replace(/(?<=[A-Za-z])'(?=[A-Za-z])/g, '\u2019');
+
 function page(title: string, body: string, opts: { description?: string; bodyClass?: string; preload?: string; motion?: boolean } = {}): string {
   const desc = opts.description ?? "Forward the email you've been dreading. Scapegoat answers it on its own sealed Fly.io Sprite, and nothing goes out until you say AMEN.";
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -24,7 +27,7 @@ function page(title: string, body: string, opts: { description?: string; bodyCla
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="preload" href="/assets/fonts/BodoniModa.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/assets/fonts/MonaSans.woff2" as="font" type="font/woff2" crossorigin>
 ${opts.preload ?? ''}<link rel="stylesheet" href="${asset('site.css')}">
-</head><body class="${opts.bodyClass ?? ''}">${ICONS}${body}
+</head><body class="${opts.bodyClass ?? ''}">${ICONS}${curly(body)}
 ${opts.motion ? `<script src="${asset('vendor/lenis.min.js')}" defer></script>` : ''}<script src="${asset('site.js')}" defer></script></body></html>`;
 }
 
@@ -127,7 +130,7 @@ const FEED_ICON: Record<string, string> = { eaten: 'eaten', born: 'born', sealed
 /** The top bar. On the home page it floats over the photograph. */
 function topbar(over = false): string {
   return `<header class="topbar${over ? ' over' : ''}"><a class="brand" href="/" aria-label="Scapegoat, home">${mark()}<span>Scapegoat</span></a>
-<nav aria-label="Main"><a href="/#ritual" class="hide-s">How it works</a><a href="/how">Why it's safe</a><a href="/#farm" class="farm-link"><i class="pulse-dot" aria-hidden="true"></i>${config.mock ? 'Local stand-in' : 'The farm, live'}</a></nav></header>`;
+<nav aria-label="Main"><a href="/#ritual">How it works</a><a href="/how">Why it's safe</a><a href="/#farm" class="farm-link"><i class="pulse-dot" aria-hidden="true"></i>${config.mock ? 'Local stand-in' : 'The farm, live'}</a></nav></header>`;
 }
 function footer(): string {
   return `<footer class="foot"><div class="wrap">
@@ -161,13 +164,20 @@ function story(s: SinStory): { k: string; t: string }[] {
   return out;
 }
 
+/** A goat's story as one sentence a person would say. */
+function storyLine(s: SinStory): string {
+  const say: Record<string, string> = { eaten: 'eaten', amen: '<span class="you">you said AMEN</span>', answered: 'answered them', held: 'asked you once', hijack: '<span class="fence">a trick refused with a 403</span>', restored: '<span class="fence">its disk rolled back</span>', followed: 'followed up', absolved: '<b>absolved</b>' };
+  const parts = story(s).map(x => say[x.k] ?? (x.k === 'slept' ? esc(x.t.replace(', free', ' for free')) : x.k === 'answered' ? esc(x.t) : esc(x.t)));
+  const what = `A ${s.practice ? 'practice ' : ''}${esc(s.kind ?? 'email')}`;
+  return `${what}: ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] ?? 'just arrived'}.`;
+}
+
 export function sinRows(sins: SinStory[]): string {
   return sins.map(s => {
     const took = s.absolved ? dur(Math.max(0, Date.parse(s.absolved) - Date.parse(s.created))) : '';
     return `<li class="sin s-${esc(s.state)}" data-k="${esc(s.id)}|${esc(s.state)}|${s.events.length}"><a class="sin-link" href="/s/${esc(s.id)}" aria-label="Ledger of goat ${esc(s.id)}"><span class="ear" aria-hidden="true">${mark('ear-mark')}</span><code class="sid">${esc(s.id)}</code></a>
-<div class="who"><span class="kind">${esc(s.kind ?? 'email')}</span>${s.practice ? '<span class="practice-tag">practice</span>' : ''}</div>
-<ol class="path">${story(s).map(x => `<li class="p-${esc(x.k)}"><span>${esc(x.t)}</span></li>`).join('')}</ol>
-<time datetime="${esc(s.absolved ?? s.created)}">${s.absolved ? `in ${esc(took)}` : `${esc(s.created.slice(11, 16))} UTC`}</time></li>`;
+<p class="said">${storyLine(s)}</p>
+<time datetime="${esc(s.absolved ?? s.created)}">${s.absolved ? `in ${esc(took)}` : `${esc(s.created.slice(11, 16))} UTC`}</time><a class="open" href="/s/${esc(s.id)}" aria-hidden="true" tabindex="-1">${icon('arrow')}</a></li>`;
   }).join('') || '<li class="sin-empty"><b>The farm is quiet.</b> Forward one, or ask for a practice email below.</li>';
 }
 
@@ -266,7 +276,7 @@ export function home(s: Tally, sins: SinStory[]): string {
     </div>
     <p class="lead">Forward the email you've been dreading. The goat answers it on its own sealed computer, and nothing goes out until you say AMEN.</p>
     <button class="addr" id="addr-hero" type="button" data-copy="${inbox}"><span class="addr-label">Forward to</span><span class="addr-text" id="addr">${inbox}</span><span class="addr-btn">${icon('copy', 'i-copy')}${icon('done', 'i-done')}<span>Copy</span></span></button>
-    <p class="hint">One line on top says what you want: <b>get my refund</b>.</p>
+    <p class="hint">Add one line above the forwarded email saying what you want: <b>get my refund</b>.</p>
     <div class="hero-actions">
       <form class="watch" method="post" action="/watch"><button class="link-btn" type="submit">${icon('eye')}<span>Watch one live</span></button></form>
       ${haveFilm() ? `<button class="link-btn show-s" type="button" data-film>${icon('play')}<span>The film, 1:39</span></button>` : ''}
@@ -285,7 +295,7 @@ export function home(s: Tally, sins: SinStory[]): string {
       <div class="step-media">${pic(c.photo, c.alt, { sizes: '(max-width: 860px) 92vw, 46vw' })}${mailcard(c.screen, `${c.title} The email as it arrives`, c.from)}</div></li>`).join('')}</ol>
     <div class="stage" aria-hidden="true"><div class="stage-in">
       ${chapters.map((c, i) => `<figure class="frame${i === 0 ? ' on' : ''}" data-frame="${i}">${pic(c.photo, '', { sizes: '(max-width: 860px) 92vw, 46vw' })}${c.loop ? loop(c.loop) : ''}</figure>`).join('')}
-      <div class="stage-phones">${chapters.map((c, i) => `<div class="pslot${i === 0 ? ' on' : ''}" data-pslot="${i}">${phone(c.screen, c.title, c.from)}</div>`).join('')}</div>
+      <div class="stage-phones">${chapters.map((c, i) => `<div class="pslot${i === 0 ? ' on' : ''}" data-pslot="${i}">${mailcard(c.screen, c.title, c.from)}</div>`).join('')}</div>
       <div class="stage-progress"><i></i></div>
     </div></div>
   </div>
@@ -399,6 +409,19 @@ export function how(): string {
 ${footer()}`, { bodyClass: 'inner' });
 }
 
+/** The ledger's five chapters, and which event opens each (a chapter never goes back). */
+const CHAPTERS = ['Eaten and sealed', 'The draft', 'Your AMEN', 'Their replies', 'The end'];
+function chapterOf(type: string, current: number): number {
+  if (['absolved', 'dropped', 'filed'].includes(type)) return 4;
+  if (type === 'destroyed') return current >= 1 ? 4 : 0;
+  if (['checkpointed', 'their_reply', 'answered_them', 'hijack_refused', 'restored', 'followed_up', 'held_for_owner', 'waiting_quietly'].includes(type)) return 3;
+  if (['owner_said', 'amen', 'sent', 'rewrite_limit'].includes(type)) return 2;
+  if (type.startsWith('sin:') || ['told_owner', 'learned', 'ran'].includes(type)) return Math.max(1, current);
+  return Math.max(0, current);
+}
+/** Housekeeping events: shown with the raw values, not in the story. */
+const MINOR = new Set(['briefed', 'folder_opened', 'case_file', 'case_folder_off', 'file_failed', 'share_failed', 'precedent', 'precedent_unavailable', 'notice_skipped', 'remembered', 'remember_failed', 'preferences_unavailable']);
+
 // Human words for each ledger event; the raw type stays visible beside it.
 const EVENT_WORDS: Record<string, string> = {
   briefed: 'the Confessor carried the thread onto its disk', told_owner: 'told you', owner_said: 'you replied', amen: 'you said AMEN',
@@ -454,11 +477,15 @@ ${head}${chips ? `<div class="chips">${chips}</div>` : ''}${tries.length ? `<div
   };
   let lastDay = '';
   let rows = '';
+  let chapter = -1;
   for (let i = 0; i < evs.length; i++) {
     const e = evs[i]!;
     const day = e.ts.slice(0, 10);
     if (day !== lastDay) { rows += `<li class="day" aria-hidden="true">${esc(day)}</li>`; lastDay = day; }
-    if (!e.type.startsWith('sin:')) { rows += row(e); continue; }
+    // chapters only move forward: eaten and sealed, the draft, your AMEN, their replies, the end
+    const c = Math.max(chapter, chapterOf(e.type, chapter));
+    if (c !== chapter) { rows += `<li class="chapter"><h3>${CHAPTERS[c]}</h3></li>`; chapter = c; }
+    if (!e.type.startsWith('sin:')) { rows += MINOR.has(e.type) ? row(e).replace('<li class="', '<li class="minor ') : row(e); continue; }
     const inner: Ev[] = [];
     while (i < evs.length && evs[i]!.type.startsWith('sin:')) inner.push(evs[i++]!);
     const ran = evs[i]?.type === 'ran' ? evs[i] : (i--, undefined);
@@ -481,12 +508,12 @@ ${head}${chips ? `<div class="chips">${chips}</div>` : ''}${tries.length ? `<div
     <aside class="facts-col" aria-label="This email's goat">
       ${bigTag(sin.sprite, gone)}
       <dl class="facts">
+        ${sin.outcome ? `<div class="first"><dt>Outcome</dt><dd class="outcome">${esc(open || sin.state !== 'absolved' ? sin.outcome : 'resolved')}</dd></div>` : ''}
         <div><dt>Its computer</dt><dd><code>${esc(sin.sprite)}</code>${sin.destroyed ? ' <span class="muted">(destroyed)</span>' : ''}</dd></div>
         <div><dt>Kind</dt><dd>${esc(sin.kind)}, ${kindP}% sure, read by ${esc(reader(sin.decided_by))}<span class="meter" aria-hidden="true"><i style="width:${kindP}%"></i></span></dd></div>
         <div><dt>With</dt><dd>${open ? esc(sin.counterparty) : esc(sin.counterparty_domain)}</dd></div>
         ${serves > 1 ? `<div class="serves" data-serves="${serves}"><dt>Serves</dt><dd>${serves} people</dd></div>` : ''}
         ${open ? `<div><dt>Wanted</dt><dd>${esc(sin.ask)}</dd></div>` : ''}
-        ${sin.outcome ? `<div><dt>Outcome</dt><dd class="outcome">${esc(open || sin.state !== 'absolved' ? sin.outcome : 'resolved')}</dd></div>` : ''}
         ${boxPath ? `<div><dt>Case folder</dt><dd>Box: ${boxLink ? `<a href="${esc(boxLink)}" rel="noopener">` : ''}<code>${esc(boxPath)}</code>${boxLink ? '</a>' : ''}</dd></div>` : ''}
       </dl>
       <a class="btn btn-ghost btn-s" href="/how">${icon('lock')}<span>How the fence works</span></a>

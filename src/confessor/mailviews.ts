@@ -80,8 +80,8 @@ export function eaten(sin: Sin, prop: Proposal, ledger: string, revised = false,
     `Ledger: ${ledger}`,
   ].join('\n');
   const html = shell(revised ? 'I have rewritten it.' : 'I have eaten it.', [
-    p(`<b style="color:#0E1437">${esc(label(sin.kind))}</b> with <b style="color:#0E1437">${esc(sin.counterparty ?? '')}</b> · ${pct(sin.kind_p ?? 0)} sure, read by ${sin.decided_by === 'jev' ? 'Jev' : esc(sin.decided_by ?? '')}.`),
-    p(`You want: <i style="color:#0E1437">${esc(sin.ask ?? '')}</i>`),
+    p(`<b style="color:#0E1437">${esc(label(sin.kind))}</b> with <b style="color:#0E1437">${esc(sin.counterparty ?? '')}</b>, ${pct(sin.kind_p ?? 0)} sure (read by ${sin.decided_by === 'jev' ? 'TypeSafe’s Jev' : sin.decided_by === 'fallback-llm' ? 'a fallback model' : esc(sin.decided_by ?? '')}).`),
+    p(`You want: <b style="color:#0E1437">${esc(sin.ask ?? '')}</b>`),
     p(`It now lives on its own sealed computer, <code style="font:600 13px ${MONO};color:${COBALT};background:${MIST};padding:2px 7px;border-radius:6px">${esc(sin.sprite)}</code>, which can't see your other sins, your mail, or anything else.`),
     label2('What I would send them:'),
     quoteBlock(prop.body ?? ''),

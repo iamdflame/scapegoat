@@ -680,3 +680,59 @@ body.raw-on .what .type { display: inline; }
 
 /* below the fold: skip layout and paint until a section is near (not the ritual: its stage is sticky) */
 .trick, .fenceflow, .herd, .farm, .foot { content-visibility: auto; contain-intrinsic-size: auto 1100px; }
+
+/* ==== review round 2 (jury 6.9 / 6.85): data in the brand's own words, no collisions, the address first on phones ==== */
+/* the farm's list: an ear tag, one sentence, the time, a way in. Yellow is you; blue is the fence holding. */
+.sin { grid-template-columns: 130px minmax(0, 1fr) 84px 28px; gap: 8px 22px; }
+.said { margin: 0; font-size: 15.5px; line-height: 1.5; color: var(--ink-2); }
+.said b { color: var(--ink); font-weight: 620; }
+.said .you { background: oklch(0.96 0.09 95); color: var(--ink); padding: 1px 5px; border-radius: 5px; }
+.said .fence { color: var(--cobalt); font-weight: 600; }
+.sin .open { color: var(--cobalt); display: grid; place-items: center; transition: transform .3s var(--ease); }
+.sin:hover .open { transform: translateX(4px); }
+@media (max-width: 1100px) { .sin { grid-template-columns: 120px minmax(0, 1fr) 28px; } .sin time { grid-column: 2; grid-row: 2; text-align: left; } .sin .open { grid-column: 3; grid-row: 1 / span 2; } }
+@media (max-width: 760px) { .sin { grid-template-columns: minmax(0, 1fr) 28px; } .sin .sin-link { grid-column: 1; } .said { grid-column: 1 / -1; } .sin time { grid-column: 1; grid-row: auto; } .sin .open { grid-column: 2; grid-row: 1; } }
+
+/* the ledger: the outcome first, five chapters, sentence-case labels, sans timestamps, solid pills */
+.ledger-band { min-height: min(46vh, 460px); }
+.facts dt { font: 600 13px/1.2 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink-3); }
+.facts .first dd.outcome { font-size: 22px; color: var(--ink); }
+.events > li.chapter { display: block; padding: 30px 0 6px 48px; }
+.events > li.chapter h3 { margin: 0; font: 500 26px/1.1 var(--serif); letter-spacing: -.015em; color: var(--ink); }
+.events > li.minor { display: none; }
+body.raw-on .events > li.minor { display: grid; }
+.what time, .events > li.day { font: 500 12.5px/1 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: 0; text-transform: none; }
+.state, .state-absolved, .state-failed, .state-dropped { background: #fff; color: var(--ink); }
+.state .i { color: var(--cobalt); }
+.state-absolved .i { color: oklch(0.6 0.13 85); }
+.badges .tag, .practice-tag { font: 560 13px/1 var(--sans); letter-spacing: 0; text-transform: none; box-shadow: none; padding: 0; color: rgb(255 255 255 / .85); }
+.practice-tag { color: var(--ink-3); }
+
+/* the film card: solid, not glass */
+.filmcard, .filmcard:hover { background: var(--night); }
+
+/* the desktop stage: the real email, flat and readable */
+.stage-phones { left: -14%; bottom: -6%; width: 62%; aspect-ratio: auto; height: 540px; }
+.pslot, .pslot.on { transform: translateY(18px); }
+.pslot.on { transform: none; }
+.stage .mailcard { display: block; position: absolute; inset: 0; background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 40px 80px -40px rgb(8 10 40 / .55), 0 0 0 1px var(--line); }
+.stage .mailcard .mailhead { padding: 12px 16px; }
+.stage .mailcard iframe { display: block; width: 100%; height: 1200px; border: 0; pointer-events: none; }
+.mailcard::after { content: none !important; }
+
+/* no letter cut by the fence post or the goat's ear */
+.trick-head .display-l { font-size: clamp(44px, 6.2vw, 108px); }
+@media (min-width: 761px) { html.gl .hero .display { font-size: clamp(84px, 11.4vw, 206px); } }
+
+/* phones: the headline sits on the photograph's empty backdrop; the address comes right after the goat */
+@media (max-width: 760px) {
+  .hero-copy { display: flex; flex-direction: column; }
+  .hero-copy > h1 { order: 1; position: relative; z-index: 1; }
+  .hero-media { order: 2; margin-top: -132px; aspect-ratio: 4 / 5; }
+  .hero-copy > .addr { order: 3; margin-top: 6px; }
+  .hero-copy > .hint { order: 4; }
+  .hero-copy > .lead { order: 5; margin: 22px 0 0; }
+  .hero-copy > .hero-actions { order: 6; }
+  .hero-media picture, .hero-media img, .hero-media video { object-position: 50% 30%; }
+  .topbar nav a { font-size: 13.5px; }
+}
