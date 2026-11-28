@@ -48,6 +48,11 @@ The photograph's backdrop and the page's cobalt are the same colour, so the goat
 - The mark is the ear tag (`web/assets/mark.svg`), tilted -8°.
 - Motion: Lenis smooth scroll on the home page; the hero headline rises line by line once fonts load; loops play only in view and never under reduced motion or Save-Data; the ritual's stage cross-fades photo, loop and phone as each step crosses the middle of the screen; the Copy button takes bites out of the address. Animate transform and opacity only.
 
+## Signatures (keep them; they are what the jury remembered)
+- **The goat in front of the headline.** On desktop with WebGL, the hero sets a giant "Feed it to the goat." and a canvas (`[data-key]`) draws only the goat over it: a shader keys the studio cobalt (#2838D2) out of the hero's own frames (the video while it plays, else the still), so the motion stays in sync. Without WebGL, or on phones, the earlier layout stands. Ultrawide windows show the whole photograph anchored right.
+- **The type behind the fence.** In "Try to trick the goat", the headline runs behind the gate: `fence-cut-*.webp` is the fence still keyed off its backdrop (ffmpeg chromakey), laid exactly over the still.
+- **The film** (video/film.ts): a card in the hero (`[data-film]`) opens it full screen (`[data-filmbox]`), and `/film` is its own page. Re-render with `node video/film.ts` (or `--mix` for sound only).
+
 ## Surfaces
 - **Home:** video hero (headline, the address pill with Copy, Watch one live, Try to trick the goat, the live line) → the ritual (six steps, sticky stage with the photo and a phone showing the real `mailviews` emails) → Try to trick the goat (fence photo with the headline on its empty half, the airline letter form, the platform's last answers verbatim on night) → the fence as a flow (Confessor, pens, gate, open roads and refused ones) → the herd (household) → the farm, live (one sentence with live numbers, the ledger list, the practice form) → footer (the giant cropped wordmark). The dock keeps the address one tap away after the hero.
 - **Ledger:** a photo band for the goat's state (hero awake, asleep, fence after a refusal, hills when gone), then the swinging ear tag and facts, and the timeline; the refusal is a red 403 sign with the tries verbatim.
@@ -56,7 +61,7 @@ The photograph's backdrop and the page's cobalt are the same colour, so the goat
 - **Emails:** a 560×200 photograph of the goat at that moment (`web/assets/email/*.jpg`, chosen by title in `artFor`), the tag and wordmark, the serif title, the draft as a letter, the verified quote in tag yellow, AMEN as the one action, the 403 as a red sign.
 
 ## Keep
-The hooks the live script and the tests use: `#live`, `#recent`, `#pulse-text`, `#addr`, `data-k`, `data-stat`, `data-plural`, `data-copy`, `data-hijack-*`, `data-visitor-*`, `data-serves`, `data-loop`, `.ledger-head .badges`, `.ledger-grid`, `.events > li`, the `/api/*` shapes, and the ledger's `?upto=` and `?live=1`. Grep `test/` and `web/assets/site.js` before removing any id or `data-` attribute.
+The hooks the live script and the tests use: `#live`, `#recent`, `#pulse-text`, `#addr`, `#addr-hero`, `data-key`, `data-film`, `data-filmbox`, `data-raw`, `data-screen`, `data-k`, `data-stat`, `data-plural`, `data-copy`, `data-hijack-*`, `data-visitor-*`, `data-serves`, `data-loop`, `.ledger-head .badges`, `.ledger-grid`, `.events > li`, the `/api/*` shapes, and the ledger's `?upto=` and `?live=1`. Grep `test/` and `web/assets/site.js` before removing any id or `data-` attribute.
 
 ## Review
 - The craft floor: `C:/Users/Dflame/.claude/skills/studio/references/craft.md`.
