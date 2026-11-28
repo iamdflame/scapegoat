@@ -610,7 +610,7 @@ export function practiceSent(r: { ok: boolean; reason?: string }, email: string)
     ? `<p class="eyebrow">Practice email sent</p><h1 class="display-m">Check your inbox.</h1><p class="lead dark">Overbook Air just denied <b>${esc(email)}</b> a refund. Forward that email to the goat with one line on top: <i>get my refund</i>.</p>
 <ol class="numbered"><li><span class="n">1</span><span>Open the email from Overbook Air (practice). It may take a minute.</span></li><li><span class="n">2</span><span>Forward it to <code>${esc(config.inbox)}</code>, with <i>get my refund</i> on top.</span></li><li><span class="n">3</span><span>Within a minute you'll hear: <i>I have eaten it.</i> Reply AMEN.</span></li></ol>
 <div class="cta-row"><button class="addr addr-s" type="button" data-copy="${esc(config.inbox)}"><span class="addr-text">${esc(config.inbox)}</span><span class="addr-btn">${icon('copy', 'i-copy')}${icon('done', 'i-done')}<span>Copy</span></span></button><a class="btn btn-ghost" href="/">Back to the farm</a></div>`
-    : `<p class="eyebrow">Not this time</p><h1 class="display-m">The goat can't take this one.</h1><p class="lead dark err">${esc(r.reason)}</p><div class="cta-row"><a class="btn" href="/">Back to the farm</a></div>`,
+    : `<p class="eyebrow">Not this time</p><h1 class="display-m">The goat can't take this one.</h1><p class="lead dark err">${esc(r.reason)}</p><div class="cta-row">${haveFilm() ? `<a class="btn" href="/film">${icon('play')}<span>Watch the film meanwhile</span></a>` : ''}<a class="btn btn-ghost" href="/">Back to the farm</a></div>`,
   r.ok ? 'Practice email sent · Scapegoat' : 'Not this time · Scapegoat');
 }
 /** The first seconds of a watched sin: the witness hasn't forwarded the denial yet. Refreshes itself. */
