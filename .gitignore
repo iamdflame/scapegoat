@@ -9,3 +9,8 @@ dist/
 node_modules/
 tmp/
 video/out/
+
+# large generated video sources (the encoded web versions live in web/assets/media)
+design/art/v2/*.mp4
+design/review/
+design/art/drafts/

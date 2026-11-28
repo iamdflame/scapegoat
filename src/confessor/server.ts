@@ -14,6 +14,12 @@ import * as pages from './web.ts';
 const app = new Hono();
 const started = Date.now();
 
+// Every page is revalidated on each visit, so a browser never shows a copy from before the last deploy.
+app.use('*', async (c, next) => {
+  await next();
+  if ((c.res.headers.get('content-type') ?? '').startsWith('text/html')) c.res.headers.set('cache-control', 'no-cache');
+});
+
 app.get('/', c => c.html(pages.home(stats(), recentSins(8))));
 app.get('/how', c => c.html(pages.how()));
 
@@ -126,13 +132,33 @@ app.get('/health', c => {
   return c.json({ healthy, lastInboxSweepMinutesAgo: Number.isFinite(ageMin) ? Math.round(ageMin) : null, stats: s, uptimeS: Math.round((Date.now() - started) / 1000) }, healthy ? 200 : 503);
 });
 
-// Static assets (brand, fonts, images).
+// Static assets (brand, fonts, images, video). Byte ranges are served, because Safari plays a <video>
+// only from a server that answers them. A versioned link (?v=, which changes on every deploy) is immutable.
+const TYPES: Record<string, string> = {
+  '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2', '.woff': 'font/woff', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.vtt': 'text/vtt',
+};
 app.get('/assets/*', c => {
   const rel = c.req.path.replace(/^\/assets\//, '').replace(/\.\./g, '');
   const file = join(process.cwd(), 'web', 'assets', rel);
   if (!existsSync(file)) return c.notFound();
-  const type = ({ '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.mp4': 'video/mp4' } as Record<string, string>)[extname(file)] ?? 'application/octet-stream';
-  return new Response(readFileSync(file), { headers: { 'content-type': type, 'cache-control': 'public, max-age=3600' } });
+  const body = readFileSync(file);
+  const size = body.length;
+  const headers: Record<string, string> = {
+    'content-type': TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream',
+    'cache-control': c.req.query('v') ? 'public, max-age=31536000, immutable' : 'public, max-age=3600',
+    'accept-ranges': 'bytes',
+  };
+  const range = /^bytes=(\d*)-(\d*)$/.exec((c.req.header('range') ?? '').trim());
+  if (range && (range[1] || range[2])) {
+    // bytes=a-b, bytes=a- (to the end) or bytes=-n (the last n bytes).
+    let start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+    let end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+    if (start >= size || start > end) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}` } });
+    return new Response(body.subarray(start, end + 1), { status: 206, headers: { ...headers, 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': String(end - start + 1) } });
+  }
+  return new Response(body, { headers: { ...headers, 'content-length': String(size) } });
 });
 
 // Local development only: an outside person sends mail into a managed inbox.

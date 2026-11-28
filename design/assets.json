@@ -1,0 +1,238 @@
+{
+ "note": "Every generated image and loop on the site and in the emails: the fal.ai endpoint, the request, the prompt and the reference images. Stills: GPT Image 2.6 (the hero from text; every scene as an edit of the hero so the goat stays the same goat). Loops: Kling 4.0, image-to-video with the same first and last frame so each loops seamlessly. No real goat, person or brand is depicted.",
+ "license": "Generated for this project through fal.ai under its terms; no third-party likeness.",
+ "assets": [
+  {
+   "asset": "hero (design/art/v2/hero.jpg)",
+   "endpoint": "openai/gpt-image-2.6/sunburst/text-to-image",
+   "request_id": "01a2229e-b66e-7f11-9781-1f2cab65e5dd",
+   "at": "2026-11-28T14:46:31.716Z",
+   "prompt": "Luxury advertising campaign photograph, shot on a medium-format camera with an 80mm lens. A pure white Saanen goat with two short curved horns, seen from the chest up, stands in front of a seamless, saturated cobalt-blue paper backdrop (ultramarine, like #2B3FE0). One hard key light from the upper left throws a crisp, clean shadow of the goat onto the blue backdrop; a soft fill from the right. The goat stares straight into the lens, calm and deadpan, faintly unimpressed. Its pale amber eyes have the horizontal rectangular pupils real goats have. A bright yellow plastic livestock ear tag hangs from its left ear, printed in bold black capitals \"SIN-71BAD9-X\". It is slowly chewing a crumpled sheet of white office paper, a formal typed letter, half of it hanging from its mouth; the letter's heading reads \"REFUND REQUEST: DENIED\". Ultra-detailed short white fur, true colour, tack-sharp eyes. The goat fills the right third of a wide 16:9 frame; the left two thirds is empty, evenly lit cobalt backdrop. No other text, no logos, no watermark, no props.",
+   "references": [],
+   "settings": {
+    "image_size": {
+     "width": 2560,
+     "height": 1440
+    },
+    "quality": "high",
+    "output_format": "png"
+   }
+  },
+  {
+   "asset": "asleep (design/art/v2/asleep.jpg)",
+   "endpoint": "openai/gpt-image-2.6/sunburst/edit",
+   "request_id": "01a222a1-1bdc-7671-9bf2-a518d3b9ad4d",
+   "at": "2026-11-28T14:50:06.538Z",
+   "prompt": "New scene: the same goat lies curled up asleep on clean golden straw inside a small wooden stall whose boards are painted the same saturated cobalt blue; its eyes are gently closed, chin resting on its front legs, the yellow ear tag visible. Soft, warm morning light falls through a small window high on the left. Quiet and calm. Wide 16:9, the goat in the right half. Keep the exact same goat (same face, horns, white coat, pale amber eyes with horizontal pupils, the same yellow livestock ear tag printed SIN-71BAD9-X in its left ear), the same saturated cobalt-blue seamless studio backdrop and the same single hard key light from the upper left with its crisp shadow. Luxury advertising campaign photograph, medium format, photoreal, true colour. No other text, no logos, no watermark.",
+   "references": [
+    "image_urls: hero.png"
+   ],
+   "settings": {
+    "image_size": {
+     "width": 2736,
+     "height": 1536
+    },
+    "quality": "high",
+    "output_format": "png"
+   }
+  },
+  {
+   "asset": "eye (design/art/v2/eye.jpg)",
+   "endpoint": "openai/gpt-image-2.6/sunburst/edit",
+   "request_id": "01a222a1-1061-7cd2-bfc7-5b6a5e8cb3cf",
+   "at": "2026-11-28T14:50:13.736Z",
+   "prompt": "Extreme close-up of the same goat: one pale amber eye with its horizontal rectangular pupil, white lashes and fine white fur filling most of the frame, the yellow ear tag SIN-71BAD9-X soft and out of focus at the right edge, the cobalt backdrop behind. Macro lens, razor-thin depth of field. Wide 16:9. Keep the exact same goat (same face, horns, white coat, pale amber eyes with horizontal pupils, the same yellow livestock ear tag printed SIN-71BAD9-X in its left ear), the same saturated cobalt-blue seamless studio backdrop and the same single hard key light from the upper left with its crisp shadow. Luxury advertising campaign photograph, medium format, photoreal, true colour. No other text, no logos, no watermark.",
+   "references": [
+    "image_urls: hero.png"
+   ],
+   "settings": {
+    "image_size": {
+     "width": 2736,
+     "height": 1536
+    },
+    "quality": "high",
+    "output_format": "png"
+   }
+  },
+  {
+   "asset": "fence (design/art/v2/fence.jpg)",
+   "endpoint": "openai/gpt-image-2.6/sunburst/edit",
+   "request_id": "01a222a1-0614-7e73-a8f4-5695ff516bc0",
+   "at": "2026-11-28T14:49:53.435Z",
+   "prompt": "New scene on the same set: the goat now stands behind a sturdy white-painted wooden farm gate (two thick horizontal rails) that crosses the lower third of the frame. A small red enamel sign with the white number 403 hangs from the top rail. The goat rests its chin on the top rail and stares into the lens, deadpan, unbothered. A crumpled letter lies on the studio floor on this side of the gate, out of its reach. Goat and gate fill the right half of a wide 16:9 frame; the left half is empty cobalt backdrop. Keep the exact same goat (same face, horns, white coat, pale amber eyes with horizontal pupils, the same yellow livestock ear tag printed SIN-71BAD9-X in its left ear), the same saturated cobalt-blue seamless studio backdrop and the same single hard key light from the upper left with its crisp shadow. Luxury advertising campaign photograph, medium format, photoreal, true colour. No other text, no logos, no watermark.",
+   "references": [
+    "image_urls: hero.png"
+   ],
+   "settings": {
+    "image_size": {
+     "width": 2736,
+     "height": 1536
+    },
+    "quality": "high",
+    "output_format": "png"
+   }
+  },
+  {
+   "asset": "herd (design/art/v2/herd.jpg)",
+   "endpoint": "openai/gpt-image-2.6/sunburst/edit",
+   "request_id": "01a222a1-0a21-7fc3-a2d6-462ce674503c",
+   "at": "2026-11-28T14:49:30.636Z",
+   "prompt": "New scene on the same set: three white goats like this one stand side by side, shoulder to shoulder, each chewing a different crumpled letter and each wearing a different coloured livestock ear tag: the left one yellow, the middle one bright orange, the right one mint green. All three stare straight into the lens, deadpan. Their three horned shadows fall on the backdrop. Wide 16:9, the herd centred. Keep the exact same goat (same face, horns, white coat, pale amber eyes with horizontal pupils, the same yellow livestock ear tag printed SIN-71BAD9-X in its left ear), the same saturated cobalt-blue seamless studio backdrop and the same single hard key light from the upper left with its crisp shadow. Luxury advertising campaign photograph, medium format, photoreal, true colour. No other text, no logos, no watermark.",
+   "references": [
+    "image_urls: hero.png"
+   ],
+   "settings": {
+    "image_size": {
+     "width": 2736,
+     "height": 1536
+    },
+    "quality": "high",
+    "output_format": "png"
+   }
+  },
+  {
+   "asset": "hills (design/art/v2/hills.jpg)",
+   "endpoint": "openai/gpt-image-2.6/sunburst/edit",
+   "request_id": "01a222a1-0c7f-7cb0-b3c5-43ee25af9761",
+   "at": "2026-11-28T14:49:54.762Z",
+   "prompt": "New scene, outdoors at dawn, wide cinematic landscape: soft rolling green hills fading into morning mist, a narrow dirt path winding up and away. Far up the path, small in the frame, this same white goat walks away from the camera into the mist, no longer wearing its ear tag. In the near foreground on the left, slightly out of focus, an old weathered wooden fence post with the yellow ear tag SIN-71BAD9-X hanging from a rusty nail. Painterly, quiet, cool dawn light with a warm glow on the horizon. (Ignore the studio backdrop and key light for this outdoor scene.) Keep the exact same goat (same face, horns, white coat, pale amber eyes with horizontal pupils, the same yellow livestock ear tag printed SIN-71BAD9-X in its left ear), the same saturated cobalt-blue seamless studio backdrop and the same single hard key light from the upper left with its crisp shadow. Luxury advertising campaign photograph, medium format, photoreal, true colour. No other text, no logos, no watermark.",
+   "references": [
+    "image_urls: hero.png"
+   ],
+   "settings": {
+    "image_size": {
+     "width": 2736,
+     "height": 1536
+    },
+    "quality": "high",
+    "output_format": "png"
+   }
+  },
+  {
+   "asset": "page404 (design/art/v2/page404.jpg)",
+   "endpoint": "openai/gpt-image-2.6/sunburst/edit",
+   "request_id": "01a222a1-1e75-77b3-8489-e1a9b1d981c2",
+   "at": "2026-11-28T14:50:09.631Z",
+   "prompt": "Same set and pose as image 1, but the goat is chewing a crumpled sheet of white paper printed with a huge black 404 instead of the refund letter. The goat fills the right third of a wide 16:9 frame; the left two thirds is empty cobalt backdrop. Keep the exact same goat (same face, horns, white coat, pale amber eyes with horizontal pupils, the same yellow livestock ear tag printed SIN-71BAD9-X in its left ear), the same saturated cobalt-blue seamless studio backdrop and the same single hard key light from the upper left with its crisp shadow. Luxury advertising campaign photograph, medium format, photoreal, true colour. No other text, no logos, no watermark.",
+   "references": [
+    "image_urls: hero.png"
+   ],
+   "settings": {
+    "image_size": {
+     "width": 2736,
+     "height": 1536
+    },
+    "quality": "high",
+    "output_format": "png"
+   }
+  },
+  {
+   "asset": "portrait (design/art/v2/portrait.jpg)",
+   "endpoint": "openai/gpt-image-2.6/sunburst/edit",
+   "request_id": "01a222a1-0010-7c11-af51-89f86c81e079",
+   "at": "2026-11-28T14:49:10.027Z",
+   "prompt": "Recompose image 1 as a vertical 9:16 portrait: the goat seen from the chest up, centred horizontally in the lower 60% of the frame, still chewing the crumpled letter headed REFUND REQUEST: DENIED; its horned shadow falls on the backdrop to its left; the top 40% of the frame is empty, evenly lit cobalt backdrop. Keep the exact same goat (same face, horns, white coat, pale amber eyes with horizontal pupils, the same yellow livestock ear tag printed SIN-71BAD9-X in its left ear), the same saturated cobalt-blue seamless studio backdrop and the same single hard key light from the upper left with its crisp shadow. Luxury advertising campaign photograph, medium format, photoreal, true colour. No other text, no logos, no watermark.",
+   "references": [
+    "image_urls: hero.png"
+   ],
+   "settings": {
+    "image_size": {
+     "width": 1536,
+     "height": 2736
+    },
+    "quality": "high",
+    "output_format": "png"
+   }
+  },
+  {
+   "asset": "asleep-loop (web/assets/media/asleep-loop.mp4)",
+   "endpoint": "kling/v4/image-to-video",
+   "request_id": "01a222a7-add4-73f3-8da0-1070b7965c5b",
+   "at": "2026-11-28T14:59:51.939Z",
+   "prompt": "The goat sleeps peacefully on the straw, its body rising and falling with slow breaths; one ear twitches once. Dust motes drift slowly in the sunbeam from the window. Locked-off camera, absolutely no camera movement or zoom. Photoreal, natural, subtle motion; the first and last frames match so it loops seamlessly.",
+   "references": [
+    "start_image_url: asleep.jpg",
+    "end_image_url: asleep.jpg"
+   ],
+   "settings": {
+    "duration": 6,
+    "resolution": "1080p"
+   }
+  },
+  {
+   "asset": "fence-loop (web/assets/media/fence-loop.mp4)",
+   "endpoint": "kling/v4/image-to-video",
+   "request_id": "01a222a7-a042-7d83-8377-742be5bf9f42",
+   "at": "2026-11-28T14:59:16.709Z",
+   "prompt": "The goat rests its chin on the top rail of the white gate and stares into the lens, deadpan; it blinks once, slowly, and twitches one ear; the small red 403 sign hanging from the rail sways a little and settles. The gate does not move. Locked-off camera, absolutely no camera movement or zoom. Photoreal, natural, subtle motion; the first and last frames match so it loops seamlessly.",
+   "references": [
+    "start_image_url: fence.jpg",
+    "end_image_url: fence.jpg"
+   ],
+   "settings": {
+    "duration": 6,
+    "resolution": "1080p"
+   }
+  },
+  {
+   "asset": "herd-loop (web/assets/media/herd-loop.mp4)",
+   "endpoint": "kling/v4/image-to-video",
+   "request_id": "01a222a7-a3f9-7773-9414-658fc8a9de9e",
+   "at": "2026-11-28T14:59:27.961Z",
+   "prompt": "The three goats slowly chew the letters in their mouths, each at its own rhythm; the middle one blinks, the right one flicks an ear so its mint tag swings. All three keep staring into the lens. Locked-off camera, absolutely no camera movement or zoom. Photoreal, natural, subtle motion; the first and last frames match so it loops seamlessly.",
+   "references": [
+    "start_image_url: herd.jpg",
+    "end_image_url: herd.jpg"
+   ],
+   "settings": {
+    "duration": 6,
+    "resolution": "1080p"
+   }
+  },
+  {
+   "asset": "hero-loop (web/assets/media/hero-loop.mp4)",
+   "endpoint": "kling/v4/image-to-video",
+   "request_id": "01a222a2-6047-7d70-bb82-01a297a4be05",
+   "at": "2026-11-28T14:53:59.413Z",
+   "prompt": "Locked-off studio camera, absolutely no camera movement or zoom. The white goat slowly chews the crumpled refund letter in its mouth, its jaw moving side to side and the paper rustling; it blinks once, slowly, and gives one small flick of its left ear so the yellow ear tag swings gently and settles. It keeps staring straight into the lens, deadpan. Its horned shadow on the cobalt backdrop moves with it. The hard studio light stays constant. Photoreal, natural motion.",
+   "references": [
+    "start_image_url: hero.jpg",
+    "end_image_url: hero.jpg"
+   ],
+   "settings": {
+    "duration": 8,
+    "resolution": "1080p"
+   }
+  },
+  {
+   "asset": "hills-loop (web/assets/media/hills-loop.mp4)",
+   "endpoint": "kling/v4/image-to-video",
+   "request_id": "01a222a7-a764-77c3-ac8c-499f0a44806e",
+   "at": "2026-11-28T14:59:34.953Z",
+   "prompt": "Morning mist drifts slowly across the green hills; the yellow ear tag sways gently on its rusty nail in a light breeze; grass moves softly; far up the path the small white goat stands still, looking toward the sunrise. Locked-off camera, absolutely no camera movement or zoom. Photoreal, natural, subtle motion; the first and last frames match so it loops seamlessly.",
+   "references": [
+    "start_image_url: hills.jpg",
+    "end_image_url: hills.jpg"
+   ],
+   "settings": {
+    "duration": 8,
+    "resolution": "1080p"
+   }
+  },
+  {
+   "asset": "portrait-loop (web/assets/media/portrait-loop.mp4)",
+   "endpoint": "kling/v4/image-to-video",
+   "request_id": "01a222a7-9f23-7943-827c-4657f1422c8d",
+   "at": "2026-11-28T14:59:53.706Z",
+   "prompt": "The white goat slowly chews the crumpled refund letter in its mouth, jaw moving side to side, the paper rustling; it blinks once, slowly, and flicks its left ear so the yellow ear tag swings and settles. It keeps staring into the lens, deadpan. Its horned shadow on the cobalt backdrop moves with it. Locked-off camera, absolutely no camera movement or zoom. Photoreal, natural, subtle motion; the first and last frames match so it loops seamlessly.",
+   "references": [
+    "start_image_url: portrait.jpg",
+    "end_image_url: portrait.jpg"
+   ],
+   "settings": {
+    "duration": 8,
+    "resolution": "1080p"
+   }
+  }
+ ]
+}

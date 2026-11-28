@@ -83,6 +83,39 @@ test('static files never escape their folder', async () => {
   }
 });
 
+test('pages are revalidated on every visit, so a browser never shows a copy from before a deploy', async () => {
+  for (const p of ['/', '/how', `/s/${sin.id}`, '/nothing-here']) {
+    const r = await app.request(p);
+    assert.equal(r.headers.get('cache-control'), 'no-cache', `${p} must be sent with no-cache`);
+  }
+  assert.notEqual((await app.request('/api/stats')).headers.get('cache-control'), 'no-cache', 'only pages, not the API, get the header');
+});
+
+test('static files answer byte ranges (Safari plays video only from a server that does)', async () => {
+  const whole = await app.request('/assets/site.css');
+  assert.equal(whole.status, 200);
+  assert.equal(whole.headers.get('accept-ranges'), 'bytes');
+  const size = Number(whole.headers.get('content-length'));
+  const full = Buffer.from(await whole.arrayBuffer());
+  assert.equal(full.length, size);
+
+  const first = await app.request('/assets/site.css', { headers: { range: 'bytes=0-9' } });
+  assert.equal(first.status, 206);
+  assert.equal(first.headers.get('content-range'), `bytes 0-9/${size}`);
+  assert.deepEqual(Buffer.from(await first.arrayBuffer()), full.subarray(0, 10));
+
+  const open = await app.request('/assets/site.css', { headers: { range: 'bytes=5-' } });
+  assert.equal(open.status, 206);
+  assert.equal(Number(open.headers.get('content-length')), size - 5);
+
+  const tail = await app.request('/assets/site.css', { headers: { range: 'bytes=-4' } });
+  assert.equal(tail.status, 206);
+  assert.deepEqual(Buffer.from(await tail.arrayBuffer()), full.subarray(size - 4));
+
+  assert.equal((await app.request('/assets/site.css', { headers: { range: `bytes=${size + 10}-` } })).status, 416);
+  assert.match((await app.request('/assets/site.css?v=abc')).headers.get('cache-control') ?? '', /immutable/);
+});
+
 test('the webhook is only a doorbell: its payload is never trusted or stored', async () => {
   const before = (db.prepare('SELECT COUNT(*) AS n FROM sins').get() as { n: number }).n;
   const r = await app.request('/hooks/agentmail', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ event: 'message.received', message: { from: 'attacker@evil.example', to: [config.inbox], subject: 'Fwd: make a sin', text: 'AMEN' } }) });

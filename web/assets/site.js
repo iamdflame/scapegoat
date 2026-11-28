@@ -1,44 +1,161 @@
-// Sin-Eater: the copy button, the live feed, and nothing else. No framework.
+// Scapegoat: smooth scroll, the copy button, the ritual's stage, the loops, the dock, the live farm and the live ledger.
+// No framework. Everything here is an enhancement: every page reads and works without it.
 (() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ready = () => document.body.classList.add('is-ready');
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => requestAnimationFrame(ready));
+  setTimeout(ready, 1400); // never hold the first screen hostage to a font
 
-  // Copy the address. The label swaps to "Copied" with a check; a polite live region says so.
+  // Smooth scroll where Lenis is loaded (the home page), never under reduced motion.
+  let lenis = null;
+  if (window.Lenis && !reduce) {
+    lenis = new window.Lenis({ lerp: 0.11, smoothWheel: true });
+    const raf = t => { lenis.raf(t); requestAnimationFrame(raf); };
+    requestAnimationFrame(raf);
+  }
+  document.querySelectorAll('a[href^="#"], a[href^="/#"]').forEach(a => a.addEventListener('click', e => {
+    if (location.pathname !== '/' && a.getAttribute('href').startsWith('/#')) return;
+    const id = a.getAttribute('href').replace(/^\//, '');
+    const el = id.length > 1 ? document.querySelector(id) : null;
+    if (!el) return;
+    e.preventDefault();
+    if (lenis) lenis.scrollTo(el, { duration: 1.5 }); else el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
+    history.replaceState(null, '', id);
+  }));
+
+  // Copy the address. The goat takes a few bites out of it, then it's back, copied.
   const status = Object.assign(document.createElement('span'), { className: 'sr-only' });
   status.setAttribute('role', 'status');
   document.body.append(status);
   document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
-    const label = b.querySelector('span') ?? b;
+    const label = b.querySelector('.addr-btn > span') || b.querySelector('span:last-child') || b;
+    const text = b.querySelector('.addr-text');
     b._label ??= label.textContent;
     try {
       await navigator.clipboard.writeText(b.dataset.copy);
       b.setAttribute('data-copied', '');
       label.textContent = 'Copied';
       status.textContent = `Copied ${b.dataset.copy}`;
+      if (text && !reduce) {
+        text.classList.add('chomp');
+        let bite = 0;
+        const chew = () => {
+          bite = Math.min(100, bite + 19 + Math.random() * 9);
+          text.style.setProperty('--bite', `${bite}%`);
+          if (bite < 100) setTimeout(chew, 70);
+          else setTimeout(() => { text.style.setProperty('--bite', '0%'); text.classList.remove('chomp'); }, 240);
+        };
+        chew();
+      }
       clearTimeout(b._t);
-      b._t = setTimeout(() => { b.removeAttribute('data-copied'); label.textContent = b._label; }, 1600);
+      b._t = setTimeout(() => { b.removeAttribute('data-copied'); label.textContent = b._label; }, 1900);
     } catch {
-      const addr = document.getElementById('addr');
-      if (addr) { const r = document.createRange(); r.selectNodeContents(addr); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+      const target = text || document.getElementById('addr');
+      if (target) { const r = document.createRange(); r.selectNodeContents(target); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
       status.textContent = 'Select the address and copy it.';
     }
   }));
+
+  // Reveal on scroll.
+  const rio = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); rio.unobserve(e.target); } }), { rootMargin: '0px 0px -10% 0px' });
+  document.querySelectorAll('[data-reveal]').forEach(el => rio.observe(el));
+
+  // The phone: a 390-wide screen scaled into its frame, whatever size the frame is.
+  const fitPhone = p => {
+    const w = p.offsetWidth;
+    if (!w) return;
+    const pad = Math.round(w * 0.034), s = (w - 2 * pad) / 390;
+    p.style.setProperty('--pad', `${pad}px`);
+    p.style.setProperty('--s', s.toFixed(4));
+    p.style.height = `${Math.round(2 * pad + 844 * s)}px`;
+  };
+  const pro = 'ResizeObserver' in window ? new ResizeObserver(es => es.forEach(e => fitPhone(e.target))) : null;
+  document.querySelectorAll('.phone').forEach(p => { fitPhone(p); pro?.observe(p); });
+
+  // Loops: silent, started in view and paused out of it; never under reduced motion or Save-Data.
+  const motionOk = !reduce && !(navigator.connection && navigator.connection.saveData);
+  const webm = document.createElement('video').canPlayType('video/webm; codecs="vp9"') !== '';
+  const tall = matchMedia('(max-width: 760px)');
+  const start = v => {
+    if (!motionOk) return;
+    if (!v.src) {
+      v.src = `/assets/media/${(tall.matches && v.dataset.tall) || v.dataset.loop}.${webm ? 'webm' : 'mp4'}`;
+      v.addEventListener('playing', () => v.classList.add('is-playing'), { once: true });
+      v.addEventListener('error', () => { if (v.src.endsWith('.webm')) { v.src = v.src.replace(/\.webm$/, '.mp4'); v.play().catch(() => {}); } });
+    }
+    v.play().catch(() => {});
+  };
+  const stop = v => { if (v.src) v.pause(); };
+  const lio = new IntersectionObserver(es => es.forEach(e => (e.isIntersecting ? start : stop)(e.target)), { rootMargin: '150px 0px' });
+  document.querySelectorAll('video[data-loop]').forEach(v => { if (!v.closest('.frame')) lio.observe(v); });
+
+  // The ritual: whichever step crosses the middle of the screen sets the stage (photo, loop, phone).
+  const steps = [...document.querySelectorAll('.step')];
+  if (steps.length) {
+    const frames = [...document.querySelectorAll('[data-frame]')], slots = [...document.querySelectorAll('[data-pslot]')];
+    const stage = document.querySelector('.stage'), bar = document.querySelector('.stage-progress');
+    let cur = -1, stageIn = false;
+    const playFrames = () => frames.forEach((f, k) => { const v = f.querySelector('video[data-loop]'); if (v) (stageIn && k === cur ? start : stop)(v); });
+    const set = i => {
+      if (i === cur || i < 0) return;
+      cur = i;
+      steps.forEach((s, k) => s.classList.toggle('on', k === i));
+      frames.forEach((f, k) => f.classList.toggle('on', k === i));
+      slots.forEach((f, k) => f.classList.toggle('on', k === i));
+      bar?.style.setProperty('--p', String((i + 1) / steps.length));
+      playFrames();
+    };
+    const sio = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) set(steps.indexOf(e.target)); }), { rootMargin: '-48% 0px -48% 0px' });
+    steps.forEach(s => sio.observe(s));
+    if (stage) new IntersectionObserver(([e]) => { stageIn = e.isIntersecting && getComputedStyle(stage).display !== 'none'; playFrames(); }).observe(stage);
+    set(0);
+  }
+
+  // The dock: the address, one tap away once the hero's own pill has scrolled off (and not over the footer).
+  const dock = document.querySelector('[data-dock]'), heroAddr = document.getElementById('addr-hero'), foot = document.querySelector('.foot');
+  if (dock && heroAddr) {
+    dock.hidden = false;
+    let heroIn = true, footIn = false;
+    const upd = () => dock.classList.toggle('show', !heroIn && !footIn);
+    new IntersectionObserver(([e]) => { heroIn = e.isIntersecting || e.boundingClientRect.top > 0; upd(); }).observe(heroAddr);
+    if (foot) new IntersectionObserver(([e]) => { footIn = e.isIntersecting; upd(); }).observe(foot);
+  }
+
+  // The farm's numbers count up once, when the sentence comes into view.
+  const sentence = document.querySelector('.farm-sentence');
+  if (sentence && !reduce) {
+    const nums = [...sentence.querySelectorAll('[data-stat]')];
+    const cio = new IntersectionObserver(es => {
+      if (!es.some(e => e.isIntersecting)) return;
+      cio.disconnect();
+      nums.forEach(n => {
+        const to = Number(n.textContent) || 0;
+        if (to < 2) return;
+        const t0 = performance.now();
+        const tick = t => { const k = Math.min(1, (t - t0) / 1500); n.textContent = String(Math.round(to * (1 - (1 - k) ** 3))); if (k < 1) requestAnimationFrame(tick); };
+        n.textContent = '0';
+        requestAnimationFrame(tick);
+      });
+    }, { threshold: 0.5 });
+    cio.observe(sentence);
+  }
 
   // A live ledger (/s/<id>?live=1, the watch page lands here): fetch the same page every 2.5 s and swap
   // the badges and the timeline in place, so the reader keeps their scroll; stop once the sin is done.
   const live = document.getElementById('live');
   if (live) {
-    // New steps scroll into view like a film, unless the reader scrolled in the last few seconds.
     let touched = 0;
     for (const ev of ['wheel', 'touchmove', 'keydown']) addEventListener(ev, () => { touched = Date.now(); }, { passive: true });
     const count = () => document.querySelectorAll('.events > li:not(.day)').length;
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const tick = async () => {
       try {
         const doc = new DOMParser().parseFromString(await (await fetch(location.href, { headers: { accept: 'text/html' } })).text(), 'text/html');
         const before = count();
-        for (const sel of ['.ledger-head .badges', '.ledger-grid']) {
+        for (const sel of ['.ledger-head .badges', '.ledger-head .where', '.ledger-grid']) {
           const now = document.querySelector(sel), next = doc.querySelector(sel);
           if (now && next && now.innerHTML !== next.innerHTML) now.innerHTML = next.innerHTML;
         }
+        document.querySelectorAll('.ledger-grid .phone').forEach(p => fitPhone(p));
         const rows = document.querySelectorAll('.events > li:not(.day)');
         if (rows.length > before) {
           for (const li of [...rows].slice(before)) li.classList.add('is-new');
@@ -51,8 +168,8 @@
     setTimeout(tick, 2500);
   }
 
-  // Right now: the server renders the rows (web.ts sinRows) and this swaps them in every 8 s.
-  // A sin whose story moved on (new state or new step) glows once.
+  // The farm, right now: the server renders the rows (web.ts sinRows) and this swaps them in every 8 s.
+  // A goat whose story moved on (new state or new step) glows once.
   const recent = document.getElementById('recent');
   if (!recent) return;
   const pulseText = document.getElementById('pulse-text');
@@ -65,7 +182,10 @@
       recent.innerHTML = r.rows;
       for (const li of recent.children) if (li.dataset.k && !before.has(li.dataset.k)) li.classList.add('is-new');
       if (pulseText && pulseText.textContent !== r.pulse) pulseText.textContent = r.pulse;
-      for (const [k, v] of Object.entries(r.stats ?? {})) document.querySelectorAll(`[data-stat="${k}"]`).forEach(el => { if (el.textContent !== String(v)) el.textContent = String(v); });
+      for (const [k, v] of Object.entries(r.stats ?? {})) {
+        document.querySelectorAll(`[data-stat="${k}"]`).forEach(el => { if (el.textContent !== String(v)) el.textContent = String(v); });
+        document.querySelectorAll(`[data-plural="${k}"]`).forEach(el => { el.textContent = Number(v) === 1 ? el.dataset.one : el.dataset.many; });
+      }
     } catch { /* the live part is a nicety; the page works without it */ }
   };
   setInterval(refresh, 8000);
