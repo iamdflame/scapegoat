@@ -114,8 +114,10 @@ export function stats() {
 
 /** The latest sins with the few events that tell their story (no content: types, times, readings). */
 export type SinStory = Pick<Sin, 'id' | 'kind' | 'state' | 'practice' | 'created' | 'absolved'> & { events: { type: string; ts: string; data: Record<string, unknown> }[] };
+/** The farm's newest sins. Practice sins that never started (a platform limit, say) stay reachable by their own
+ *  ledger link but never headline the first screen. */
 export function recentSins(limit = 8): SinStory[] {
-  const sins = db.prepare('SELECT id, kind, state, practice, created, absolved FROM sins ORDER BY created DESC LIMIT ?').all(limit) as Omit<SinStory, 'events'>[];
+  const sins = db.prepare("SELECT id, kind, state, practice, created, absolved FROM sins WHERE NOT (practice = 1 AND state = 'failed') ORDER BY created DESC LIMIT ?").all(limit) as Omit<SinStory, 'events'>[];
   const q = db.prepare("SELECT type, ts, data FROM events WHERE sin_id = ? AND type IN ('eaten','amen','answered_them','held_for_owner','hijack_refused','restored','ran','followed_up','absolved') ORDER BY id");
   return sins.map(s => ({ ...s, events: (q.all(s.id) as { type: string; ts: string; data: string }[]).map(e => ({ type: e.type, ts: e.ts, data: parseData(e.data) })) }));
 }
