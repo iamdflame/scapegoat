@@ -663,7 +663,7 @@ body.raw-on .what .type { display: inline; }
   html.gl .hero-key.on { opacity: 1; }
   html.gl .hero-copy { max-width: none; padding-top: 112px; padding-bottom: 104px; }
   html.gl .hero .display { font-size: clamp(92px, 13vw, 232px); line-height: .84; letter-spacing: -.026em; margin-bottom: 36px; }
-  html.gl .hero-copy > :not(h1), html.gl .hero-live, html.gl .filmcard { position: relative; z-index: 2; }
+  html.gl .hero-copy > :not(h1):not(.hero-media), html.gl .hero-live, html.gl .filmcard { position: relative; z-index: 2; }
   html.gl .hero-live, html.gl .filmcard { position: absolute; }
   html.gl .hero .lead { max-width: 30ch; }
 }
