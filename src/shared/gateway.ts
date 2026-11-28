@@ -19,10 +19,14 @@ export interface GatewayResponse<T = unknown> {
 export interface Connection { provider: string; id: string; base: string; name?: string }
 
 let cache: Connection[] | null = null;
+let cachedAt = 0;
+const CACHE_MS = 5 * 60_000;
 
-/** Discover what this Sprite may reach. Cached for the life of the process. */
-export async function connections(): Promise<Connection[]> {
-  if (cache) return cache;
+/** Discover what this Sprite may reach. Cached for five minutes: setup re-creates a connector when its key
+ *  changes, and a process that cached the old list would keep calling a connector that no longer exists. */
+export async function connections(fresh = false): Promise<Connection[]> {
+  if (cache && !fresh && Date.now() - cachedAt < CACHE_MS) return cache;
+  cachedAt = Date.now();
   if (config.mock) {
     const { mockConnections } = await import('./mock.ts');
     cache = mockConnections();
@@ -67,11 +71,14 @@ export function parseList(json: unknown): Connection[] {
 export async function connection(provider: string, nameOrId?: string): Promise<Connection> {
   const override = process.env[`GW_${provider.toUpperCase()}`];
   if (override) return { provider, id: 'override', base: override.replace(/\/$/, '') };
-  const all = await connections();
+  let all = await connections();
   // Connector ids that setup recorded (CONNECTOR_IDS=sprites-api:conn_x,pinecone-index:conn_y): exact, so a
   // custom API connector is found by its id however the gateway labels its provider.
   const pinned = (process.env.CONNECTOR_IDS ?? '').split(',').map(x => x.split(':')).find(([k]) => k === provider)?.[1];
-  const byId = pinned ? all.find(c => c.id === pinned || c.base.endsWith(`/${pinned}`)) : undefined;
+  const find = () => (pinned ? all.find(c => c.id === pinned || c.base.endsWith(`/${pinned}`)) : undefined);
+  // A pinned connector missing from the list means the list is stale (it was just created): read it again.
+  if (pinned && !find()) all = await connections(true);
+  const byId = find();
   if (byId && !nameOrId) return byId;
   const hit = all.find(c => (c.provider === provider || c.name === provider) && (!nameOrId || c.id === nameOrId || c.name === nameOrId))
     ?? all.find(c => c.base.includes(`/gateway/${provider}/`) && (!nameOrId || c.base.endsWith(`/${nameOrId}`)));

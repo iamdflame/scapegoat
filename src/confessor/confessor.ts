@@ -46,7 +46,8 @@ export function processInbox(): Promise<void> {
           if (!m.labels.includes('received') || mail.addr(m.from) === config.inbox && inbox === config.inbox) continue;
           const key = `${inbox}:${m.message_id}`;
           if (!firstSight(key)) continue;
-          try { await route(conn, inbox, m); }
+          // AgentMail's list returns previews, not bodies (found live): read the whole message before routing it.
+          try { await route(conn, inbox, await mail.getMessage(conn, inbox, m.message_id)); }
           catch (e) {
             // Never drop a message silently: un-see it so the next sweep (webhook or bell) tries again;
             // after three failures, tell the sender we couldn't handle it and stop.

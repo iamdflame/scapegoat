@@ -104,7 +104,9 @@ function agentmail<T>(method: string, path: string, json: Record<string, any>): 
   }
   if (kind === 'messages') {
     const all = Object.values(s.inboxes[inbox]!.threads).flatMap(t => t.messages).filter(x => x.inbox_id === inbox);
-    return ok({ messages: all.sort((a, b) => a.timestamp.localeCompare(b.timestamp)) } as T);
+    // Like the real API: a list carries previews, never bodies (found live on 2026-11-28).
+    const previews = all.map(({ text, html, extracted_text, ...rest }) => ({ ...rest, preview: String(text ?? extracted_text ?? '').slice(0, 120) }));
+    return ok({ messages: previews.sort((a, b) => a.timestamp.localeCompare(b.timestamp)) } as T);
   }
   return { status: 404, ok: false, body: {} as T, raw: '{}' };
 }

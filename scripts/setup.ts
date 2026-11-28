@@ -149,9 +149,9 @@ else console.log('- box: connect it in the Fly dashboard (Sprites → Connectors
 const step = async (what: string, f: () => Promise<unknown>) => { try { await f(); } catch (e) { console.log(`✗ ${what}: ${String((e as Error).message ?? e).slice(0, 300)}`); } };
 await step('sprites-api connector', () => ensureSpritesApiConnector(existing));
 await step('pinecone index', () => ensurePineconeIndex(existing));
-await step('Scapegoat inbox', () => ensureInbox(['sineater', 'sin-eater', 'eat-my-sins', 'the-sin-eater'], 'Scapegoat', 'inbox'));
-await step('Overbook Air inbox', () => ensureInbox(['overbook-air', 'overbook-air-practice', 'overbookair'], 'Overbook Air (practice)', 'practiceInbox'));
-await step('witness inbox', () => ensureInbox(['sin-eater-witness', 'witness', 'the-witness'], 'Scapegoat witness (practice)', 'witnessInbox'));
+await step('Scapegoat inbox', () => ensureInbox(['scapegoat', 'feedthegoat', 'feed-the-goat', 'the-scapegoat', 'scapegoat-mail'], 'Scapegoat', 'inbox'));
+await step('Overbook Air inbox', () => ensureInbox(['overbook-air', 'overbook-air-practice', 'overbookair'], 'Overbook Air', 'practiceInbox'));
+await step('witness inbox', () => ensureInbox(['scapegoat-witness', 'goat-witness', 'the-goat-witness'], 'Scapegoat witness', 'witnessInbox'));
 await step('webhook', () => ensureWebhook());
 saveState(state);
 console.log(JSON.stringify(state, null, 2));

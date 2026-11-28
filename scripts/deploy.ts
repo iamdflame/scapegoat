@@ -43,13 +43,22 @@ const walk = (d: string): string[] => readdirSync(d).flatMap(f => statSync(join(
 for (const f of walk('web/assets')) await put(NAME, `${HOME}/${f.replace(/\\/g, '/')}`, readFileSync(f));
 console.log('uploaded');
 
-// Service
+// Service. A PUT kept an existing service's first env (seen live on 2026-11-28: empty inboxes and a deleted
+// connector pinned after three deploys), so the service is re-created, and its env is read back below.
+await sprites(`/v1/sprites/${NAME}/services/confessor`, { method: 'DELETE' });
 const svc = await sprites(`/v1/sprites/${NAME}/services/confessor`, { method: 'PUT', json: {
   cmd: 'node', args: ['dist/confessor.mjs'], needs: [], dir: HOME, http_port: 8080,
   env: { SPRITE_NAME_SELF: NAME, CONNECTOR_IDS: Object.entries(state.connectors ?? {}).map(([k, v]) => `${k}:${v}`).join(','), PORT: '8080', PUBLIC_URL: state.publicUrl, SIN_INBOX: state.inbox ?? '', PRACTICE_INBOX: state.practiceInbox ?? '', WITNESS_INBOX: state.witnessInbox ?? '', SIN_DATA_DIR: `${HOME}/data`, NODE_ENV: 'production' },
 } });
 console.log(`service: ${svc.status} ${svc.ok ? '' : svc.raw.slice(0, 300)}`);
 await sprites(`/v1/sprites/${NAME}/services/confessor/restart`, { method: 'POST' });
+const back = await sprites<{ env?: Record<string, string> }>(`/v1/sprites/${NAME}/services/confessor`);
+const env = back.body?.env ?? {};
+const want = { SIN_INBOX: state.inbox ?? '', PRACTICE_INBOX: state.practiceInbox ?? '', WITNESS_INBOX: state.witnessInbox ?? '' };
+const wrong = Object.entries(want).filter(([k, v]) => env[k] !== v).map(([k]) => k);
+if (!String(env.CONNECTOR_IDS ?? '').includes(`agentmail:${state.connectors?.agentmail}`)) wrong.push('CONNECTOR_IDS');
+console.log(wrong.length ? `✗ service env not applied: ${wrong.join(', ')}` : '✓ service env read back: inboxes and connector ids match');
+if (wrong.length) process.exitCode = 1;
 
 // Lock the Confessor's own egress to the gateway too (everything it does goes through connectors).
 const pol = await sprites(`/v1/sprites/${NAME}/policy/network`, { json: { rules: [{ domain: 'api.sprites.dev', action: 'allow' }] } });
