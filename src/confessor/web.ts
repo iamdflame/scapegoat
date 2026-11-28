@@ -11,6 +11,8 @@ type Ev = { id: number; ts: string; type: string; data: Record<string, unknown> 
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap';
 const DISPLAY = 'https://api.fontshare.com/v2/css?f[]=tanker@400&display=swap';
+/** Changes on every deploy (the process restarts), so browsers never pair new pages with an old cached stylesheet. */
+const V = Date.now().toString(36);
 
 function page(title: string, body: string, opts: { description?: string; bodyClass?: string } = {}): string {
   const desc = opts.description ?? "Forward the email you've been dreading. Feed it to the goat: it eats it on its own sealed Fly.io Sprite, writes your reply, and fights them until it's done.";
@@ -20,8 +22,8 @@ function page(title: string, body: string, opts: { description?: string; bodyCla
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preconnect" href="https://api.fontshare.com" crossorigin>
 <link rel="stylesheet" href="${DISPLAY}"><link rel="stylesheet" href="${FONTS}">
-<link rel="stylesheet" href="/assets/site.css">
-</head><body${opts.bodyClass ? ` class="${opts.bodyClass}"` : ''}>${ICONS}${body}<script src="/assets/site.js" defer></script></body></html>`;
+<link rel="stylesheet" href="/assets/site.css?v=${V}">
+</head><body${opts.bodyClass ? ` class="${opts.bodyClass}"` : ''}>${ICONS}${body}<script src="/assets/site.js?v=${V}" defer></script></body></html>`;
 }
 
 // ---- the goat: drafted with Recraft V3 on fal.ai, finished by hand (sideways pupils, ear tag): design/art/ ----
