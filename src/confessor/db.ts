@@ -59,7 +59,13 @@ export interface Sin {
 export const now = () => new Date().toISOString();
 
 export function logEvent(sinId: string | null, type: string, data: Record<string, unknown> = {}) {
-  db.prepare('INSERT INTO events (sin_id, ts, type, data) VALUES (?, ?, ?, ?)').run(sinId, now(), type, JSON.stringify(data));
+  db.prepare('INSERT INTO events (sin_id, ts, type, data) VALUES (?, ?, ?, ?)').run(sinId, now(), type, scrub(JSON.stringify(data)));
+}
+
+/** Events can reach public ledgers, and platform errors can name the operator's account (a fly.io plan link
+ *  carried the org slug, seen live on 2026-11-28): account paths are cut to their first segment. */
+export function scrub(s: string): string {
+  return s.replace(/(https?:\/\/(?:[\w-]+\.)*fly\.io\/(?:change-plan|dashboard|orgs?|billing|organizations)\/)[^\s"'\\/]+(?:\/[^\s"'\\]*)?/gi, '$1…');
 }
 
 export function getSin(id: string): Sin | undefined { return db.prepare('SELECT * FROM sins WHERE id = ?').get(id) as Sin | undefined; }

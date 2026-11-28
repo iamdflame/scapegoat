@@ -29,3 +29,13 @@ test('practice sins are open: everything is shown', () => {
   const data = { mandate: 'get my refund', quote: 'If we cancel your flight' };
   assert.deepEqual(shown(data, true), data);
 });
+
+test('platform errors never put the operator\'s account on a ledger: fly.io account paths are cut', async () => {
+  const { scrub } = await import('../src/confessor/db.ts');
+  const raw = JSON.stringify({ error: 'create sin-1-x: 402 {"error":"The Free plan is limited to 3 sprites. Upgrade: https://fly.io/change-plan/jane-q-public/pay-as-you-go-plan","code":"free_plan_limit"}' });
+  const out = scrub(raw);
+  assert.ok(!out.includes('jane-q-public'), out);
+  assert.match(out, /fly\.io\/change-plan\/…/);
+  assert.match(scrub('see https://fly.io/dashboard/acme-org/billing'), /fly\.io\/dashboard\/…/);
+  assert.equal(scrub('https://fly.io/docs/sprites/'), 'https://fly.io/docs/sprites/', 'docs links stay');
+});
