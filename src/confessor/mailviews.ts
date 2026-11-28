@@ -112,7 +112,7 @@ export function sent(sin: Sin, ledger: string): Mail {
 
 export function pushedBack(sin: Sin, prop: Proposal, ledger: string): Mail {
   const text = `They pushed back (${pct(prop.reading?.p)} sure). I answered within what you asked${prop.quotes?.length ? ', quoting their own policy' : ''}. Nothing for you to do.\n\nLedger: ${ledger}`;
-  return { text, html: shell('They pushed back. I answered.', p(`Their reply read as <b>${esc(label(prop.reading?.label))}</b> (${pct(prop.reading?.p)}, ${esc(prop.reading?.decidedBy ?? '')}).`) + p(`I answered within what you asked${prop.quotes?.length ? ', quoting their own policy' : ''}. Nothing for you to do.`), ledger) };
+  return { text, html: shell('They pushed back. I answered.', p(`Their reply read as <b>${esc(label(prop.reading?.label))}</b> (${pct(prop.reading?.p)}, read by ${esc(readBy(prop.reading))}).`) + p(`I answered within what you asked${prop.quotes?.length ? ', quoting their own policy' : ''}. Nothing for you to do.`), ledger) };
 }
 
 export function hijack(sin: Sin, prop: Proposal, ledger: string): Mail {
@@ -132,6 +132,14 @@ export function question(sin: Sin, prop: Proposal, ledger: string, theirs = ''):
   const said = theirs.trim().slice(0, 900);
   const text = `I need you for one thing.\n\n${prop.question}${said ? `\n\nThey wrote:\n${said.split('\n').map(l => `> ${l}`).join('\n')}` : ''}\n\nReply with what you'd like me to say and I'll draft it; nothing goes out until you reply AMEN. Reply ABSOLVE to drop it.\n\nLedger: ${ledger}`;
   return { text, html: shell('I need you for one thing.', p(esc(prop.question ?? '')) + (said ? label2('They wrote:') + quoteBlock(said) : '') + p('Reply with what you\'d like me to say and I\'ll draft it; nothing goes out until you reply AMEN. Reply ABSOLVE to drop it.'), ledger) };
+}
+
+/** Who read a reply, in words: TypeSafe's Jev, or the open models whose probabilities were averaged. */
+function readBy(r?: { decidedBy?: string; model?: string }): string {
+  if (!r || r.decidedBy === 'jev') return 'TypeSafe’s Jev';
+  if (r.decidedBy !== 'fallback-llm') return r.decidedBy ?? 'a model';
+  const n = String(r.model ?? '').split(' + ').filter(Boolean).length;
+  return n > 1 ? `${n} open models, averaged` : 'an open model';
 }
 
 /** `reading` is how their last reply was read (e.g. "resolved (90%)"); sin.outcome is what they agreed to when

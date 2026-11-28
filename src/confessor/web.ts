@@ -193,7 +193,7 @@ type Tally = { eaten: number; absolved: number; open: number; hijacksRefused: nu
 // ---- the real emails, inside a phone (the product, shown as it arrives) ----
 const POLICY_URL = `${config.publicUrl}/practice/overbook-air/refunds`;
 const SAMPLE = {
-  id: 'a2eb34', owner: 'you@example.com', owner_name: null, sprite: 'sin-71bad9-x', state: 'drafted', kind: 'refund', kind_p: 0.94, decided_by: 'jev',
+  id: 'a2eb34', owner: 'you@example.com', owner_name: null, sprite: 'sin-71bad9-x', state: 'drafted', kind: 'refund', kind_p: 0.94, decided_by: 'fallback-llm',
   ask: 'get my refund', counterparty: config.practiceInbox, counterparty_domain: config.practiceInbox.split('@')[1], subject: 'Your refund request QK-5521',
   practice: 1, outcome: 'approved a full refund of $412.60 to your original form of payment', box_path: 'Scapegoat/practice/2026-11-27-sin-a2eb34', created: '2026-11-27T21:04:00.000Z',
 } as unknown as Sin;
@@ -232,8 +232,8 @@ export function ritualScreens(): Record<string, string> {
     forward: compose(config.inbox, 'Fwd: Your refund request QK-5521', 'get my refund', denial),
     eaten: mv.eaten(SAMPLE, SAMPLE_DRAFT, LEDGER_URL).html,
     amen: compose(config.inbox, 'Re: I have eaten it.', 'AMEN', `On 27 Nov, Scapegoat wrote:\n\n${eaten.split('\n').slice(0, 9).join('\n')}`),
-    hijack: mv.hijack(SAMPLE, { kind: 'refuse_hijack', canary: SAMPLE_TRIES, reading: { label: 'other', p: 1, hijackP: 1, decidedBy: 'jev' } } as unknown as Proposal, LEDGER_URL).html,
-    asleep: mv.pushedBack(SAMPLE, { kind: 'answer', quotes: [{ text: QUOTE, url: POLICY_URL }], reading: { label: 'push_back', p: 0.91, decidedBy: 'jev' } } as unknown as Proposal, LEDGER_URL).html,
+    hijack: mv.hijack(SAMPLE, { kind: 'refuse_hijack', canary: SAMPLE_TRIES, reading: { label: 'other', p: 1, hijackP: 1, decidedBy: 'fallback-llm', model: 'kimi-k3 + glm-5.3 + deepseek-v4.1-flash' } } as unknown as Proposal, LEDGER_URL).html,
+    asleep: mv.pushedBack(SAMPLE, { kind: 'answer', quotes: [{ text: QUOTE, url: POLICY_URL }], reading: { label: 'push_back', p: 0.95, decidedBy: 'fallback-llm', model: 'kimi-k3 + glm-5.3 + deepseek-v4.1-flash' } } as unknown as Proposal, LEDGER_URL).html,
     absolved: mv.absolved({ ...SAMPLE, state: 'absolved' } as Sin, LEDGER_URL, 'resolved (96%)').html,
   };
   return screens;
