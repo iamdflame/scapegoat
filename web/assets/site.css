@@ -637,7 +637,7 @@ body.raw-on .what .type { display: inline; }
 .filmbox::backdrop { background: rgb(6 8 30 / .94); }
 .fb-in { position: relative; width: min(92vw, calc(84vh * 16 / 9)); margin: 8vh auto 0; }
 .fb-in video, .fp-video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 16px; }
-.fb-close { position: absolute; right: 0; top: -56px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: #fff; color: var(--ink); cursor: pointer; transform: rotate(180deg); }
+.fb-close { position: absolute; right: 0; top: -56px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: #fff; color: var(--ink); cursor: pointer; }
 .filmpage { position: relative; background: var(--night); color: #fff; padding: 140px 0 110px; }
 .fp-in .display-m { margin-bottom: 18px; }
 .fp-in .lead { max-width: 52ch; }

@@ -88,6 +88,7 @@ const ICON_PATHS: Record<string, string> = {
   arrow: '<path d="M5 12h13M13 7l5 5-5 5"/>',
   down: '<path d="M12 5v13M7 13l5 5 5-5"/>',
   play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
 };
 const ICONS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${Object.entries(ICON_PATHS).map(([k, v]) => `<symbol id="i-${k}" viewBox="0 0 24 24">${v}</symbol>`).join('')}</svg>`;
 const icon = (name: string, cls = '') => `<svg class="i${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="#i-${ICON_PATHS[name] ? name : 'dot'}"/></svg>`;
@@ -132,7 +133,7 @@ function footer(): string {
   return `<footer class="foot"><div class="wrap">
 <div class="foot-top"><p class="foot-line">Feed it to the goat.</p><button class="addr addr-s" type="button" data-copy="${esc(config.inbox)}"><span class="addr-text">${esc(config.inbox)}</span><span class="addr-btn">${icon('copy', 'i-copy')}${icon('done', 'i-done')}<span>Copy</span></span></button></div>
 <div class="foot-grid">
-<p class="credits">Built for Fly.io Hacksgiving 2026. Every email gets its own Fly.io Sprite. Open models on Ollama Cloud write; TypeSafe's Jev reads their replies; our own Apify Actor, Policy Finder, fetches their policy; Pinecone remembers what worked; Box keeps the case folder; AgentMail carries the mail. The photographs were made with GPT Image 2.6 and set moving with Kling 4.0 on fal.ai: no goat was asked to chew anything.</p>
+<p class="credits">Built for Fly.io Hacksgiving 2026. Every email gets its own Fly.io Sprite. Open models on Ollama Cloud write; TypeSafe's Jev reads their replies (when it can't, a fallback model does, and every ledger names which); our own Apify Actor, Policy Finder, fetches their policy; Pinecone remembers what worked; Box keeps each case folder once it is connected; AgentMail carries the mail. The photographs were made with GPT Image 2.6 and set moving with Kling 4.0 on fal.ai: no goat was asked to chew anything.</p>
 <nav aria-label="Footer"><a href="/how">How the fence works</a><a href="/#farm">The farm, live</a><a href="/practice/overbook-air/refunds">Overbook Air, our sparring airline</a></nav></div>
 <p class="foot-word" aria-hidden="true">Scapegoat</p></div></footer>`;
 }
@@ -342,7 +343,7 @@ export function home(s: Tally, sins: SinStory[]): string {
   </div>
 </section>
 ${footer()}
-${haveFilm() ? `<dialog class="filmbox" data-filmbox aria-label="The Scapegoat film"><div class="fb-in">${filmVideo()}<button class="fb-close" type="button" data-filmclose aria-label="Close the film">${icon('arrow')}</button></div></dialog>` : ''}
+${haveFilm() ? `<dialog class="filmbox" data-filmbox aria-label="The Scapegoat film"><div class="fb-in">${filmVideo()}<button class="fb-close" type="button" data-filmclose aria-label="Close the film">${icon('close')}</button></div></dialog>` : ''}
 <div class="dock" data-dock hidden><span class="dock-line">Feed it to the goat.</span><button class="addr addr-s" type="button" data-copy="${inbox}"><span class="addr-text">${inbox}</span><span class="addr-btn">${icon('copy', 'i-copy')}${icon('done', 'i-done')}<span>Copy</span></span></button></div>`,
   { bodyClass: 'home', preload, motion: true });
 }
@@ -369,7 +370,7 @@ function flow(): string {
   <div class="wire" aria-hidden="true"><span>every request leaves through one gate</span></div>
   <div class="node n-gate"><span class="ico">${icon('lock')}</span><div><b>Fly.io's Sprites gateway</b><span>egress: <code>api.sprites.dev allow</code>, <code>* deny</code>. Read back after sealing.</span></div></div>
   <div class="roads">
-    <ul class="open"><li>${icon('done')}<b>Ollama Cloud</b><span>open models write the reply</span></li><li>${icon('done')}<b>TypeSafe Jev</b><span>reads their replies, decides</span></li><li>${icon('done')}<b>Apify Policy Finder</b><span>fetches their own policy</span></li></ul>
+    <ul class="open"><li>${icon('done')}<b>Ollama Cloud</b><span>open models write the reply</span></li><li>${icon('done')}<b>TypeSafe Jev</b><span>reads their replies (a fallback the ledger names, if it can't)</span></li><li>${icon('done')}<b>Apify Policy Finder</b><span>fetches their own policy</span></li></ul>
     <ul class="shut"><li>${icon('hijack_refused')}<b>Your mail, other emails</b><code>403</code></li><li>${icon('hijack_refused')}<b>Box, Pinecone, the Sprites API</b><code>403</code></li><li>${icon('hijack_refused')}<b>Any other address</b><code>DNS REFUSED</code></li></ul>
   </div>
 </div>`;
