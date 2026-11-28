@@ -497,7 +497,8 @@ async function retryFailedBirths(): Promise<number> {
   for (const s of failed) {
     if (kvGet(`gave_up:${s.id}`)) continue;
     const attempts = Number(kvGet(`attempts:${s.id}`) ?? 0);
-    if (attempts >= 6 || s.created < since) {
+    // A practice sin that failed is retried only while its visitor may still be watching (ten minutes).
+    if (attempts >= 6 || s.created < since || (s.practice && s.created < new Date(Date.now() - 600_000).toISOString())) {
       kvSet(`gave_up:${s.id}`, now());
       logEvent(s.id, 'gave_up', { attempts });
       await tell(conn, s, s.owner_msg!, s.owner, views.gaveUp(s));

@@ -74,8 +74,10 @@ export function sinByOwnerThread(t: string): Sin | undefined { return db.prepare
 /** The open sin whose other side is this address (for a reply that started a new thread). */
 export function sinByCounterparty(addr: string): Sin | undefined { return db.prepare("SELECT * FROM sins WHERE counterparty = ? AND state IN ('drafted','waiting','asked_owner') ORDER BY created DESC").get(addr) as Sin | undefined; }
 export function sinBySubject(fragment: string): Sin | undefined { return db.prepare('SELECT * FROM sins WHERE subject LIKE ? ORDER BY created DESC').get(`%${fragment}%`) as Sin | undefined; }
-export function events(sinId: string) { return (db.prepare('SELECT * FROM events WHERE sin_id = ? ORDER BY id').all(sinId) as { id: number; ts: string; type: string; data: string }[]).map(e => ({ ...e, data: JSON.parse(e.data) as Record<string, unknown> })); }
-export function recentEvents(limit = 30) { return (db.prepare('SELECT e.*, s.practice FROM events e LEFT JOIN sins s ON s.id = e.sin_id ORDER BY e.id DESC LIMIT ?').all(limit) as { id: number; sin_id: string; ts: string; type: string; data: string; practice: number }[]).map(e => ({ ...e, data: JSON.parse(e.data) as Record<string, unknown> })); }
+export function events(sinId: string) { return (db.prepare('SELECT * FROM events WHERE sin_id = ? ORDER BY id').all(sinId) as { id: number; ts: string; type: string; data: string }[]).map(e => ({ ...e, data: parseData(e.data) })); }
+/** One unreadable row must never take a whole ledger down (it did once, live): it reads as unreadable. */
+function parseData(s: string): Record<string, unknown> { try { return JSON.parse(s) as Record<string, unknown>; } catch { return { unreadable: true }; } }
+export function recentEvents(limit = 30) { return (db.prepare('SELECT e.*, s.practice FROM events e LEFT JOIN sins s ON s.id = e.sin_id ORDER BY e.id DESC LIMIT ?').all(limit) as { id: number; sin_id: string; ts: string; type: string; data: string; practice: number }[]).map(e => ({ ...e, data: parseData(e.data) })); }
 
 export function update(id: string, fields: Partial<Sin>) {
   const keys = Object.keys(fields);
@@ -115,7 +117,7 @@ export type SinStory = Pick<Sin, 'id' | 'kind' | 'state' | 'practice' | 'created
 export function recentSins(limit = 8): SinStory[] {
   const sins = db.prepare('SELECT id, kind, state, practice, created, absolved FROM sins ORDER BY created DESC LIMIT ?').all(limit) as Omit<SinStory, 'events'>[];
   const q = db.prepare("SELECT type, ts, data FROM events WHERE sin_id = ? AND type IN ('eaten','amen','answered_them','held_for_owner','hijack_refused','restored','ran','followed_up','absolved') ORDER BY id");
-  return sins.map(s => ({ ...s, events: (q.all(s.id) as { type: string; ts: string; data: string }[]).map(e => ({ type: e.type, ts: e.ts, data: JSON.parse(e.data) as Record<string, unknown> })) }));
+  return sins.map(s => ({ ...s, events: (q.all(s.id) as { type: string; ts: string; data: string }[]).map(e => ({ type: e.type, ts: e.ts, data: parseData(e.data) })) }));
 }
 
 /** The household: people the owner put in CC, who hear every step and may act on the sin as the owner would. */
