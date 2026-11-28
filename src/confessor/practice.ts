@@ -194,7 +194,7 @@ export async function witnessTurn(conn: Connection, m: mail.Message) {
     logEvent(null, 'witness_amen', {});
   } else if (/^I need you for one thing\./.test(said)) {
     // A visitor's reply can read as needing the owner; the witness answers once, as a careful owner would.
-    if (bumpQuota(`*witness_answer:${thread}`, 'practice') > 1) { logEvent(null, 'witness_held', { why: 'already answered on this thread' }); return; }
+    if (bumpQuota(`*witness_answer:${thread}`, 'practice') > 2) { logEvent(null, 'witness_held', { why: 'already answered twice on this thread' }); return; }
     await mail.reply(conn, config.witnessInbox, m.message_id, { text: WITNESS_ANSWER, labels: ['practice', 'watch'] });
     logEvent(null, 'witness_answered', {});
   }

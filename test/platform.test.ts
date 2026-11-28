@@ -83,3 +83,13 @@ test('when TypeSafe and every Ollama decision model are down, an open model answ
     assert.match(String(e), /503|unavailable|failed/i);
   } finally { mockFailProvider('ollama', 0); }
 });
+
+test('the open-model fallback keeps its own probabilities: normalised, the top one taken; a bare label stays at 0.5', async () => {
+  const { choiceAnswer } = await import('../src/shared/llm.ts');
+  const a = choiceAnswer({ resolved: 0.9, push_back: 0.05, other: 0.05 }, ['resolved', 'push_back', 'other']) as { choice: string; confidence: number };
+  assert.equal(a.choice, 'resolved');
+  assert.ok(Math.abs(a.confidence - 0.9) < 1e-9);
+  const b = choiceAnswer({ resolved: 2, push_back: 6 }, ['resolved', 'push_back', 'other']) as { choice: string; confidence: number };
+  assert.deepEqual([b.choice, b.confidence], ['push_back', 0.75]);
+  assert.deepEqual(choiceAnswer('resolved', ['resolved']), { type: 'choice', choice: 'resolved', confidence: 0.5 });
+});
