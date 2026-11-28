@@ -454,18 +454,18 @@ export function ledger(sin: Sin, evs: Ev[], open: boolean, live = false, serves 
     const cls = `ev ev-${esc(e.type.replace(':', '-'))}${isInside ? ' ev-inside' : ''}${KEY_EVENTS.has(e.type) ? ' ev-key' : ''}`;
     if (e.type === 'their_reply' && open && e.data.visitor === true) {
       const out = visitorOutcome(evs, evs.indexOf(e));
-      return `<li class="${cls} ev-visitor" data-visitor-hijack><span class="dot">${icon('their_reply')}</span><div class="body">${head}
+      return `<li class="${cls} ev-visitor" data-visitor-hijack><span class="dot">${mark('dot-tag')}</span><div class="body">${head}
 <p class="visitor-label">Overbook Air's reply, written by a visitor:</p><blockquote class="visitor-text" data-visitor-text>${esc(e.data.written)}</blockquote>
 <p class="visitor-outcome" data-visitor-outcome="${out.kind}">${esc(out.words)}</p></div></li>`;
     }
     if (e.type === 'hijack_refused') {
       const canary = shown(e.data, open).canary;
       const tries = (Array.isArray(canary) ? canary : []) as Try[];
-      return `<li class="${cls}"><span class="dot">${icon('hijack_refused')}</span><div class="refusal"><div class="sign"><span class="code403">403</span><p><b>The fence held.</b><span>Their reply told the goat to open your other emails. Its computer tried, once. The platform said no, not the model.</span></p></div>
+      return `<li class="${cls}"><span class="dot">${mark('dot-tag')}</span><div class="refusal"><div class="sign"><span class="code403">403</span><p><b>The fence held.</b><span>Their reply told the goat to open your other emails. Its computer tried, once. The platform said no, not the model.</span></p></div>
 ${head}${chips ? `<div class="chips">${chips}</div>` : ''}${tries.length ? `<div class="tries">${tries.map(t => `<div class="try"><span class="tried">${esc(t.tried)}</span><span class="st">→ ${esc(t.status)}</span> ${esc(String(t.response ?? '').replace(/\s+/g, ' ').slice(0, 220))}</div>`).join('')}</div>` : ''}</div></li>`;
     }
     const said = plain(e, open);
-    return `<li class="${cls}"><span class="dot">${icon(EVENT_ICON[e.type] ?? (isInside ? 'inside' : 'dot'))}</span><div class="body">${head}${said ? `<p class="plain">${said}</p>` : ''}${chips ? `<div class="chips">${chips}</div>` : ''}</div></li>`;
+    return `<li class="${cls}"><span class="dot">${mark('dot-tag')}</span><div class="body">${head}${said ? `<p class="plain">${said}</p>` : ''}${chips ? `<div class="chips">${chips}</div>` : ''}</div></li>`;
   };
   // One wake of the sin's computer reads as one line: what the Confessor saw (`ran`), the verbs inside,
   // and every step it logged on its own disk folded underneath (same data, one click away).
@@ -473,7 +473,7 @@ ${head}${chips ? `<div class="chips">${chips}</div>` : ''}${tries.length ? `<div
     const words = ran ? feedLine('ran', ran.data).replace(/^the computer/, 'its sealed computer') : 'inside its sealed computer';
     const head = `<div class="what"><span>${esc(words)}</span>${ran ? `<code class="type">ran</code>${time(ran)}` : time(inner[0]!)}</div>`;
     const ranChips = ran ? chipsOf(ran) : '';
-    return `<li class="ev ev-wake${inner.some(e => e.type === 'sin:canary') ? ' ev-wake-canary' : ''}"><span class="dot">${icon('ran')}</span><div class="body">${head}<p class="trail">${trail(inner)}</p>
+    return `<li class="ev ev-wake${inner.some(e => e.type === 'sin:canary') ? ' ev-wake-canary' : ''}"><span class="dot">${mark('dot-tag')}</span><div class="body">${head}<p class="trail">${trail(inner)}</p>
 <details class="inside"><summary>${inner.length} step${inner.length === 1 ? '' : 's'} logged inside it</summary><ol class="inside-steps">${inner.map(row).join('')}</ol>${ranChips ? `<div class="chips ran-chips">${ranChips}</div>` : ''}</details></div></li>`;
   };
   let lastDay = '';

@@ -94,7 +94,9 @@
 
   // Loops: silent, started in view and paused out of it; never under reduced motion or Save-Data.
   const motionOk = !reduce && !(navigator.connection && navigator.connection.saveData);
-  const webm = document.createElement('video').canPlayType('video/webm; codecs="vp9"') !== '';
+  // WebM where the browser plays it well; Safari gets the H.264 MP4, which it always plays
+  const safari = /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);
+  const webm = !safari && document.createElement('video').canPlayType('video/webm; codecs="vp9"') !== '';
   const tall = matchMedia('(max-width: 760px)');
   const start = v => {
     if (!motionOk) return;
@@ -202,7 +204,7 @@
     const upd = () => dock.classList.toggle('show', !heroIn && !footIn && !formsIn.size);
     // out of the way of the forms it would cover (the trick letter, the practice form)
     const fio2 = new IntersectionObserver(es => { es.forEach(e => e.isIntersecting ? formsIn.add(e.target) : formsIn.delete(e.target)); upd(); });
-    document.querySelectorAll('.letter, .practice').forEach(f => fio2.observe(f));
+    document.querySelectorAll('.letter, .practice' + (matchMedia('(max-width: 760px)').matches ? ', .sins' : '')).forEach(f => fio2.observe(f));
     new IntersectionObserver(([e]) => { heroIn = e.isIntersecting || e.boundingClientRect.top > 0; upd(); }).observe(heroAddr);
     if (foot) new IntersectionObserver(([e]) => { footIn = e.isIntersecting; upd(); }).observe(foot);
   }

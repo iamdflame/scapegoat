@@ -49,3 +49,13 @@ What they named, and what changed (deployed the same day):
 Not yet addressed: a featured record that succeeded (the live arc to Absolved. runs after the mail allowance resets) and one concrete win next to the counters.
 
 **Lighthouse (live, warm):** mobile performance 87 to 89, accessibility 100; desktop performance 98, accessibility 100, best practices 100, SEO 100.
+
+## Round 3 (28 November, live captures after round 2's fixes)
+
+**Jury (one fresh judge, brand strategist; eight of nine captures, one file was misnamed on our side):** 7.1 weighted (Design 7.0, Usability 7.0, Creativity 7.5, Content 7.0), Honorable Mention level. Verdict: an AI coding assistant under strong human art direction, about 75% confident. The trend across rounds: 6.75, then 6.9 and 6.85, then 7.1.
+
+What it named, and what changed: the timeline's icon-in-a-ring markers are now small ear tags in the brand's colours (cobalt for key steps, red for a refusal, yellow at the end); the farm's numbers are set in the sans, because Bodoni's 1 read as I; the address label is sentence case; the phone hero photograph ends cleanly without a fade; the copy pill steps aside over the goat list on phones; Safari gets the H.264 loops.
+
+Not done, recorded: a drawn wordmark (the mark and a typeset name remain); the goat chewing the headline's full stop (a deliberate overlap that depends on window shape); one featured record that succeeded (waits for tonight's live arc; the farm shows its latest win automatically once one exists).
+
+**WebKit (Safari's engine, Playwright on Windows):** no console errors; the WebGL key draws; the film plays (H.264). It caught a real bug: the hero photograph had collapsed to zero height under the big-headline layout (hidden in Chrome by the key), fixed the same hour.
