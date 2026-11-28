@@ -423,7 +423,8 @@ export function ledger(sin: Sin, evs: Ev[], open: boolean, live = false, serves 
   const chipsOf = (e: Ev) => summary(e, open).map(([k, v]) => `<span class="chip"><b>${esc(k)}</b>${esc(v)}</span>`).join('');
   const row = (e: Ev): string => {
     const isInside = e.type.startsWith('sin:');
-    const words = EVENT_WORDS[e.type] ?? (e.type in FEED_ICON ? feedLine(e.type, e.data) : e.type.replace(/^sin:/, '').replace(/_/g, ' '));
+    const words = e.type === 'destroyed' && e.data.ok === false ? 'an attempt to destroy its computer failed'
+      : EVENT_WORDS[e.type] ?? (e.type in FEED_ICON ? feedLine(e.type, e.data) : e.type.replace(/^sin:/, '').replace(/_/g, ' '));
     const chips = chipsOf(e);
     const head = `<div class="what"><span>${esc(words)}</span><code class="type">${esc(e.type)}</code>${time(e)}</div>`;
     const cls = `ev ev-${esc(e.type.replace(':', '-'))}${isInside ? ' ev-inside' : ''}${KEY_EVENTS.has(e.type) ? ' ev-key' : ''}`;
@@ -507,7 +508,9 @@ function plain(e: Ev, open: boolean): string {
     case 'born': return d.sprite ? `Its own Fly.io Sprite: <code>${esc(d.sprite)}</code>.` : '';
     case 'checkpointed': return d.id ? `Checkpoint <code>${esc(d.id)}</code>, taken ${esc(d.before ? `before ${d.before}` : 'now')}.` : '';
     case 'restored': return d.checkpoint ? `Back to checkpoint <code>${esc(d.checkpoint)}</code>${d.ms ? ` in ${esc(d.ms)} ms` : ''}.` : '';
-    case 'destroyed': return d.sprite ? `<code>${esc(d.sprite)}</code> deleted${d.status ? ` (the Sprites API answered ${esc(d.status)})` : ''}.` : '';
+    case 'destroyed': return !d.sprite ? '' : d.ok === false
+      ? `<code>${esc(d.sprite)}</code> was not deleted this time: the Sprites API answered ${esc(d.status)}.`
+      : `<code>${esc(d.sprite)}</code> deleted${d.status ? ` (the Sprites API answered ${esc(d.status)})` : ''}.`;
     default: return '';
   }
 }
