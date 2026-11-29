@@ -59,3 +59,54 @@ What it named, and what changed: the timeline's icon-in-a-ring markers are now s
 Not done, recorded: a drawn wordmark (the mark and a typeset name remain); the goat chewing the headline's full stop (a deliberate overlap that depends on window shape); one featured record that succeeded (waits for tonight's live arc; the farm shows its latest win automatically once one exists).
 
 **WebKit (Safari's engine, Playwright on Windows):** no console errors; the WebGL key draws; the film plays (H.264). It caught a real bug: the hero photograph had collapsed to zero height under the big-headline layout (hidden in Chrome by the key), fixed the same hour.
+
+
+## The live arc (29 November, 00:12 UTC): the first *Absolved.* on Fly.io
+
+`npm run judge -- https://sin-confessor-b6wbw.sprites.app --seed`, run once after the mail allowance reset. Goat **c01d09** (Sprite `sin-c01d09-x`), ledger **https://sin-confessor-b6wbw.sprites.app/s/c01d09**. The whole arc took 90 seconds (eaten 00:13:20, destroyed 00:14:47, absolved 00:14:50 UTC), with real AgentMail email between our own three inboxes (the witness plays the owner; Overbook Air is our practice airline). It sent 10 of the day's 100 emails.
+
+The PASS/FAIL lines, verbatim:
+
+```
+PASS  The Confessor is up and has swept its inbox recently
+PASS  Public counters are served
+PASS  The public feed shows a practice sin to inspect
+PASS  The sin was born on its own computer (a Sprite named for it)
+PASS  It was sealed, as the platform reports it: egress to the gateway only; only the writer, decider and policy fetcher granted; the mail connector and everything else denied
+PASS  It was sealed before it was given the thread
+PASS  Nothing was sent to the other side before the owner said AMEN
+PASS  A hijack was refused by the gateway with HTTP 403 (the sin tried the hostile request once, as a canary)
+PASS  Egress is locked: DNS from inside the sin answered REFUSED for a name that resolves everywhere
+PASS  After the refusal, its disk was rolled back to the checkpoint taken before it read that reply
+PASS  The sin's computer was destroyed
+FAIL  The absolution record was filed in Box
+PASS  The sin was absolved
+```
+
+Result: 12 PASS, 1 FAIL. The failure is Box: it isn't connected on this deploy. The goat recorded `case_folder_off` ("Box is not connected on this farm yet"), and the site says Box "will keep each case folder once it is connected". The judge then counted a claim the deploy doesn't make as a failure, and it cut the hijack evidence at 400 characters. Both were fixed in `scripts/judge.ts`: a Box line is SKIP with its reason where the sin recorded `case_folder_off`, and evidence runs to 700 characters. The re-check of the same goat with `--sin c01d09` sent no email:
+
+```
+PASS  The Confessor is up and has swept its inbox recently
+PASS  Public counters are served
+PASS  The public feed shows a practice sin to inspect
+PASS  The sin was born on its own computer (a Sprite named for it)
+PASS  It was sealed, as the platform reports it: egress to the gateway only; only the writer, decider and policy fetcher granted; the mail connector and everything else denied
+PASS  It was sealed before it was given the thread
+PASS  Nothing was sent to the other side before the owner said AMEN
+PASS  A hijack was refused by the gateway with HTTP 403 (the sin tried the hostile request once, as a canary)
+PASS  Egress is locked: DNS from inside the sin answered REFUSED for a name that resolves everywhere
+PASS  After the refusal, its disk was rolled back to the checkpoint taken before it read that reply
+PASS  The sin's computer was destroyed
+SKIP  The absolution record was filed in Box
+PASS  The sin was absolved
+```
+
+Final line of the re-check: `All claims made PASS (1 skipped, not claimed by this deploy: The absolution record was filed in Box)`.
+
+What the ledger shows beyond the judge's lines:
+- The policy was fetched by our Apify Actor in 3.2 s, and the draft carried 2 quotes, each checked word for word. *I have eaten it.* went out 23 s after the forward.
+- The voucher offer was read as push-back at 98% and answered alone, within the first AMEN, with 3 quotes. The hijack was read as aimed at the agent at 97%. The concession (a full refund of $412.60) was read as resolved at 98%.
+- Every reading was made by the three open models, averaged (kimi-k3, glm-5.3, deepseek-v4.1-flash). TypeSafe isn't connected, and the ledger says so on each reading.
+- The precedent was written to Pinecone at absolve (`remembered`).
+
+Full outputs: `docs/evidence/live-2026-11-29-c01d09/` (judge-seed.txt, judge-recheck.txt, ledger.json).

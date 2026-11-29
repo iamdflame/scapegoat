@@ -36,8 +36,14 @@ function save(s: MockState) { mkdirSync(root(), { recursive: true }); writeFileS
 function id(s: MockState, p: string) { return `${p}_${(s.seq++).toString(36).padStart(5, '0')}`; }
 
 // ---- Who may use what: the same table scripts/setup.ts puts on Fly.io (src/shared/policies.ts) ----
+/** MOCK_WITHOUT=box,typesafe: the stand-in without those connectors, like a farm that hasn't connected them
+ *  (the live deploy on 2026-11-29 has neither). Sins are spawned with the same env, so they see the same list. */
+const mockProviders = () => {
+  const without = new Set((process.env.MOCK_WITHOUT ?? '').split(',').map(p => p.trim()).filter(Boolean));
+  return Object.entries(CONNECTOR_POLICIES).filter(([p]) => !without.has(p));
+};
 export function mockConnections(): Connection[] {
-  return Object.keys(CONNECTOR_POLICIES).map(p => ({ provider: p, id: `conn_${p}`, base: `https://api.sprites.dev/v1/gateway/${p}/conn_${p}`, name: p }));
+  return mockProviders().map(([p]) => ({ provider: p, id: `conn_${p}`, base: `https://api.sprites.dev/v1/gateway/${p}/conn_${p}`, name: p }));
 }
 
 /** The stand-in's DNS: may this Sprite reach this host under the network policy set on it? (Fly: DNS REFUSED.) */
@@ -409,7 +415,7 @@ function spritesFake<T>(method: string, path: string, init: { body?: BodyInit; j
   const s = load();
   const [bare, qs] = path.split('?');
   const q = new URLSearchParams(qs ?? '');
-  if (bare === '/v1/oauth/connections') return ok({ connections: Object.entries(CONNECTOR_POLICIES).map(([p, ap]) => ({ id: `conn_${p}`, provider: p, connection_type: 'api_key', access_policy: ap })) } as T);
+  if (bare === '/v1/oauth/connections') return ok({ connections: mockProviders().map(([p, ap]) => ({ id: `conn_${p}`, provider: p, connection_type: 'api_key', access_policy: ap })) } as T);
   if (bare === '/v1/sprites' && method === 'POST') {
     if (failCreates > 0) { failCreates--; return { status: 422, ok: false, body: {} as T, raw: 'stand-in: this Sprite could not be started' }; }
     const name = (init.json as { name: string }).name;

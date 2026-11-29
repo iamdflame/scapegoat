@@ -26,9 +26,15 @@ const pinned = opt('--sin');
 const base = (args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--sin') ?? 'http://localhost:8080').replace(/\/$/, '');
 
 let failures = 0;
+const skipped: string[] = [];
 const line = (ok: boolean, claim: string, evidence: string) => {
   if (!ok) failures++;
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${claim}\n      ${evidence.replace(/\s+/g, ' ').slice(0, 400)}`);
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${claim}\n      ${evidence.replace(/\s+/g, ' ').slice(0, 700)}`);
+};
+/** A claim this deploy does not make (a partner it has not connected): printed with the reason, never counted as a pass. */
+const skip = (claim: string, why: string) => {
+  skipped.push(claim);
+  console.log(`SKIP  ${claim}\n      ${why.replace(/\s+/g, ' ').slice(0, 400)}`);
 };
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
@@ -158,8 +164,13 @@ async function main() {
   line(!!destroyed && destroyed.data.ok === true && !!sin.destroyed, 'The sin\'s computer was destroyed',
     destroyed ? `destroyed: sprite ${destroyed.data.sprite}, API status ${destroyed.data.status}, ${destroyed.data.ms} ms, why: ${destroyed.data.why} · ledger destroyed=${sin.destroyed}` : 'no "destroyed" event');
 
+  // Box is a claim only where Box is connected: a farm without it says so on the sin itself (case_folder_off),
+  // and its pages and README make no case-folder claim, so the check is skipped and the reason printed.
   const filed = evs.find(e => e.type === 'filed');
-  line(!!filed && !!sin.box_path, 'The absolution record was filed in Box',
+  const boxOff = evs.find(e => e.type === 'case_folder_off');
+  if (!filed && boxOff) skip('The absolution record was filed in Box',
+    `Box is not connected on this deploy, and the sin recorded it: case_folder_off "${String(boxOff.data.why ?? '')}". No page claims a case folder while Box is off.`);
+  else line(!!filed && !!sin.box_path, 'The absolution record was filed in Box',
     filed ? `filed: ${filed.data.box} (Box file id ${filed.data.id})` : `no "filed" event${evs.some(e => e.type === 'file_failed') ? ' (file_failed recorded)' : ''}`);
 
   line(sin.state === 'absolved', 'The sin was absolved', `state ${sin.state}${sin.outcome ? `, outcome: ${sin.outcome}` : ''}`);
@@ -173,7 +184,8 @@ async function main() {
 
 function finish(note?: string) {
   if (note) console.log(`\n${note}`);
-  console.log(`\n${failures ? `${failures} claim(s) FAILED` : 'All claims PASS'} against ${base}`);
+  const skips = skipped.length ? ` (${skipped.length} skipped, not claimed by this deploy: ${skipped.join('; ')})` : '';
+  console.log(`\n${failures ? `${failures} claim(s) FAILED` : 'All claims made PASS'}${skips} against ${base}`);
   process.exitCode = failures ? 1 : 0;
 }
 
