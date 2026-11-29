@@ -160,7 +160,7 @@ html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; backgro
 #s-absolved { background: var(--cobalt); }
 .abs { position: absolute; left: 140px; top: 220px; color: #fff; }
 .abs .serif.a { font-size: 140px; line-height: .9; }
-.abs .money { font: 500 250px/.9 var(--serif); letter-spacing: -.01em; color: var(--tag); margin-top: 30px; }
+.abs .money { font: 500 250px/.9 var(--serif); letter-spacing: -.01em; color: var(--tag); margin-top: 30px; font-variation-settings: 'opsz' 16; } /* at the display size the 4's hairlines vanish and $412.60 reads $112.60 */
 .abs .p { font: 500 36px var(--sans); margin-top: 18px; color: rgb(255 255 255 / .92); }
 .abs .disc { font: 500 22px var(--sans); margin-top: 56px; color: rgb(255 255 255 / .7); max-width: 720px; }
 #s-absolved .phone { position: absolute; left: 1240px; top: 130px; width: 400px; --pad: 13px; --s: .9590; height: 836px; transform: rotate(-3deg); }
