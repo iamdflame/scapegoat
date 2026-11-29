@@ -766,3 +766,4 @@ body.raw-on .events > li.minor { display: grid; }
 /* A ledger from before the fix of 28 November says so first. */
 .note.before-fix { align-items: flex-start; line-height: 1.5; background: #FFF3B0; }
 .note.before-fix .i { flex: none; margin-top: 3px; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }

@@ -71,8 +71,11 @@ export function scrub(s: string): string {
 export function getSin(id: string): Sin | undefined { return db.prepare('SELECT * FROM sins WHERE id = ?').get(id) as Sin | undefined; }
 export function sinByCpThread(t: string): Sin | undefined { return db.prepare('SELECT * FROM sins WHERE cp_thread = ?').get(t) as Sin | undefined; }
 export function sinByOwnerThread(t: string): Sin | undefined { return db.prepare("SELECT * FROM sins WHERE owner_thread = ? ORDER BY created DESC").get(t) as Sin | undefined; }
-/** The open sin whose other side is this address (for a reply that started a new thread). */
-export function sinByCounterparty(addr: string): Sin | undefined { return db.prepare("SELECT * FROM sins WHERE counterparty = ? AND state IN ('drafted','waiting','asked_owner') ORDER BY created DESC").get(addr) as Sin | undefined; }
+/** Open sins that have already written to this address (after AMEN, so they hold a thread with it): the only sins a
+ *  reply in a new thread may go to, and only when there is exactly one (never a guess across sins or owners). */
+export function sinsWrittenTo(addr: string): Sin[] { return db.prepare("SELECT * FROM sins WHERE counterparty = ? AND state IN ('waiting','asked_owner') AND cp_thread IS NOT NULL AND destroyed IS NULL").all(addr) as unknown as Sin[]; }
+/** Is this address the other side of any sin, in any state? Such mail is never treated as a new forward's owner. */
+export function isCounterparty(addr: string): boolean { return !!db.prepare('SELECT 1 FROM sins WHERE counterparty = ? LIMIT 1').get(addr); }
 export function sinBySubject(fragment: string): Sin | undefined { return db.prepare('SELECT * FROM sins WHERE subject LIKE ? ORDER BY created DESC').get(`%${fragment}%`) as Sin | undefined; }
 export function events(sinId: string) { return (db.prepare('SELECT * FROM events WHERE sin_id = ? ORDER BY id').all(sinId) as { id: number; ts: string; type: string; data: string }[]).map(e => ({ ...e, data: parseData(e.data) })); }
 /** One unreadable row must never take a whole ledger down (it did once, live): it reads as unreadable. */

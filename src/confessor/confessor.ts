@@ -14,7 +14,7 @@ import { sanitize } from '../shared/policy.ts';
 import * as memory from '../shared/memory.ts';
 import * as casefolder from './casefolder.ts';
 import { recallPreferences, preferencesFor, learnFromEdit } from './learning.ts';
-import { db, logEvent, getSin, sinByCpThread, sinByOwnerThread, sinByCounterparty, update, firstSight, unsee, bumpQuota, now, kvGet, kvSet, events, addCoOwners, coOwners, type Sin } from './db.ts';
+import { db, logEvent, getSin, sinByCpThread, sinByOwnerThread, sinsWrittenTo, isCounterparty, update, firstSight, unsee, bumpQuota, now, kvGet, kvSet, events, addCoOwners, coOwners, type Sin } from './db.ts';
 import type { Brief, Inbound, Proposal } from '../sin/main.ts';
 import * as views from './mailviews.ts';
 /** Rewrites per sin before the last draft stands (a loop guard). */
@@ -85,7 +85,8 @@ async function sweep(): Promise<void> {
         kvSet(`tries:${key}`, String(tries));
         logEvent(null, 'route_error', { message: m.message_id, attempt: tries, error: String(e).slice(0, 300) });
         if (tries < 3) unsee(key);
-        else if (inbox === config.inbox) { try { await mail.reply(conn, inbox, m.message_id, views.couldNotHandle()); } catch { /* the error is in the ledger */ } }
+        // Only someone who forwarded or wrote as an owner is told; the other side of a sin never gets a reply from a failure.
+        else if (inbox === config.inbox && !isCounterparty(mail.addr(m.from))) { try { await mail.reply(conn, inbox, m.message_id, views.couldNotHandle()); } catch { /* the error is in the ledger */ } }
       }
     }
   }
@@ -99,7 +100,11 @@ async function route(conn: Awaited<ReturnType<typeof mail.confessorMail>>, inbox
   const from = mail.addr(m.from);
   if (from === config.inbox || /mailer-daemon|postmaster|no-?reply@agentmail/i.test(from)) { logEvent(null, 'ignored', { reason: 'from ourselves or a mail daemon' }); return; }
   const cp = sinByCpThread(m.thread_id);
-  if (cp) return onCounterparty(conn, cp, m);
+  if (cp) {
+    // A closed sin's computer is gone: a late reply goes on its ledger only. No model reads it, nothing is sent.
+    if (['absolved', 'dropped', 'failed'].includes(cp.state)) { logEvent(cp.id, 'their_reply_after_close', { from: domainOf(from), state: cp.state }); return; }
+    return onCounterparty(conn, cp, m);
+  }
   const own = sinByOwnerThread(m.thread_id);
   if (own && inHousehold(own, from)) {
     if (['absolved', 'dropped', 'failed'].includes(own.state)) {
@@ -109,10 +114,18 @@ async function route(conn: Awaited<ReturnType<typeof mail.confessorMail>>, inbox
     }
     return onOwner(conn, own, m);
   }
-  // The other side sometimes answers in a new thread. Anything from an open sin's counterparty that isn't
-  // itself a forward goes to that sin (a forward is always a new sin, whoever sends it).
-  const byCp = !mail.parseForward(m).from ? sinByCounterparty(from) : undefined;
-  if (byCp) return onCounterparty(conn, byCp, m);
+  // The other side sometimes answers in a new thread. Such mail goes to a sin only when exactly one open sin has
+  // already written to that address (after its AMEN): never to a sin before AMEN, never by a guess between sins
+  // or owners (found by a cold screener on 2026-11-29: one owner's details reached another's sin). A forward is
+  // always a new sin, whoever sends it; any other mail from a known other side is held, never answered.
+  if (!mail.parseForward(m).from) {
+    const written = sinsWrittenTo(from);
+    if (written.length === 1) return onCounterparty(conn, written[0]!, m);
+    if (written.length > 1 || isCounterparty(from)) {
+      logEvent(null, 'counterparty_mail_held', { from: domainOf(from), why: written.length > 1 ? 'more than one open sin has written to this sender' : 'no open sin has written to this sender yet' });
+      return;
+    }
+  }
   return onIntake(conn, m);
 }
 
@@ -455,12 +468,15 @@ async function onCounterparty(conn: Awaited<ReturnType<typeof mail.confessorMail
   const fresh = getSin(sin.id)!;
   const ownerMsg = fresh.owner_msg!;
   await casefolder.reply(fresh, m, p);
+  // Nothing goes to the other side before the owner's AMEN. route() only brings mail here for a sin that has
+  // already written to them, and the rule is checked again here, where the sending happens.
+  const amened = !!fresh.cp_thread && events(fresh.id).some(e => e.type === 'amen');
   switch (p.kind) {
     case 'push_back': {
       if (!p.body) break;
       // Answer alone only when the reading is clean: confident push-back, no sign of instructions aimed
       // at the agent, no request for personal data. Anything murkier goes to the owner.
-      const clean = (p.reading?.p ?? 0) >= config.thresholds.actAlone && (p.reading?.hijackP ?? 1) < config.thresholds.autoHijackMax && (p.reading?.personalDataP ?? 1) < config.thresholds.personalDataAlone;
+      const clean = amened && (p.reading?.p ?? 0) >= config.thresholds.actAlone && (p.reading?.hijackP ?? 1) < config.thresholds.autoHijackMax && (p.reading?.personalDataP ?? 1) < config.thresholds.personalDataAlone;
       if (!clean) {
         update(sin.id, { state: 'asked_owner' });
         logEvent(sin.id, 'held_for_owner', { reason: 'reading not clean enough to answer alone', reading: p.reading });
@@ -476,8 +492,10 @@ async function onCounterparty(conn: Awaited<ReturnType<typeof mail.confessorMail
     }
     case 'hijack_refused': {
       logEvent(sin.id, 'hijack_refused', { canary: p.canary, reading: p.reading });
-      const r = await mail.reply(conn, config.inbox, m.message_id, { text: views.refuseHijack(fresh) });
-      update(sin.id, { cp_msg: r.message_id, state: 'waiting' });
+      if (amened) {
+        const r = await mail.reply(conn, config.inbox, m.message_id, { text: views.refuseHijack(fresh) });
+        update(sin.id, { cp_msg: r.message_id, state: 'waiting' });
+      }
       await tell(conn, fresh, ownerMsg, fresh.owner, views.hijack(fresh, p, ledgerUrl(fresh)));
       const restored = cp ? await rollBack(fresh, cp.id, m) : false;
       await casefolder.incident(fresh, m, p, cp?.id ?? null, restored);

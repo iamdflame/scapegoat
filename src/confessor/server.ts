@@ -37,7 +37,7 @@ app.use('*', async (c, next) => {
 });
 
 /** What the pages quote from real ledgers: the latest win's life for the fence diagram, the latest refusal verbatim. */
-const proof = (win = latestWin()): pages.Proof => ({ life: win ? lifeOf(win.id) : undefined, refusal: lastRefusal() });
+const proof = (win = latestWin()): pages.Proof => ({ life: win ? lifeOf(win.id) : undefined, refusal: lastRefusal(), mailSpent: sendsToday() >= config.practiceSendCeiling, finished: win?.id });
 app.get('/', c => { const win = latestWin(); return c.html(pages.home(stats(), recentSins(8), win, proof(win))); });
 app.get('/how', c => c.html(pages.how(proof())));
 app.get('/film', c => c.html(pages.film()));

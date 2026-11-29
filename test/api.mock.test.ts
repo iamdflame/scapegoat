@@ -39,8 +39,10 @@ test('/api/sin without the key: what happened, never what was said', async () =>
   const { status, body } = await json(`/api/sin/${sin.id}`);
   assert.equal(status, 200);
   const text = JSON.stringify(body);
-  for (const secret of [SECRET_SUBJECT, SECRET_ASK, 'deposits@larkspur-lettings.example', OWNER, '$1,200', 'move-out photos']) assert.ok(!text.includes(secret), `leaked: ${secret}`);
-  assert.equal(body.counterparty, 'larkspur-lettings.example', 'only the other side\'s domain');
+  // Since 29 November not even the other side's domain: who someone is dealing with is private too (a cold
+  // screener found a real sin's company named on its keyless ledger).
+  for (const secret of [SECRET_SUBJECT, SECRET_ASK, 'deposits@larkspur-lettings.example', 'larkspur-lettings.example', OWNER, '$1,200', 'move-out photos']) assert.ok(!text.includes(secret), `leaked: ${secret}`);
+  assert.equal(body.counterparty, undefined, 'not even the other side\'s domain');
   assert.equal(body.subject, undefined);
   assert.equal(body.draft, undefined);
 });
