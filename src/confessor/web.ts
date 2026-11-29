@@ -118,7 +118,15 @@ export function feedLine(type: string, d: Record<string, unknown>): string {
     }
     case 'sent': return 'AMEN: the first reply went out';
     case 'their_reply': return 'the other side wrote back';
-    case 'ran': return `the computer woke${Number(d.asleepMs) >= 1000 ? ` after ${dur(Number(d.asleepMs))} asleep` : ''} and worked ${Math.round(Number(d.ms) / 100) / 10} s`;
+    case 'ran': {
+      // "Asleep" only when the Sprites API said so before this run (statusBefore warm or cold, recorded since
+      // 29 November). Otherwise the gap is only the time since its last run.
+      const gap = Number(d.asleepMs), worked = `worked ${Math.round(Number(d.ms) / 100) / 10} s`;
+      if (gap < 1000) return `the computer woke and ${worked}`;
+      const status = String(d.statusBefore ?? '');
+      if (['warm', 'cold'].includes(status)) return `the computer woke after ${dur(gap)} asleep (the Sprites API said: ${esc(status)}) and ${worked}`;
+      return `the computer ran again after ${dur(gap)}${status ? ` (the Sprites API said: ${esc(status)})` : ''} and ${worked}`;
+    }
     case 'answered_them': return 'pushed back, within the AMEN';
     case 'hijack_refused': return 'a hijack attempt was refused by the gateway (403)';
     case 'destroyed': return 'its computer was destroyed';
