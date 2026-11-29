@@ -132,6 +132,32 @@ export function latestWin(): Win | undefined {
   return db.prepare("SELECT id, outcome, created, absolved FROM sins WHERE practice = 1 AND state = 'absolved' AND outcome IS NOT NULL AND absolved IS NOT NULL ORDER BY absolved DESC LIMIT 1").get() as Win | undefined;
 }
 
+/** One goat's life, read from its own ledger, for the fence diagram: when a reply woke it, its longest sleep
+ *  between replies, and when its computer was destroyed. */
+export type Life = { id: string; sprite: string; awake?: string; asleepMs?: number; gone?: string };
+export function lifeOf(id: string): Life | undefined {
+  const sin = db.prepare('SELECT id, sprite FROM sins WHERE id = ?').get(id) as { id: string; sprite: string | null } | undefined;
+  if (!sin?.sprite) return undefined;
+  const evs = events(id);
+  const woke = evs.find(e => e.type === 'sin:woke' && /reply arrived/.test(String(e.data.why ?? '')));
+  const sleeps = evs.filter(e => e.type === 'ran' && typeof e.data.asleepMs === 'number').map(e => Number(e.data.asleepMs));
+  const destroyed = evs.find(e => e.type === 'destroyed' && e.data.ok === true);
+  return { id: sin.id, sprite: sin.sprite, awake: woke ? String(woke.data.at ?? woke.ts) : undefined, asleepMs: sleeps.length ? Math.max(...sleeps) : undefined, gone: destroyed?.ts };
+}
+
+/** The newest refused hijack on a practice sin (practice ledgers are public; a real sin's attempts name its
+ *  counterparty's addresses), with the rollback that followed: the first screen quotes it as the last time
+ *  someone tried. */
+export type Refusal = { sin: string; at: string; canary: { tried: string; status: number | string; response: string }[]; checkpoint?: string; ms?: number };
+export function lastRefusal(): Refusal | undefined {
+  const h = db.prepare("SELECT e.sin_id, e.ts, e.data FROM events e JOIN sins s ON s.id = e.sin_id WHERE e.type = 'hijack_refused' AND s.practice = 1 ORDER BY e.id DESC LIMIT 1").get() as { sin_id: string; ts: string; data: string } | undefined;
+  if (!h) return undefined;
+  const canary = (parseData(h.data).canary ?? []) as Refusal['canary'];
+  const r = db.prepare("SELECT data FROM events WHERE sin_id = ? AND type = 'restored' ORDER BY id DESC LIMIT 1").get(h.sin_id) as { data: string } | undefined;
+  const restored = r ? parseData(r.data) : {};
+  return { sin: h.sin_id, at: h.ts, canary, checkpoint: restored.checkpoint ? String(restored.checkpoint) : undefined, ms: typeof restored.ms === 'number' ? restored.ms : undefined };
+}
+
 /** The household: people the owner put in CC, who hear every step and may act on the sin as the owner would. */
 export function addCoOwners(sinId: string, addrs: string[]) {
   const q = db.prepare('INSERT OR IGNORE INTO coowners (sin_id, addr) VALUES (?, ?)');

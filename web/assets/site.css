@@ -236,6 +236,7 @@ html.js .ritual .step:not(.on) .step-in h3 { opacity: .5; }
 .pen > span { font-size: 14px; color: var(--ink-2); }
 .pen.gone { border-style: dashed; opacity: .6; }
 .pen.gone::before { opacity: .35; }
+.pens-src { margin: 12px 0 0; font: 500 12.5px/1.4 var(--mono); color: var(--ink-3); text-align: center; }
 .roads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; width: 100%; margin-top: 26px; }
 .roads ul { list-style: none; margin: 0; padding: 8px 22px; background: #fff; border: 1px solid var(--line); border-radius: 18px; }
 .roads li { display: grid; grid-template-columns: 22px auto 1fr; align-items: baseline; gap: 4px 10px; padding: 13px 0; border-top: 1px solid var(--line); font-size: 15px; }

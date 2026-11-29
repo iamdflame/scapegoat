@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { config } from '../shared/config.ts';
 import { processInbox, bell, slotFree } from './confessor.ts';
-import { db, getSin, events, recentEvents, recentSins, sinBySubject, stats, kvGet, logEvent, serves, latestWin, countSend, sendsToday } from './db.ts';
+import { db, getSin, events, recentEvents, recentSins, sinBySubject, stats, kvGet, logEvent, serves, latestWin, lifeOf, lastRefusal, countSend, sendsToday } from './db.ts';
 import { sendPracticeSin, startWatch, watchBooking, watchIsCustom, cleanHijack, clientAddress, POLICY_HTML_TEXT, MAIL_KEPT } from './practice.ts';
 import * as mail from '../shared/mail.ts';
 import * as sprites from '../shared/sprites.ts';
@@ -32,8 +32,10 @@ app.use('*', async (c, next) => {
   if ((c.res.headers.get('content-type') ?? '').startsWith('text/html')) c.res.headers.set('cache-control', 'no-cache');
 });
 
-app.get('/', c => c.html(pages.home(stats(), recentSins(8), latestWin())));
-app.get('/how', c => c.html(pages.how()));
+/** What the pages quote from real ledgers: the latest win's life for the fence diagram, the latest refusal verbatim. */
+const proof = (win = latestWin()): pages.Proof => ({ life: win ? lifeOf(win.id) : undefined, refusal: lastRefusal() });
+app.get('/', c => { const win = latestWin(); return c.html(pages.home(stats(), recentSins(8), win, proof(win))); });
+app.get('/how', c => c.html(pages.how(proof())));
 app.get('/film', c => c.html(pages.film()));
 
 app.get('/s/:id', c => {

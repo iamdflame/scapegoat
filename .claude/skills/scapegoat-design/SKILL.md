@@ -14,7 +14,7 @@ Every email you dread gets its own goat on its own sealed computer. Goats eat an
 - Scenes (design/art/v2, generated with GPT Image 2.6 as edits of the hero so it stays the same goat; loops with Kling 4.0, first frame = last frame):
   - `hero` chewing the "REFUND REQUEST: DENIED" letter; `portrait` the same, vertical (phones)
   - `fence` chin on a white gate with a red **403** sign, the letter on the floor out of reach (the hijack)
-  - `asleep` curled on straw in a cobalt stall (asleep, costing nothing)
+  - `asleep` curled on straw in a cobalt stall (asleep, off the clock)
   - `herd` three goats with yellow, orange and mint tags (the household)
   - `hills` misty dawn hills, the goat walking away, its tag left on a fence-post nail (absolved: "Gone to the hills.")
   - `eye` a macro of the sideways pupil; `page404` chewing a page that says 404
@@ -22,7 +22,7 @@ Every email you dread gets its own goat on its own sealed computer. Goats eat an
 
 ## Words
 - **Name:** Scapegoat. **Line:** "Feed it to the goat."
-- **Ritual:** "Forward it." · "I have eaten it." · "Say AMEN." · "The fence held." · "Asleep, costing nothing." · "Absolved." · "Gone to the hills." · "Try to trick the goat." · "The goat ate this page."
+- **Ritual:** "Forward it." · "I have eaten it." · "Say AMEN." · "The fence held." · "Asleep, off the clock." · "Absolved." · "Gone to the hills." · "Try to trick the goat." · "The goat ate this page."
 - **Voice:** the goat in the first person, short declaratives, deadpan, calm, a little ceremonial. Sentence case. Never cute, never legalese, never hype.
 - **Never:** sandbox, robust, seamless, leverage, AI-powered, magic. Numbers are real or absent.
 
