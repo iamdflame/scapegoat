@@ -112,7 +112,10 @@ export function feedLine(type: string, d: Record<string, unknown>): string {
   switch (type) {
     case 'eaten': return `a sin was eaten (${esc(d.kind)}${d.practice ? ', practice' : ''})`;
     case 'born': return `its computer was born in ${Math.round(Number(d.ms) / 100) / 10} s`;
-    case 'sealed': return 'its computer was sealed: the gateway, three endpoints, nothing else';
+    case 'sealed': { // counted from what the Sprites API granted this goat, never assumed
+      const n = Array.isArray(d.connectors) ? d.connectors.length : 0;
+      return `its computer was sealed: one way out, ${n ? `${['', 'one', 'two', 'three', 'four', 'five'][n] ?? n} provider${n === 1 ? '' : 's'} open` : 'its providers allow-listed'}, nothing else`;
+    }
     case 'sent': return 'AMEN: the first reply went out';
     case 'their_reply': return 'the other side wrote back';
     case 'ran': return `the computer woke${Number(d.asleepMs) >= 1000 ? ` after ${dur(Number(d.asleepMs))} asleep` : ''} and worked ${Math.round(Number(d.ms) / 100) / 10} s`;

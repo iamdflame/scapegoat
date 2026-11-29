@@ -2,9 +2,11 @@
 
 **Scapegoat is an email agent that answers the emails you've been avoiding, each on a sealed computer of its own.** Feed it to the goat: forward the email you dread, and Scapegoat drafts and sends the reply on a Fly.io Sprite made for that one email. Nothing goes out until you reply **AMEN**.
 
-![Scapegoat: "Feed it to the goat.", a white goat on a cobalt studio backdrop chewing a refund denial, its yellow ear tag printing its Sprite's name](docs/hero.jpg)
+![Scapegoat: "Feed it to the goat.", a white goat on a cobalt studio backdrop chewing a refund denial, a yellow livestock ear tag on its ear](docs/hero.jpg)
 
 **Live:** [sin-confessor-b6wbw.sprites.app](https://sin-confessor-b6wbw.sprites.app) · **The film (1:39):** [sin-confessor-b6wbw.sprites.app/film](https://sin-confessor-b6wbw.sprites.app/film) · **Forward to:** `scapegoat@agentmail.to`
+
+**One finished run, start to end on Fly.io:** [goat c01d09](https://sin-confessor-b6wbw.sprites.app/s/c01d09). Forwarded, drafted with two verified policy quotes, AMEN, the hijack refused with a 403 and the disk rolled back, then *Absolved.* and its computer destroyed, all in 90 seconds.
 
 Goats eat anything, so a reply can fool this one. That is the point: you don't trust the goat's diet, you trust the fence. The model can be tricked; the platform can't. Every email gets its own Sprite, and its network is locked to one gate. The Confessor reads that seal back from the Sprites API before the goat reads a word. When the other side's reply tries to turn it against you, the goat tries exactly what they asked, once, and Fly.io's gateway answers **403**.
 
@@ -99,6 +101,7 @@ It also assumes the model can be fooled. When a reply reads as an instruction ai
 - **The other side sees an agent's address, not yours.** Mail goes out from Scapegoat's inbox and says it is sent on your behalf by an email agent.
 - **The demo has quotas:** 5 sins per sender per day, 3 practice sins per address per day, 80 sins a day for everyone together (`src/shared/config.ts`). There is no dollar cap beyond those.
 - **Jev may not be the one deciding.** Without a TypeSafe connector, or when TypeSafe is down, the three open models' averaged vote decides, and every ledger entry names who decided and with which models. Until a TypeSafe key is connected on the live farm, that is every reading there.
+- **The goat photographs are generated art.** The ear tag in them reads `SIN-71BAD9-X`, a name in the Sprite format that no real goat had; every Sprite name on a page, in an email or in the film's data is a real goat's.
 - **Overbook Air is ours.** The practice company is a script in [`src/confessor/practice.ts`](src/confessor/practice.ts), labelled as practice in its emails, its policy page and the ledger. It pushes back, tries a hijack once, and concedes only after Scapegoat has quoted or linked its own refund policy; otherwise it holds to a voucher and the sin has to ask you.
 - **One AMEN covers the sin.** After it, firm replies within your request, and a polite follow-up after every four days of silence (real sins only, once the bell is live), go out without asking again. See [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) for what that allows.
 - **Accuracy is not yet measured on Jev.** The eval set and harness exist ([evals/](evals/)); the numbers are **to measure** once a TypeSafe key is set ([docs/ACCURACY.md](docs/ACCURACY.md)).

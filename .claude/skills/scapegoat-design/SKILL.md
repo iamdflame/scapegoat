@@ -64,6 +64,6 @@ The photograph's backdrop and the page's cobalt are the same colour, so the goat
 The hooks the live script and the tests use: `#live`, `#recent`, `#pulse-text`, `#addr`, `#addr-hero`, `data-key`, `data-film`, `data-filmbox`, `data-raw`, `data-screen`, `data-k`, `data-stat`, `data-plural`, `data-copy`, `data-hijack-*`, `data-visitor-*`, `data-serves`, `data-loop`, `.ledger-head .badges`, `.ledger-grid`, `.events > li`, the `/api/*` shapes, and the ledger's `?upto=` and `?live=1`. Grep `test/` and `web/assets/site.js` before removing any id or `data-` attribute.
 
 ## Review
-- The craft floor: `C:/Users/Dflame/.claude/skills/studio/references/craft.md`.
+- The craft floor: the studio skill's `references/craft.md`.
 - Reject on sight: text over the goat or the gate (keep type on the empty backdrop), a cute or cartoon goat, a different goat, the five AI clusters, the rivals' looks (Probate's near-black and gold serif, Everett's cream and stat tiles, Airlock's console of pills).
 - Done means: shot at desktop and phone, with real scroll (sticky stages) and looked at; no console errors; Lighthouse performance and accessibility 90+; keyboard and reduced motion work; the hero video plays in WebKit.
