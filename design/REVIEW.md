@@ -110,3 +110,23 @@ What the ledger shows beyond the judge's lines:
 - The precedent was written to Pinecone at absolve (`remembered`).
 
 Full outputs: `docs/evidence/live-2026-11-29-c01d09/` (judge-seed.txt, judge-recheck.txt, ledger.json).
+
+## The cold screener on the public repo, and the judge's click path (29 November, 00:50 to 01:30 UTC)
+
+**Screener** (a fresh agent; clean clone of github.com/iamdflame/scapegoat at `6b9857b`; README only; GET-only against live; report in the run's notes). Every README step worked (`npm install`, `npm test` 66/66, `npm run dev`, the mock judge all PASS). The live judge on goat c01d09 ended `All claims made PASS (1 skipped …)`, line for line the committed evidence. Cold scores on the six criteria the user set as the bar: Useful 6 · Needs its Sprite 7 · Connectors in real roles 6 · Memorable 8 · Try it 6 · Depth 5.
+
+What it found, and what changed the same hour (commit `c294742`):
+- **"No keys on any Sprite" was false.** The Confessor's service env holds the org's Sprites API token. README and THREAT_MODEL now say so and why; sins never get it.
+- **The sleep line was not measured.** Before each wake the Confessor now records what the Sprites API says the computer was doing (`statusBefore`). A pen says "Asleep" only on such a reading; goat c01d09's says "Waiting, 16 s between replies" (site and film).
+- **The hijack test is a fixed probe.** Every page and email now says it makes the requests a fooled agent would, once; never "exactly what they asked". A name that resolves nowhere is recorded as failed, only EREFUSED as refused.
+- **The seal check** now fails a grant of every path or a path beyond the policy table (test on c01d09's live seal).
+- **A refused delete** is logged as `destroy_failed`, never "destroyed", and the bell retries (test).
+- **Checkpoints** are retried three times, else `read_without_checkpoint`. **/health** reports unhealthy when an inbox could not be read.
+- **Pre-fix ledgers:** the banner now says one model read each reply (448ef3 sat at 50%, 879d40 did not); "averaged" only when several models answered.
+- **"403" for Pinecone and the Sprites API** became "denied" (a read-back, not an observed response).
+- **README:** the no-email judge command first; the Free-plan limits; the judge reads our own ledger; the stand-in can run like live (`MOCK_WITHOUT`).
+
+Not done: accuracy of the open-model vote (the harness runs on the live models after the click-path runs, to keep the Ollama account's hourly allowance for the farm); one real outcome with an outside company (only the user can forward one).
+
+**The judge's click path, from fresh browser profiles, no doorbell help** (home → "Watch one live" → the goat's live ledger → *Absolved.*):
+- First pass (00:48): desktop Chrome reached Absolved. only after 8 m 47 s; Android Chrome stalled after its push-back. Root cause: a webhook doorbell that rang during a sweep was folded into it after its inbox had been read (`if (running) return running`), so the next message waited for the next bell. The judge's `--seed` rang every second and hid it. Fixed (`d1f485d`): a call during a sweep runs one more sweep; the stalled goat finished within seconds of the deploy.
