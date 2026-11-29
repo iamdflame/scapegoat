@@ -107,7 +107,7 @@ It also assumes the model can be fooled. When a reply reads as an instruction ai
 - **Accuracy is not yet measured on Jev.** The eval set and harness exist ([evals/](evals/)); the numbers are **to measure** once a TypeSafe key is set ([docs/ACCURACY.md](docs/ACCURACY.md)).
 - **A sin whose computer won't start** gets two tries at once, then one on each ring of the bell for an hour; you're told at each step, and nothing is sent meanwhile.
 - **A forward from a no-reply address** gets nothing sent until you reply with the address to write to.
-- **The bell is rung by hand for now:** `POST /bell` drives follow-ups and retries; the GitHub Actions schedule that rings it every 10 minutes starts when the repository is public. Meanwhile `/health` reads the inbox itself when it hasn't been read for two minutes, and reports unhealthy if that read fails.
+- **The bell is a GitHub Actions schedule** ([`.github/workflows/bell.yml`](.github/workflows/bell.yml)): `POST /bell` every 10 minutes drives follow-ups and retries (first run on 29 November: `{"swept":true,"followups":0,"retried":0}`). GitHub runs schedules on a best-effort basis, so `/health` also reads the inbox itself when it hasn't been read for two minutes, and reports unhealthy if that read fails.
 
 ## Run it locally
 
