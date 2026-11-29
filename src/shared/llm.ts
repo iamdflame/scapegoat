@@ -1,4 +1,6 @@
-// Open models on Ollama Cloud, reached only through the Ollama connector. They write; they never decide.
+// Open models on Ollama Cloud, reached only through the Ollama connector. They write every draft; without Jev,
+// three of them also answer the typed questions about each reply (fallbackDecide), and the code routes on their
+// averaged probabilities. They never choose an action themselves.
 import { call, connection, type Connection } from './gateway.ts';
 import { config } from './config.ts';
 import type { Answer, Question } from './jev.ts';

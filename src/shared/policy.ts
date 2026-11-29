@@ -3,6 +3,7 @@
 // and only from a page on the counterparty's own domain.
 import { call, connection } from './gateway.ts';
 import { config } from './config.ts';
+import { dropSentencesWith } from './text.ts';
 
 export interface PolicyPage { url: string; title: string; text: string; fetchedAt: string; actor: string; onTopic?: boolean; droppedLines?: number }
 
@@ -75,4 +76,21 @@ export function verifyQuote(quote: string, pages: PolicyPage[]): PolicyPage | nu
   const q = norm(quote);
   if (q.length < 12) return null;
   return pages.find(p => norm(p.text).includes(q)) ?? null;
+}
+
+/** Text a writer put in quotation marks inside a draft's body is a quote too. It stays only if it appears word for
+ *  word in the fetched policy, in a quote already verified, or in the thread itself (their own words, or the email
+ *  the owner forwarded); otherwise its sentence leaves the draft. Found by a cold screener on 2026-11-29: only the
+ *  listed quotes had been checked. */
+export function checkBodyQuotes(body: string, verified: string[], pages: PolicyPage[], thread: string): { body: string; dropped: string[] } {
+  const flat = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").trim();
+  const inThread = flat(thread);
+  const dropped: string[] = [];
+  for (const match of [...body.matchAll(/["“]([^"”]{20,400})["”]/g)]) {
+    const span = match[1]!.trim().replace(/[.,;:]$/, '');
+    if (verified.some(v => flat(v).includes(flat(span))) || verifyQuote(span, pages) || inThread.includes(flat(span))) continue;
+    dropped.push(span);
+    body = dropSentencesWith(body, span);
+  }
+  return { body, dropped };
 }

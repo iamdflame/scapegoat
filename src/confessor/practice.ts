@@ -6,7 +6,7 @@ import { config } from '../shared/config.ts';
 import * as mail from '../shared/mail.ts';
 import type { Connection } from '../shared/gateway.ts';
 import { randomBytes, createHash } from 'node:crypto';
-import { bumpQuota, logEvent, kvGet, kvSet, now, sendsToday } from './db.ts';
+import { bumpQuota, logEvent, kvGet, kvSet, now, sendsToday, unsee } from './db.ts';
 
 export const PRACTICE_NAME = 'Overbook Air (practice)';
 export const PRACTICE_DOMAIN = 'agentmail.to'; // the practice inbox's domain; detection also checks the exact address
@@ -69,6 +69,10 @@ export async function practiceTurn(conn: Connection, m: mail.Message) {
   if (mail.addr(m.from) !== config.inbox) return; // only Scapegoat gets answers; judges forward, they don't write here
   const key = `practice_turn:${m.thread_id}`;
   const turn = Number(kvGet(key) ?? 0) + 1;
+  // Before it concedes, Overbook Air takes its time (config.practicePauseMs), so the goat's computer sleeps once
+  // and its ledger shows it. Not yet: leave the message unread for a later sweep, with the turn unspent.
+  const concedes = turn >= 3 && (kvGet(`practice_cited:${m.thread_id}`) === '1' || CITES_POLICY.test(mail.plain(m)));
+  if (concedes && Date.now() - Date.parse(m.timestamp) < config.practicePauseMs) { unsee(`${config.practiceInbox}:${m.message_id}`); return; }
   kvSet(key, String(turn));
   // Overbook Air gives in only to its own words: once Scapegoat has quoted the refund policy (or linked
   // it) anywhere in this thread. Without that, it holds to the voucher, and after five rounds stops replying

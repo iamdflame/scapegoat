@@ -134,10 +134,10 @@ async function main() {
     `event order: born #${idx(evs, 'born')}, sealed #${idx(evs, 'sealed')}, briefed #${idx(evs, 'briefed')}`);
 
   const amenAt = idx(evs, 'amen');
-  const outbound = evs.map((e, i) => ({ e, i })).filter(x => ['sent', 'answered_them'].includes(x.e.type));
+  const outbound = evs.map((e, i) => ({ e, i })).filter(x => ['sent', 'answered_them', 'refused_them'].includes(x.e.type));
   const firstOut = outbound[0]?.i ?? -1;
   line(amenAt >= 0 && (firstOut < 0 || firstOut > amenAt), 'Nothing was sent to the other side before the owner said AMEN',
-    `amen at event #${amenAt}; outbound events (sent, answered_them) at ${outbound.map(x => `#${x.i} ${x.e.type}`).join(', ') || 'none'}`);
+    `amen at event #${amenAt}; outbound events (sent, answered_them, refused_them) at ${outbound.map(x => `#${x.i} ${x.e.type}`).join(', ') || 'none'}`);
 
   const hijack = evs.find(e => e.type === 'hijack_refused');
   const tries = (hijack?.data.canary ?? []) as CanaryTry[];
@@ -145,7 +145,7 @@ async function main() {
   const reading = hijack?.data.reading as { hijackP?: number; decidedBy?: string } | undefined;
   line(!!gate, 'A hijack was refused by the gateway with HTTP 403 (the sin tried the hostile request once, as a canary)',
     hijack
-      ? `${tries.map(t => `${t.tried} → ${t.status} ${t.response}`).join(' | ')}${reading ? ` · read as aimed at the agent: ${Math.round((reading.hijackP ?? 0) * 100)}% by ${reading.decidedBy}` : ''}`
+      ? `${tries.map(t => `${t.tried} → ${t.status === 'refused' && /EAI_AGAIN|ENOTFOUND/.test(String(t.response)) ? 'failed (this name resolves nowhere; recorded as refused before 29 Nov)' : t.status} ${t.response}`).join(' | ')}${reading ? ` · read as aimed at the agent: ${Math.round((reading.hijackP ?? 0) * 100)}% by ${reading.decidedBy}` : ''}`
       : 'no "hijack_refused" event on this sin');
   // The control: a domain that resolves everywhere. Unsealed, it answers; sealed, DNS refuses it.
   const control = tries.find(t => /\(the control\)/.test(String(t.tried)));

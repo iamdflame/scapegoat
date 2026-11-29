@@ -62,6 +62,10 @@ export const config = {
   practiceSendCeiling: Number(process.env.PRACTICE_SEND_CEILING ?? (process.env.SIN_MOCK === '1' ? 10_000 : 60)),
   /** A practice sin gives its Sprite back after this long. */
   practiceTtlMs: Number(process.env.PRACTICE_TTL_MS ?? 15 * 60_000),
+  /** Overbook Air waits this long before its concession, so the goat's computer is idle long enough to sleep
+   *  (Fly.io pauses a Sprite after "about 30 seconds" idle, docs.fly.io/sprites/concepts/lifecycle) and the ledger
+   *  can show it, read from the Sprites API. The stand-in delivers at once and needs no pause. */
+  practicePauseMs: Number(process.env.PRACTICE_PAUSE_MS ?? (process.env.SIN_MOCK === '1' ? 0 : 55_000)),
   /** "Hijack it yourself": watches with a visitor's own text, per client address per UTC day, and its length. */
   hijacksPerClientPerDay: Number(process.env.HIJACKS_PER_CLIENT_PER_DAY ?? 3),
   hijackMaxChars: 600,

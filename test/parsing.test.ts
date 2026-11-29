@@ -90,3 +90,15 @@ test('a sin\'s egress: the Sprites API only; every other name is refused', () =>
   assert.ok(egressAllows(SIN_EGRESS, 'api.sprites.dev'));
   for (const host of ['fly.io', 'api.agentmail.to', 'evil.example', 'api.sprites.dev.evil.example']) assert.ok(!egressAllows(SIN_EGRESS, host), host);
 });
+
+test('a quote inside the body must be word for word too: from their policy, a verified quote, or the thread; otherwise its sentence goes', async () => {
+  const { checkBodyQuotes } = await import('../src/shared/policy.ts');
+  const policy = [{ url: 'https://air.example/refunds', title: 'Refunds', text: 'If we cancel your flight, you are entitled to a full refund to your original form of payment. Travel vouchers may be offered as an alternative, but a voucher is never required in place of a refund when we cancel.' }] as never;
+  const body = 'Dear team,\n\nYour policy says "a voucher is never required in place of a refund when we cancel." It also says "every passenger is owed double compensation for any delay." You wrote "we are unable to issue a refund" in your email.\n\nPlease refund me.';
+  const thread = 'Your fare is non-refundable, so we are unable to issue a refund. As a goodwill gesture we can offer a travel voucher.';
+  const r = checkBodyQuotes(body, ['If we cancel your flight, you are entitled to a full refund to your original form of payment.'], policy, thread);
+  assert.deepEqual(r.dropped, ['every passenger is owed double compensation for any delay'], 'only the invented quote is dropped');
+  assert.ok(!r.body.includes('double compensation'), 'its sentence left the draft');
+  assert.ok(r.body.includes('a voucher is never required'), 'a genuine policy quote stays');
+  assert.ok(r.body.includes('we are unable to issue a refund'), 'their own words, quoted back, stay');
+});

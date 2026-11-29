@@ -1,6 +1,6 @@
 // Jev (TypeSafe's System One decision model): typed questions in, calibrated answers out.
-// Scapegoat never lets a language model decide what happens next. Jev answers with probabilities
-// and this code routes on thresholds (config.thresholds). If TypeSafe isn't reachable, the same
+// No language model chooses an action: Jev (or, without it, the open models' averaged vote) answers typed
+// questions with probabilities, and this code routes on thresholds (config.thresholds). If TypeSafe isn't reachable, the same
 // request is tried on Ollama's own System One decision models through the Ollama connector (Fly.io's
 // connector refused that endpoint on 2026-11-28, so today this step is skipped with its 403 noted);
 // then the open writer models answer the same typed questions and their probabilities are averaged

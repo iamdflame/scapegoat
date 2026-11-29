@@ -79,7 +79,17 @@ app.get('/api/sin/:id', c => {
 });
 
 // AgentMail's webhook is only a doorbell: we never trust its payload, we re-read the inbox.
-app.post('/hooks/agentmail', async c => { void processInbox().catch(e => logEvent(null, 'sweep_error', { error: String(e).slice(0, 200) })); return c.json({ ok: true }); });
+// The doorbell is public (anyone can ring it), so it starts at most one sweep every 2 s; a ring inside that window
+// queues one trailing sweep, so the last ring is never lost.
+let lastRing = 0;
+let trailing: ReturnType<typeof setTimeout> | null = null;
+app.post('/hooks/agentmail', async c => {
+  const ring = () => { lastRing = Date.now(); void processInbox().catch(e => logEvent(null, 'sweep_error', { error: String(e).slice(0, 200) })); };
+  const wait = 2000 - (Date.now() - lastRing);
+  if (wait <= 0) ring();
+  else if (!trailing) { trailing = setTimeout(() => { trailing = null; ring(); }, wait); trailing.unref?.(); }
+  return c.json({ ok: true });
+});
 
 let lastBell = 0;
 app.post('/bell', async c => {
@@ -228,7 +238,7 @@ app.notFound(c => c.html(pages.notFound(), 404));
 
 /** The public feed: what happened, never what was said. */
 function publicFeed() {
-  const show = new Set(['eaten', 'born', 'sealed', 'sent', 'their_reply', 'ran', 'answered_them', 'hijack_refused', 'destroyed', 'absolved', 'filed']);
+  const show = new Set(['eaten', 'born', 'sealed', 'sent', 'their_reply', 'ran', 'answered_them', 'refused_them', 'hijack_refused', 'destroyed', 'absolved', 'filed']);
   return recentEvents(80).filter(e => show.has(e.type)).slice(0, 24).map(e => ({
     sin: e.sin_id, at: e.ts, type: e.type, practice: !!e.practice,
     detail: pages.feedLine(e.type, e.data),

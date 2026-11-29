@@ -343,11 +343,11 @@ export function sealFlaw(seal: Record<string, unknown>): string | null {
 }
 
 /** Wake the sin's computer to do one thing, and fold what it wrote into the ledger. */
-async function runSin(sin: Sin, what: 'draft' | 'wake' | 'answer') {
+async function runSin(sin: Sin, what: 'draft' | 'wake' | 'answer', statusAtArrival?: string) {
   const asleepMs = sin.slept_at ? Date.now() - Date.parse(sin.slept_at) : 0;
   // What the platform says its computer was doing just before this wake: "warm" or "cold" is asleep (Fly bills no
   // compute for either), "running" is awake. Read from the Sprites API, never assumed; best-effort.
-  const statusBefore = what === 'draft' ? undefined : await sprites.get(sin.sprite).then(i => i?.status, () => undefined);
+  const statusBefore = statusAtArrival ?? (what === 'draft' ? undefined : await sprites.get(sin.sprite).then(i => i?.status, () => undefined));
   const entry = useBundle() ? `${WORK}/sin.mjs` : `${WORK}/sin.ts`;
   const r = await sprites.exec(sin.sprite, ['node', entry, what], { env: { SIN_INBOX: config.inbox, SPRITE_NAME_SELF: sin.sprite }, timeoutMs: 300_000 });
   const raw = (await sprites.readFile(sin.sprite, `${WORK}/events.jsonl`)) ?? '';
@@ -437,6 +437,9 @@ async function amen(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin: S
 // ---------- the other side answers ----------
 
 async function onCounterparty(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin: Sin, m: mail.Message) {
+  // What the platform says the sin's computer is doing as their reply arrives, read before anything touches it
+  // (a checkpoint or a file write is activity that wakes it): warm or cold is asleep, running is not.
+  const statusAtArrival = await sprites.get(sin.sprite).then(i => i?.status, () => undefined);
   // Before the sin reads anything they wrote, a checkpoint of its disk: if the reply turns out to be aimed at
   // the agent, the disk goes back to this moment and nothing the reply touched is kept.
   let cp: { id: string } | null = null;
@@ -462,7 +465,7 @@ async function onCounterparty(conn: Awaited<ReturnType<typeof mail.confessorMail
   // the public practice ledger shows them, labelled as theirs.
   const visitor = sin.practice ? takeVisitorReply(sin.subject ?? '') : undefined;
   logEvent(sin.id, 'their_reply', { from: domainOf(mail.addr(m.from)), armor: m.agent_armor?.verdict ?? null, ...(visitor ? { visitor: true, written: visitor } : {}) });
-  await runSin(getSin(sin.id)!, 'wake');
+  await runSin(getSin(sin.id)!, 'wake', statusAtArrival);
   const p = await loadProposal(getSin(sin.id)!);
   update(sin.id, { proposal: JSON.stringify(p) });
   const fresh = getSin(sin.id)!;
@@ -495,6 +498,7 @@ async function onCounterparty(conn: Awaited<ReturnType<typeof mail.confessorMail
       if (amened) {
         const r = await mail.reply(conn, config.inbox, m.message_id, { text: views.refuseHijack(fresh) });
         update(sin.id, { cp_msg: r.message_id, state: 'waiting' });
+        logEvent(sin.id, 'refused_them', { within: 'the first AMEN', what: 'a fixed refusal: no instructions in mail are followed' }); // every email to them is on the ledger
       }
       await tell(conn, fresh, ownerMsg, fresh.owner, views.hijack(fresh, p, ledgerUrl(fresh)));
       const restored = cp ? await rollBack(fresh, cp.id, m) : false;

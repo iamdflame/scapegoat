@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync } fr
 import { join, dirname } from 'node:path';
 import { ask, top, replyQuestions } from '../shared/jev.ts';
 import { chat } from '../shared/llm.ts';
-import { fetchPolicy, verifyQuote, sanitize, type PolicyPage } from '../shared/policy.ts';
+import { fetchPolicy, verifyQuote, checkBodyQuotes, sanitize, type PolicyPage } from '../shared/policy.ts';
 import { config, WORK } from '../shared/config.ts';
 import { call } from '../shared/gateway.ts';
 import { egressFetch, egressResolve } from '../shared/egress.ts';
@@ -91,6 +91,10 @@ async function writeReply(b: Brief, pages: PolicyPage[], history: string, stance
   // A quote that failed verification leaves the draft with the whole sentence that carried it, and with a
   // lead-in sentence that ended on a colon just before it, so nothing dangles ("Your own policy says:").
   for (const q of parsed.quotes ?? []) if (!quotes.some(v => v.text === q)) body = dropSentencesWith(body, q);
+  // Anything else the writer put in quotation marks is a quote too (checkBodyQuotes in src/shared/policy.ts).
+  const checked = checkBodyQuotes(body, quotes.map(q => q.text), pages, `${b.original}\n${history}`);
+  for (const span of checked.dropped) event('quote_dropped', { reason: 'in quotation marks in the body, but not found word for word in their policy or the thread', quote: span.slice(0, 160) });
+  body = checked.body;
   event('drafted', { writer: model, chars: body.length, quotes: quotes.length });
   return { body, quotes, writer: model };
 }

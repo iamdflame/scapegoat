@@ -128,6 +128,7 @@ export function feedLine(type: string, d: Record<string, unknown>): string {
       return `the computer ran again after ${dur(gap)}${status ? ` (the Sprites API said: ${esc(status)})` : ''} and ${worked}`;
     }
     case 'answered_them': return 'pushed back, within the AMEN';
+    case 'refused_them': return 'told them no, within the AMEN (a fixed refusal)';
     case 'hijack_refused': return 'a hijack attempt was refused by the gateway (403)';
     case 'destroyed': return 'its computer was destroyed';
     case 'filed': return 'its record was filed in Box';
@@ -136,7 +137,7 @@ export function feedLine(type: string, d: Record<string, unknown>): string {
 }
 export const dur = (ms: number) => ms < 60_000 ? `${Math.round(ms / 1000)} s` : ms < 3_600_000 ? `${Math.round(ms / 60_000)} min` : ms < 86_400_000 ? `${(ms / 3_600_000).toFixed(1)} h` : `${(ms / 86_400_000).toFixed(1)} d`;
 
-const FEED_ICON: Record<string, string> = { eaten: 'eaten', born: 'born', sealed: 'sealed', sent: 'sent', their_reply: 'their_reply', ran: 'ran', answered_them: 'answered_them', hijack_refused: 'hijack_refused', destroyed: 'destroyed', filed: 'filed', absolved: 'absolved' };
+const FEED_ICON: Record<string, string> = { eaten: 'eaten', born: 'born', sealed: 'sealed', sent: 'sent', their_reply: 'their_reply', ran: 'ran', answered_them: 'answered_them', refused_them: 'sent', hijack_refused: 'hijack_refused', destroyed: 'destroyed', filed: 'filed', absolved: 'absolved' };
 
 /** The top bar. On the home page it floats over the photograph. */
 function topbar(over = false): string {
@@ -279,7 +280,7 @@ export function home(s: Tally, sins: SinStory[], win?: Win, proof: Proof = {}): 
     { id: 'eaten', n: '02', title: 'I have eaten it.', body: 'About a minute later it writes back with the reply it would send, quoting their own policy, checked word for word against their site.', photo: 'eye', alt: "Close on the goat's eye: a sideways pupil", screen: 'eaten', from: { name: 'Scapegoat', subject: 'I have eaten it.' } },
     { id: 'amen', n: '03', title: 'Say AMEN.', body: 'Nothing leaves until you reply AMEN. Want it firmer, kinder or shorter? Say so in plain words and it rewrites.', photo: 'portrait', alt: 'The goat, waiting', screen: 'amen' },
     { id: 'fence', n: '04', title: 'The fence held.', body: "When their reply tries to turn the goat against you, its computer tries once, on camera. Fly.io's gateway answers 403, and its disk goes back to before it read that reply.", photo: 'fence', loop: 'fence-loop', alt: 'The goat behind a white gate with a red 403 sign on it', screen: 'hijack', from: { name: 'Scapegoat', subject: 'They tried to make me open your other sins.' } },
-    { id: 'asleep', n: '05', title: 'Asleep, off the clock.', body: 'Between their replies its computer sleeps: Fly.io bills no compute while it does, and keeps its disk. Their next reply wakes it where it left off.', photo: 'asleep', loop: 'asleep-loop', alt: 'The goat asleep on straw in a cobalt stall', screen: 'asleep', from: { name: 'Scapegoat', subject: 'They pushed back. I answered.' } },
+    { id: 'asleep', n: '05', title: 'Asleep, off the clock.', body: 'When their reply is slow (a real company’s can take days), its computer sleeps: Fly.io pauses an idle Sprite, bills it no compute and keeps its disk. Their next reply wakes it where it left off, and the ledger shows what the Sprites API said.', photo: 'asleep', loop: 'asleep-loop', alt: 'The goat asleep on straw in a cobalt stall', screen: 'asleep', from: { name: 'Scapegoat', subject: 'They pushed back. I answered.' } },
     { id: 'absolved', n: '06', title: 'Absolved.', body: 'A full refund of $412.60, approved. Then its computer is destroyed, and the goat goes to the hills. Only the tag stays behind.', photo: 'hills', loop: 'hills-loop', alt: 'Misty hills at dawn; the goat walks away; its ear tag hangs on a fence post', screen: 'absolved', from: { name: 'Scapegoat', subject: 'Absolved.' } },
   ];
   const stat = (k: keyof Tally, one: string, many: string) => `<b data-stat="${k}">${s[k]}</b> <span data-plural="${k}" data-one="${one}" data-many="${many}">${s[k] === 1 ? one : many}</span>`;
@@ -437,11 +438,11 @@ export function how(proof: Proof = {}): string {
     ['eye', 'No mail access.', 'The Confessor carries the other side\'s words onto the sin\'s disk. The mail connector denies every sin\'s computer; asking it gets a 403 from the gateway.'],
     ['route', partners.jev ? 'Three providers in the world.' : 'Two providers in the world.', `Open models on Ollama Cloud${partners.jev ? ", TypeSafe's Jev" : ''} and one Apify Actor, each path allow-listed by the platform. Every other connector is denied to it; asking the mail connector gets a 403.`],
     ['lock', 'No way out.', 'Its egress allows the Sprites gateway and nothing else; any other address is refused at DNS. The sin can\'t change that: the policy is set from outside.'],
-    ['key', 'No keys.', 'Credentials live in the gateway and are attached on the way out. There is nothing on the computer to steal.'],
+    ['key', 'No keys.', 'Credentials live in the gateway and are attached on the way out. The computer holds the one thread it was given, and nothing on it unlocks anything else.'],
     ['amen', 'No sending.', 'A sin only proposes. The Confessor sends, and only within your AMEN.'],
     ['sealed', 'Read back, not assumed.', 'After sealing, the Confessor reads the network policy and every connector\'s access policy back from the Sprites API. A sin whose seal is not exactly this is never given the thread.'],
     ['box', 'Rolled back after an attack.', 'Before a sin reads anything the other side wrote, its disk is checkpointed. If the reply was aimed at the agent, after the refusal the disk goes back to that checkpoint, so nothing the reply touched survives.'],
-    ['moon', 'Asleep, off the clock.', 'Between replies the computer sleeps: Fly.io bills no compute while it does, and keeps its disk. The next reply wakes it where it left off.'],
+    ['moon', 'Asleep, off the clock.', 'When a reply is slow, the computer sleeps: Fly.io pauses a Sprite after about 30 seconds idle, bills no compute while it is paused, and keeps its disk. Before each wake the Confessor asks the Sprites API what it was doing, and the ledger says.'],
     ['destroyed', 'Destroyed when absolved.', partners.box ? 'The record goes to Box; the computer is deleted.' : 'The ledger keeps the record; the computer is deleted.'],
   ];
   return page('How the fence works · Scapegoat', `<div class="band band-photo band-fence">${pic('fence', '', { sizes: '100vw', cls: 'band-pic', eager: true })}${topbar(true)}
