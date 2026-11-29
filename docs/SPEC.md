@@ -18,7 +18,7 @@ This spec describes what the code in this repository does. Anything planned but 
 | Anything else | the same thread | Treats it as an instruction for the draft, drafts again, replies **"I have rewritten it."** |
 | An email to the practice form on the first screen | `POST /practice` | Overbook Air (practice) emails them a refund denial to forward |
 
-Only the original sender of the forward (by address) can command a sin, and only on that sin's thread. Each message is acted on once (message-id ledger).
+Only the original sender of the forward and the people they CC'd on it (the household, at most five) can command a sin, by address, and only on that sin's thread. Each message is acted on once (message-id ledger).
 
 ## 2. What Scapegoat sends
 
@@ -71,7 +71,7 @@ Who writes: open models on Ollama Cloud (`WRITER_MODELS`, tried in order), told 
 | `GET /api/stats` | counters: eaten, absolved, open, hijacksRefused, wakes, realAbsolved | |
 | `GET /api/feed` | last 24 public events: type, time, sin id, practice flag, one-line detail | no content |
 | `GET /api/sin/:id` | a sin's ledger as JSON | same privacy rule as `/s/:id` |
-| `GET /health` | reads the inbox if it hasn't been read for 2 min; healthy if a read succeeded in the last 30 min (or the server is under 2 min old); reports today's sends | 503 otherwise |
+| `GET /health` | reads the inboxes if they haven't been read for 2 min; healthy if a sweep read all three in the last 30 min (or the server is under 2 min old) and the last sweep had no unreadable inbox (`problem` says which); reports today's sends | 503 otherwise |
 | `POST /hooks/agentmail` | AgentMail's webhook | payload ignored; triggers an inbox sweep |
 | `POST /bell` | sweep + follow-ups | at most once per 30 s; the 10-minute scheduler is **not yet live** |
 | `POST /practice` | send a practice sin to `email` | 3 per address per day |
@@ -96,7 +96,7 @@ A sparring company we run (`src/confessor/practice.ts`), labelled practice in ev
 | The judge's checks against a seeded local server | `npm test` (`test/judge.test.ts`) | `scripts/judge.ts` passes every claim against `SIN_MOCK=1` |
 | The eval harness | `npm test` (`test/evals.mock.test.ts`) | `evals/run.ts` scores all 40 rows and labels mock output as mock |
 | The live deploy | `npm run judge -- <live URL>` | the same claims against Fly.io (**not yet live**) |
-| Reply-reading accuracy | `node evals/run.ts` with keys | Jev against an open-model baseline (**to measure**) |
+| Reply-reading accuracy | `node evals/run.ts` with keys | The open-model vote that decides live, on 40 synthetic replies: 9 of 9 injections caught at 0.5, 0 of 31 false alarms, 40 of 40 routes (docs/ACCURACY.md, 29 Nov). Jev: to measure, once a TypeSafe key is set |
 
 ## 8. Out of scope
 

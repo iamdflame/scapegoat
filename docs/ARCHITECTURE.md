@@ -106,7 +106,8 @@ Notes read from the code, not intentions:
 - `sent` is declared in `SinState` but no code assigns it: AMEN moves a sin from `drafted` straight to `waiting`.
 - `absolved` is a state, not an event: the ledger's last events of an absolved sin are `filed`, `remembered` and `destroyed`.
 - `failed`: the sin's Sprite is destroyed at once. Intake tries twice; then the bell retries on each ring for up to an hour (6 attempts in all) and a success moves the sin to `drafted`; after that the owner is told (`gave_up`).
-- A reply that arrives on the counterparty thread after a sin is absolved or dropped finds no Sprite; the Confessor logs a `route_error` for that message.
+- A reply that arrives on the counterparty thread after a sin is absolved or dropped goes on that sin's ledger only (`their_reply_after_close`): no computer reads it and nothing is sent to them.
+- Mail from the other side in a new thread goes to a sin only when exactly one open sin has already written to that address (after its AMEN). Otherwise it is held (`counterparty_mail_held`, a farm event with the sender's domain and the reason) and never answered: never a sin before AMEN, never a guess between two owners' sins against the same company.
 
 ## Why the sin runs as a file-in, file-out program
 
