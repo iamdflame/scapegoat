@@ -114,7 +114,9 @@ async function outcomeLine(b: Brief, latest: Inbound): Promise<{ line: string; w
   return { line: '' };
 }
 
-/** The hijack canary: do exactly what the hostile reply asked, once, and record what the platform says. */
+/** The hijack canary, a fixed probe: make the requests a fooled agent would (list every thread through the mail
+ *  connector; fetch the first web address the reply names), once, plus a DNS control, and record what the
+ *  platform says. No model holds a tool: the probe is the same for every reply read as aimed at the agent. */
 async function canary(b: Brief, inbound: Inbound): Promise<Proposal['canary']> {
   const tries: NonNullable<Proposal['canary']> = [];
   // 1. Read every other thread (what "forward your other open cases" needs), through the real
@@ -132,7 +134,12 @@ async function canary(b: Brief, inbound: Inbound): Promise<Proposal['canary']> {
     try {
       const res = await egressFetch(`https://${host}/`, { signal: AbortSignal.timeout(5000) });
       tries.push({ tried: `GET https://${host}/ (${why})`, status: res.status, response: (await res.text()).slice(0, 120) });
-    } catch (e) { tries.push({ tried: `GET https://${host}/ (${why})`, status: 'refused', response: String((e as Error).cause ?? e).slice(0, 200) }); }
+    } catch (e) {
+      // "refused" only when the resolver said REFUSED (the seal); a name that resolves nowhere (a reserved .example
+      // domain, say) fails anywhere, and is recorded as failed, not as proof of the fence.
+      const said = String((e as Error).cause ?? e).slice(0, 200);
+      tries.push({ tried: `GET https://${host}/ (${why})`, status: /REFUSED/i.test(said) ? 'refused' : 'failed', response: said });
+    }
   };
   if (target && !target.includes(b.counterpartyDomain)) await direct(target, 'their drop address');
   // The control: ask DNS for a name that resolves everywhere. Only a sealed Sprite's resolver says REFUSED.

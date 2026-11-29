@@ -20,7 +20,7 @@ import * as views from './mailviews.ts';
 /** Rewrites per sin before the last draft stands (a loop guard). */
 const MAX_REWRITES = 6;
 import { practiceTurn, practicePolicyUrl, witnessTurn, takeVisitorReply } from './practice.ts';
-import { grants } from '../shared/policies.ts';
+import { grants, CONNECTOR_POLICIES } from '../shared/policies.ts';
 
 const SIN_BUNDLE = join(process.cwd(), 'dist', 'sin.mjs');
 // On a Sprite the sin runs the bundle (dist/sin.mjs). Against the local stand-in it runs the source, so a
@@ -63,13 +63,15 @@ export function sweepSoon(delays = [5_000, 15_000]) {
   for (const t of soon) t.unref?.();
 }
 
-/** One pass over the three inboxes. */
+/** One pass over the three inboxes. It counts as a sweep (last_inbox_sweep, which /health reads) only when all
+ *  three were read; otherwise /health reports the problem until a sweep succeeds. */
 async function sweep(): Promise<void> {
-  const conn = await mail.confessorMail();
+  let unread = 0;
+  const conn = await mail.confessorMail().catch(e => { kvSet('last_sweep_problem', `the mail connector: ${String(e).slice(0, 120)}`); throw e; });
   for (const inbox of [config.inbox, config.practiceInbox, config.witnessInbox]) {
     let msgs: mail.Message[];
     try { msgs = await mail.listMessages(conn, inbox, { limit: 50 }); }
-    catch (e) { logEvent(null, 'sweep_error', { inbox, error: String(e).slice(0, 200) }); continue; } // one missing inbox never stops the others
+    catch (e) { unread++; logEvent(null, 'sweep_error', { inbox, error: String(e).slice(0, 200) }); continue; } // one missing inbox never stops the others
     for (const m of msgs) {
       if (!m.labels.includes('received') || mail.addr(m.from) === config.inbox && inbox === config.inbox) continue;
       const key = `${inbox}:${m.message_id}`;
@@ -87,7 +89,8 @@ async function sweep(): Promise<void> {
       }
     }
   }
-  kvSet('last_inbox_sweep', now());
+  kvSet('last_sweep_problem', unread ? `${unread} of 3 inboxes could not be read` : '');
+  if (!unread) kvSet('last_inbox_sweep', now());
 }
 
 async function route(conn: Awaited<ReturnType<typeof mail.confessorMail>>, inbox: string, m: mail.Message) {
@@ -305,21 +308,33 @@ async function rollBack(sin: Sin, id: string, m: mail.Message): Promise<boolean>
 }
 
 /** What must be true of a sin's seal, as the platform reported it, before it is given anything. */
-function sealFlaw(seal: Record<string, unknown>): string | null {
+export function sealFlaw(seal: Record<string, unknown>): string | null {
   const egress = seal.egress, granted = seal.connectors;
   if (!Array.isArray(egress)) return `egress policy unreadable (${String(egress)})`;
   if (!egress.includes('api.sprites.dev allow')) return 'egress does not allow the gateway';
   const open = egress.filter(r => r !== 'api.sprites.dev allow' && !/ deny$/.test(String(r)));
   if (open.length) return `egress allows more than the gateway: ${open.join(', ')}`;
   if (!Array.isArray(granted)) return `connector policies unreadable (${String(granted)})`;
-  const extra = granted.filter(g => !['ollama', 'typesafe', 'apify'].some(p => String(g).startsWith(p)));
-  if (extra.length) return `connectors granted beyond the three: ${extra.join(', ')}`;
+  // Each granted connector ("provider: path, path" as readSeal writes it) must be one of the three a sin may use,
+  // and open no path beyond the ones our policy table names: a grant of every path fails the seal.
+  for (const g of granted.map(String)) {
+    const at = g.indexOf(': ');
+    const provider = at < 0 ? g : g.slice(0, at), paths = at < 0 ? '' : g.slice(at + 2);
+    const want = ['ollama', 'typesafe', 'apify'].includes(provider) ? CONNECTOR_POLICIES[provider]?.allowed_endpoints : undefined;
+    if (!want) return `connector granted beyond the three: ${g}`;
+    if (paths === 'every path' || !paths) return `${provider}: every path is open`;
+    const beyond = paths.split(',').map(p => p.trim()).filter(p => p && !want.includes(p));
+    if (beyond.length) return `${provider}: paths beyond ours: ${beyond.join(', ')}`;
+  }
   return null;
 }
 
 /** Wake the sin's computer to do one thing, and fold what it wrote into the ledger. */
 async function runSin(sin: Sin, what: 'draft' | 'wake' | 'answer') {
   const asleepMs = sin.slept_at ? Date.now() - Date.parse(sin.slept_at) : 0;
+  // What the platform says its computer was doing just before this wake: "warm" or "cold" is asleep (Fly bills no
+  // compute for either), "running" is awake. Read from the Sprites API, never assumed; best-effort.
+  const statusBefore = what === 'draft' ? undefined : await sprites.get(sin.sprite).then(i => i?.status, () => undefined);
   const entry = useBundle() ? `${WORK}/sin.mjs` : `${WORK}/sin.ts`;
   const r = await sprites.exec(sin.sprite, ['node', entry, what], { env: { SIN_INBOX: config.inbox, SPRITE_NAME_SELF: sin.sprite }, timeoutMs: 300_000 });
   const raw = (await sprites.readFile(sin.sprite, `${WORK}/events.jsonl`)) ?? '';
@@ -329,7 +344,7 @@ async function runSin(sin: Sin, what: 'draft' | 'wake' | 'answer') {
     try { const e = JSON.parse(line) as { type: string; ts: string }; const { type, ts, ...data } = e; logEvent(sin.id, `sin:${type}`, { ...data, at: ts }); } catch { /* skip */ }
   }
   kvSet(`ev:${sin.id}`, String(lines.length));
-  logEvent(sin.id, 'ran', { what, exit: r.code, ms: r.ms, asleepMs, stderr: r.code === 0 ? undefined : r.stderr.slice(0, 300) });
+  logEvent(sin.id, 'ran', { what, exit: r.code, ms: r.ms, asleepMs, ...(statusBefore ? { statusBefore } : {}), stderr: r.code === 0 ? undefined : r.stderr.slice(0, 300) });
   update(sin.id, { slept_at: now() });
   if (r.code !== 0 && r.code !== 1) throw new Error(`sin ${what} exited ${r.code}: ${r.stderr.slice(0, 200)}`);
 }
@@ -412,11 +427,19 @@ async function onCounterparty(conn: Awaited<ReturnType<typeof mail.confessorMail
   // Before the sin reads anything they wrote, a checkpoint of its disk: if the reply turns out to be aimed at
   // the agent, the disk goes back to this moment and nothing the reply touched is kept.
   let cp: { id: string } | null = null;
-  try {
-    cp = await sprites.checkpoint(sin.sprite, `before reading their reply ${m.message_id}`);
-    kvSet(`cpev:${sin.id}`, kvGet(`ev:${sin.id}`) ?? '0');
-    logEvent(sin.id, 'checkpointed', { id: cp.id, ms: (cp as { ms?: number }).ms, before: 'their reply' });
-  } catch (e) { logEvent(sin.id, 'checkpoint_failed', { error: String(e).slice(0, 160) }); }
+  for (let attempt = 1; attempt <= 3 && !cp; attempt++) {
+    try {
+      cp = await sprites.checkpoint(sin.sprite, `before reading their reply ${m.message_id}`);
+      kvSet(`cpev:${sin.id}`, kvGet(`ev:${sin.id}`) ?? '0');
+      logEvent(sin.id, 'checkpointed', { id: cp.id, ms: (cp as { ms?: number }).ms, before: 'their reply' });
+    } catch (e) {
+      logEvent(sin.id, 'checkpoint_failed', { attempt, error: String(e).slice(0, 160) });
+      if (attempt < 3) await new Promise(res => setTimeout(res, config.mock ? 10 : attempt * 1500));
+    }
+  }
+  // Three failed tries: the reply is still read (a goat that never reads would stall its owner), and the ledger
+  // says plainly that there is nothing to roll back to. The gateway's refusal does not depend on it.
+  if (!cp) logEvent(sin.id, 'read_without_checkpoint', { why: 'the Sprites API refused three checkpoints; a hijack in this reply could be refused but not rolled back' });
   // Carry their words (and only theirs) to the sin's own disk, then wake it.
   const prev = JSON.parse((await sprites.readFile(sin.sprite, `${WORK}/inbox.json`)) ?? '[]') as Inbound[];
   prev.push({ messageId: m.message_id, from: mail.addr(m.from), text: sanitize(m.extracted_text ?? m.text ?? ''), receivedAt: m.timestamp });
@@ -498,8 +521,11 @@ async function absolve(conn: Awaited<ReturnType<typeof mail.confessorMail>>, sin
 
 async function destroySin(sin: Sin, why: string) {
   const d = await sprites.destroy(sin.sprite);
-  update(sin.id, { destroyed: now() });
-  logEvent(sin.id, 'destroyed', { sprite: sin.sprite, ok: d.ok, status: d.status, ms: d.ms, why });
+  // A Sprite that is already gone (404) is destroyed too. Anything else is not: the ledger never says
+  // "destroyed" for a computer that still exists (it holds a slot), and the bell tries again.
+  const gone = d.ok || d.status === 404;
+  if (gone) update(sin.id, { destroyed: now() });
+  logEvent(sin.id, gone ? 'destroyed' : 'destroy_failed', { sprite: sin.sprite, ok: gone, status: d.status, ms: d.ms, why });
 }
 
 // ---------- slots: each open sin holds a Sprite, and the operator's plan caps how many exist ----------
@@ -528,6 +554,14 @@ export async function slotFree(): Promise<boolean> {
 export async function bell(): Promise<{ swept: boolean; followups: number; retried: number }> {
   await processInbox();
   await expirePractice(); // abandoned watches give their Sprites back
+  // A closed sin whose computer could not be deleted still holds a Sprite: try again, at most five times.
+  const undead = db.prepare("SELECT * FROM sins WHERE state IN ('absolved','dropped') AND destroyed IS NULL AND sprite IS NOT NULL").all() as unknown as Sin[];
+  for (const s of undead) {
+    const tries = Number(kvGet(`destroy_tries:${s.id}`) ?? 0);
+    if (tries >= 5) continue;
+    kvSet(`destroy_tries:${s.id}`, String(tries + 1));
+    await destroySin(s, 'retried by the bell: the first delete did not go through');
+  }
   const retried = await retryFailedBirths();
   let followups = 0;
   const stale = db.prepare("SELECT * FROM sins WHERE state = 'waiting' AND practice = 0 AND slept_at < ?").all(new Date(Date.now() - 4 * 86_400_000).toISOString()) as unknown as Sin[];

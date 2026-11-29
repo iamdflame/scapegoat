@@ -412,6 +412,9 @@ export const mockSpriteDir = (name: string) => join(root(), 'sprites', name);
 /** Tests only: the next n Sprite creations fail, as a Sprite that won't start would (not retried by the gateway client). */
 let failCreates = 0;
 export function mockFailNextCreates(n: number) { failCreates = n; }
+let failDestroys = 0;
+/** Tests: the next n deletes are refused, as Fly refused one live on 2026-11-28 (403). */
+export function mockFailNextDestroys(n: number) { failDestroys = n; }
 /** Tests: called right after the stand-in has listed an inbox's messages, so a test can land mail "during" a sweep. */
 let afterList: ((inbox: string) => void) | null = null;
 export function mockAfterList(f: ((inbox: string) => void) | null) { afterList = f; }
@@ -434,6 +437,7 @@ function spritesFake<T>(method: string, path: string, init: { body?: BodyInit; j
   const dir = mockSpriteDir(name);
   if (!s.sprites[name] || s.sprites[name]!.destroyed) return { status: 404, ok: false, body: {} as T, raw: 'not found' };
   if (!sub && method === 'DELETE') {
+    if (failDestroys > 0) { failDestroys--; return { status: 403, ok: false, body: {} as T, raw: 'stand-in: this delete was refused' }; }
     s.sprites[name]!.destroyed = new Date().toISOString(); save(s);
     const gone = join(root(), 'destroyed', `${name}-${Date.now()}`); mkdirSync(dirname(gone), { recursive: true });
     if (existsSync(dir)) renameSync(dir, gone);

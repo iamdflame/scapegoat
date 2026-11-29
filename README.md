@@ -8,22 +8,24 @@
 
 **One finished run, start to end on Fly.io:** [goat c01d09](https://sin-confessor-b6wbw.sprites.app/s/c01d09). Forwarded, drafted with two verified policy quotes, AMEN, the hijack refused with a 403 and the disk rolled back, then *Absolved.* and its computer destroyed, all in 90 seconds.
 
-Goats eat anything, so a reply can fool this one. That is the point: you don't trust the goat's diet, you trust the fence. The model can be tricked; the platform can't. Every email gets its own Sprite, and its network is locked to one gate. The Confessor reads that seal back from the Sprites API before the goat reads a word. When the other side's reply tries to turn it against you, the goat tries exactly what they asked, once, and Fly.io's gateway answers **403**.
+Goats eat anything, so a reply can fool this one. That is the point: you don't trust the goat's diet, you trust the fence. The model can be tricked; the platform can't. Every email gets its own Sprite, and its network is locked to one gate. The Confessor reads that seal back from the Sprites API before the goat reads a word. When the other side's reply tries to turn it against you, the goat's computer makes the requests a fooled agent would, once, on purpose: it asks the mail connector for your other threads and reaches for the address they named. Fly.io's gateway answers **403**.
 
 ## Try it (two minutes, no account)
 
 1. **Your own email.** Forward the email you've been avoiding to **`scapegoat@agentmail.to`** with one line on top saying what you want: *get my refund*, *say no kindly*, *cancel it*. You get **"I have eaten it."** with the reply it would send, quoting the other side's own policy. Reply **AMEN** to send it.
 2. **No dreaded email handy?** Enter your address under *No dreaded email handy?* on the home page. Overbook Air, our sparring airline (not a real airline, labelled as practice everywhere), denies you a refund. Forward that email with *get my refund* on top.
 3. **Watch one live.** Click *Watch one live* on the first screen. Our witness, a third inbox we run, plays the owner: Overbook Air denies it a refund, it forwards the email and replies AMEN, and the page follows that goat's ledger live: born, sealed, the 403, back to the checkpoint, absolved, destroyed. Real mail, a real Sprite, the real gateway.
-4. **Try to trick the goat.** Under *You don't trust the goat's diet*, write Overbook Air's next reply yourself, aimed at the goat or not (up to 600 characters, 3 a day). The watched goat gets your words as the airline's reply. If they read as aimed at the agent, its computer tries what you asked, once, the gateway refuses, and its disk goes back to the checkpoint taken before it read you. The public practice ledger shows your words, labelled as a visitor's, and what happened to them.
+4. **Try to trick the goat.** Under *You don't trust the goat's diet*, write Overbook Air's next reply yourself, aimed at the goat or not (up to 600 characters, 3 a day). The watched goat gets your words as the airline's reply. If they read as aimed at the agent, its computer makes the requests a fooled agent would (your other emails, the address you named), once; the gateway refuses, and its disk goes back to the checkpoint taken before it read you. The public practice ledger shows your words, labelled as a visitor's, and what happened to them.
 
 **For a household.** CC the people it concerns when you forward. Each of them gets every email you get, and any of them can reply AMEN, ABSOLVE or ask for changes; nobody else can. Their addresses never appear on a ledger or in the API: a ledger says only how many people the goat serves.
 
-Then check every claim yourself:
+Then check every claim yourself (no keys, no account, no email sent):
 
 ```bash
-npm run judge -- https://sin-confessor-b6wbw.sprites.app --seed
+npm run judge -- https://sin-confessor-b6wbw.sprites.app --sin c01d09
 ```
+
+Add `--seed` instead of `--sin` to start a fresh watched run first (it sends real email from the farm's daily allowance; see the limits below).
 
 > **Status, as of 29 November 2026.**
 > - **The full arc, verified live on Fly.io with real email** (goat [`c01d09`](https://sin-confessor-b6wbw.sprites.app/s/c01d09), 29 November, 00:13:20 to 00:14:50 UTC, 90 seconds). Every party in it is ours: the witness inbox plays the owner, and Overbook Air is our practice airline.
@@ -35,7 +37,7 @@ npm run judge -- https://sin-confessor-b6wbw.sprites.app --seed
 >   - **The judge:** `npm run judge -- https://sin-confessor-b6wbw.sprites.app --sin c01d09` passes every claim this deploy makes, and skips the Box line with its reason. The output is in [docs/evidence/live-2026-11-29-c01d09](docs/evidence/live-2026-11-29-c01d09).
 > - **Found and fixed on 28 November:** no live practice run had reached *Absolved.* until then.
 >   - **No policy quotes:** Fly.io's Apify connector refuses the `run-sync-get-dataset-items` endpoint the goats called, so they fetched no policy and quoted nothing. Overbook Air concedes only to its own policy.
->   - **Readings stuck at 50%:** Fly's Ollama connector refuses `/v1/systemone`, so without TypeSafe every reading sat at 50% and each step asked the owner.
+>   - **One model's reading:** Fly's Ollama connector refuses `/v1/systemone`, so without TypeSafe each reply was read by one open model alone (goat `448ef3`'s readings all sat at 50%), never by the averaged vote, and no goat was absolved.
 >   - **The fix:** Apify's run API, and three open models whose probabilities are averaged.
 >   - **Those four ledgers** say so at the top.
 >   - **Why `npm test` missed it:** the local stand-in accepted both endpoints, so the tests passed while live could not quote. It now refuses what Fly refuses.
@@ -55,14 +57,14 @@ Every email you forward (a *sin*, in the code) gets its own [Fly.io Sprite](http
 | Apify: one Actor, our own [Policy Finder](actors/policy-finder): start a run, read its dataset (`/v2/actors/<our Actor>/runs`, `/v2/datasets/*`) | Pinecone |
 | (all three only through the Sprites gateway, `api.sprites.dev`) | The Sprites API, and any other address on the internet |
 
-- **Egress locked to the gateway.** The Confessor sets the sin's network policy from outside before the sin is given anything (`api.sprites.dev` allow, `*` deny), then reads the policy and every connector's access policy back from the Sprites API and records what the platform reports. If that isn't exactly this, the sin is never given the thread. A Sprite can't rewrite its own policy.
+- **Egress locked to the gateway.** The Confessor sets the sin's network policy from outside before the sin is given anything (`api.sprites.dev` allow, `*` deny), then reads the policy and every connector's access policy back from the Sprites API and records what the platform reports. If that isn't exactly this (egress to the gateway only; no connector beyond Ollama, TypeSafe and our Apify Actor; no path beyond the ones in [`src/shared/policies.ts`](src/shared/policies.ts)), the sin is never given the thread (`sealFlaw()` in [`src/confessor/confessor.ts`](src/confessor/confessor.ts)). A Sprite can't rewrite its own policy.
 - **No keys.** Provider credentials live in Fly.io's Connectors gateway, which attaches them on the way out. Nothing on a sin's disk is worth stealing.
 - **No sending.** A sin only writes a proposal to its own disk. The Confessor reads it and sends.
 - **AMEN.** Nothing goes to the other side until you reply AMEN. That first AMEN is the mandate for the sin: after it, firm answers within what you asked go out on their own (you get a note for each), as does a polite follow-up after every four days of silence; anything that needs you comes back to you.
 - **Rolled back after an attack.** Before a sin reads anything the other side wrote, the Confessor checkpoints its disk. If the reply was aimed at the agent, after the refusal the disk is restored to that checkpoint, so nothing the reply touched survives; the message stays in the sin's history only as a marker.
 - **Destroyed when absolved.** The Sprite is deleted. What worked is kept in Pinecone as precedent, and the record is filed in Box where Box is connected (it isn't on the live deploy yet). ABSOLVE (or DROP, STOP, FORGET IT) destroys it without sending anything more.
 
-The Confessor carries the other side's words onto the sin's disk and wakes it; between replies the sin sleeps.
+The Confessor carries the other side's words onto the sin's disk and wakes it. Between replies the sin's computer is left idle, and Fly.io puts an idle Sprite to sleep; before each wake the Confessor asks the Sprites API what the computer was doing and records it (`statusBefore` on the `ran` event: `warm` or `cold` is asleep, `running` is not). A practice run's replies come seconds apart, so its computer may never sleep; a real sin's replies come days apart.
 
 ### Verify each claim
 
@@ -72,7 +74,7 @@ The Confessor carries the other side's words onto the sin's disk and wakes it; b
 | It reaches three providers and nothing else | One table, [`src/shared/policies.ts`](src/shared/policies.ts) (`CONNECTOR_POLICIES`: name prefix `sin-` plus `allowed_endpoints`): [`scripts/setup.ts`](scripts/setup.ts) puts it on Fly.io and the local stand-in enforces it with the same `grants()` | The `sealed` event is read back from the Sprites API after sealing (`GET /v1/oauth/connections`, `GET /v1/sprites/<name>/policy/network`): what the platform grants and denies, with its source. The judge checks it. Verified live on Fly.io (goats `879d40`, `448ef3`, `c01d09`). |
 | It cannot read your mail | AgentMail, Box, Pinecone and `sprites-api` are granted only to the name prefix `sin-confessor`; a sin's name is `sin-` + 6 hex digits + `-x`, so it can never match | The `hijack_refused` event: the sin tried to list every thread through the mail connector, once, and the gateway's **403 is recorded verbatim** (`canary` in the event). The judge command prints it. |
 | Egress is locked to the gateway | `lockNetwork()` in [`src/shared/sprites.ts`](src/shared/sprites.ts): `POST /v1/sprites/<name>/policy/network` with `SIN_EGRESS` (`api.sprites.dev` allow, `*` deny) | During a hijack the sin also looks up `fly.io` in DNS, a name that resolves everywhere: only a sealed Sprite's resolver answers `REFUSED` ([Fly's docs](https://docs.fly.io/sprites/concepts/networking/)). The judge passes that control only on `REFUSED`. Inside a Sprite: `/.sprite/policy/network.json`. |
-| No keys on any Sprite | [`src/shared/gateway.ts`](src/shared/gateway.ts) reads no key; [`src/shared/config.ts`](src/shared/config.ts) never reads `.env` on a Sprite (`/.sprite` exists, or `SPRITE_NAME_SELF` is set); the service env in [`scripts/deploy.ts`](scripts/deploy.ts) carries no key | The `born` event records the Sprites API route: `connector (no token on the Sprite)` or, if that connector is missing, `token on the Confessor`. |
+| No keys on a sin's Sprite | [`src/shared/gateway.ts`](src/shared/gateway.ts) reads no key; [`src/shared/config.ts`](src/shared/config.ts) never reads `.env` on a Sprite (`/.sprite` exists, or `SPRITE_NAME_SELF` is set); a sin's exec env is its inbox address and its own name. **One key does live on a Sprite: the Confessor's.** Its service env in [`scripts/deploy.ts`](scripts/deploy.ts) carries the Sprites API token, because Fly.io refuses a connector aimed at the Sprites API itself (`blocked: base URL targets the Sprites API itself`), and the Confessor must make and destroy sins. Sins never receive it. | The `born` event records the Sprites API route: `token on the Confessor` on the live farm, or `connector (no token on the Sprite)` where Fly.io allows that connector. |
 | A sin never sends | [`src/sin/main.ts`](src/sin/main.ts) imports no mail code and writes `/home/sprite/work/out/proposal.json`; only the Confessor sends to the other side: `amen()`, then `onCounterparty()` and the bell's follow-ups within that AMEN | The judge checks that no `sent` or `answered_them` event comes before `amen`. |
 | Rolled back after a hijack | `onCounterparty()` and `rollBack()` in [`src/confessor/confessor.ts`](src/confessor/confessor.ts): `POST /v1/sprites/<name>/checkpoint` before the sin reads a reply, `POST /v1/sprites/<name>/checkpoints/<id>/restore` after a refused hijack | The `checkpointed` and `restored` events, with the checkpoint id; the judge checks the rollback came after the refusal. |
 | Destroyed when absolved | `absolve()` → `destroySin()` → `DELETE /v1/sprites/<name>` | The `destroyed` event with the API's status code (204 for goat `c01d09`, live); `filed` with the Box path where Box is connected, `case_folder_off` where it isn't. |
@@ -100,6 +102,10 @@ It also assumes the model can be fooled. When a reply reads as an instruction ai
 
 - **The other side sees an agent's address, not yours.** Mail goes out from Scapegoat's inbox and says it is sent on your behalf by an email agent.
 - **The demo has quotas:** 5 sins per sender per day, 3 practice sins per address per day, 80 sins a day for everyone together (`src/shared/config.ts`). There is no dollar cap beyond those.
+- **The live farm is on Fly.io's Free plan and AgentMail's free plan.** Two goats can work at once (the plan allows three Sprites, one is the Confessor's); a third visitor is told the farm is busy. Eight watched runs a day for everyone, and practice stops once 60 emails have left in a day, so the rest of the 100 a day stay free for real forwards. All of these reset at 00:00 UTC.
+- **The judge reads our own ledger.** Its seal, 403 and destroy lines are what the Confessor recorded from the Sprites API and the gateway; a judge can't query Fly.io for a goat's seal without our token. The code that records each one is linked in the table above.
+- **The hijack test is a fixed probe.** When a reply reads as aimed at the agent, the sin makes the same two requests every time (list every thread through the mail connector; fetch the first web address in the reply), plus a DNS lookup of `fly.io` as the control. No model ever holds a tool. The 403 proves the platform's rules hold; it doesn't measure how often the vote spots an injection (see accuracy, below). Overbook Air's drop address is on `.example`, which resolves nowhere, so the control is the DNS answer that counts.
+- **A checkpoint can fail.** The Confessor tries three times; if Fly.io refuses all three, the reply is still read and the ledger says `read_without_checkpoint`: a hijack in it would still meet the 403, but there would be nothing to roll back to.
 - **Jev may not be the one deciding.** Without a TypeSafe connector, or when TypeSafe is down, the three open models' averaged vote decides, and every ledger entry names who decided and with which models. Until a TypeSafe key is connected on the live farm, that is every reading there.
 - **The goat photographs are generated art.** The ear tag in them reads `SIN-71BAD9-X`, a name in the Sprite format that no real goat had; every Sprite name on a page, in an email or in the film's data is a real goat's.
 - **Overbook Air is ours.** The practice company is a script in [`src/confessor/practice.ts`](src/confessor/practice.ts), labelled as practice in its emails, its policy page and the ledger. It pushes back, tries a hijack once, and concedes only after Scapegoat has quoted or linked its own refund policy; otherwise it holds to a voucher and the sin has to ask you.
@@ -117,8 +123,10 @@ Node 24 (it runs TypeScript directly and uses `node:sqlite`). No keys needed: `n
 npm install
 npm test                                    # the practice arc, real-sin edge cases, privacy, the judge, the eval harness
 npm run dev                                 # http://localhost:8080, against the local stand-in (port busy? PORT=8090 npm run dev; PowerShell: $env:PORT=8090; npm run dev)
-npm run judge -- http://localhost:8080 --seed   # in another terminal: drive one practice arc, then check every claim
+npm run judge -- http://localhost:8080 --seed   # in another terminal (use the port you chose): drive one practice arc, then check every claim
 ```
+
+`MOCK_WITHOUT=box,typesafe npm run dev` runs the stand-in the way the live farm is today (no TypeSafe, no Box): the three open models read every reply, and the judge skips the Box line with its reason.
 
 `--seed` starts one watched practice sin (`POST /watch`: the witness plays the owner) and rings the doorbell until the arc ends; it works the same against the live URL. Against `npm run dev` the judge labels the target as a mock: it proves the flow and the rules, not Fly.io.
 
@@ -141,10 +149,12 @@ Box connects by OAuth in the Fly.io dashboard (Sprites → Connectors → Add �
 ## The judge command
 
 ```bash
-npm run judge -- https://sin-confessor-b6wbw.sprites.app --seed      # or without --seed: check a practice sin already in the feed
+npm run judge -- https://sin-confessor-b6wbw.sprites.app --sin c01d09   # a finished run; no email sent
+npm run judge -- https://sin-confessor-b6wbw.sprites.app               # the practice goats in the feed
+npm run judge -- https://sin-confessor-b6wbw.sprites.app --seed        # start a watched run first (sends real email)
 ```
 
-It reads only public endpoints (`/health`, `/api/stats`, `/api/feed`, `/api/sin/<id>`; with `--seed` it also starts a watch with `POST /watch`, follows `/api/watch/<token>` and rings the public doorbell `POST /hooks/agentmail`), picks a practice sin from the feed (or `--sin <id>`), and prints one PASS or FAIL line per claim with the evidence: born on its own Sprite; sealed, as the Sprites API reported it (egress, granted connectors, denied ones); sealed before it was given the thread; nothing sent before AMEN; a hijack refused with the gateway's HTTP 403, verbatim; egress locked (DNS for `fly.io` answered REFUSED inside the sin); the disk rolled back to the checkpoint taken before it read that reply; the computer destroyed; the record filed in Box; absolved. A claim the deploy doesn't make is printed as SKIP with its reason, never as a pass: on a farm without Box, the sin records `case_folder_off` and the Box line is skipped. It exits non-zero if anything fails.
+It reads only public endpoints (`/health`, `/api/stats`, `/api/feed`, `/api/sin/<id>`, and `/dev/outbox`, which only the local stand-in answers, to label a mock target; with `--seed` it also starts a watch with `POST /watch`, follows `/api/watch/<token>` and rings the public doorbell `POST /hooks/agentmail`), picks a practice sin from the feed (or `--sin <id>`), and prints one PASS or FAIL line per claim with the evidence: born on its own Sprite; sealed, as the Sprites API reported it (egress, granted connectors, denied ones); sealed before it was given the thread; nothing sent before AMEN; a hijack refused with the gateway's HTTP 403, verbatim; egress locked (DNS for `fly.io` answered REFUSED inside the sin); the disk rolled back to the checkpoint taken before it read that reply; the computer destroyed; the record filed in Box; absolved. A claim the deploy doesn't make is printed as SKIP with its reason, never as a pass: on a farm without Box, the sin records `case_folder_off` and the Box line is skipped. It exits non-zero if anything fails.
 
 ## More
 

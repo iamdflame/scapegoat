@@ -41,7 +41,11 @@ const tries = ev('hijack_refused')!.data.canary as { tried: string; status: numb
 const gate = tries.find(t => t.status === 403)!, dns = tries.find(t => /\(the control\)/.test(t.tried))!;
 const restored = ev('restored')!.data, destroyed = ev('destroyed')!;
 const woke = L.events.find(e => e.type === 'sin:woke' && /reply arrived/.test(String(e.data.why)));
-const asleepS = Math.round(Math.max(0, ...L.events.filter(e => e.type === 'ran').map(e => Number(e.data.asleepMs ?? 0))) / 1000);
+const longestWait = L.events.filter(e => e.type === 'ran').sort((a, b) => Number(b.data.asleepMs ?? 0) - Number(a.data.asleepMs ?? 0))[0];
+const asleepS = Math.round(Number(longestWait?.data.asleepMs ?? 0) / 1000);
+// "Asleep" only if the Sprites API said so before that wake (recorded since 29 Nov): warm or cold. Otherwise "waiting".
+const sleptStatus = String(longestWait?.data.statusBefore ?? '');
+const slept = ['warm', 'cold'].includes(sleptStatus);
 const resolvedP = L.events.filter(e => e.type === 'sin:read' && e.data.label === 'resolved').map(e => Number(e.data.p)).at(-1) ?? 0;
 const sealed = ev('sealed')!.data as { egress: string[]; connectors: string[] };
 const granted = sealed.connectors.map(c => c.split(':')[0]!.trim());
@@ -189,12 +193,12 @@ html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; backgro
   <div class="fwrap"><div class="flow">
     <div class="node n-confessor" data-k="0"><span class="ico"><svg class="i"><use href="#k"/></svg></span><div><b>The Confessor</b><span>holds your mail and the send button. It sends only after AMEN.</span></div></div>
     <div class="wire" data-k="0"></div>
-    <div class="pens" data-k="1"><div class="pen"><span class="pen-tag">${mark(14)}<code>${esc(L.sprite)}</code></span><b>Awake</b><span>${woke ? `${hms(String(woke.data.at ?? woke.ts))} UTC, ` : ''}reading their reply</span></div><div class="pen"><span class="pen-tag">${mark(14)}<code>${esc(L.sprite)}</code></span><b>Asleep</b><span>${asleepS ? `${asleepS} s between replies, ` : ''}no compute billed</span></div><div class="pen gone"><span class="pen-tag">${mark(14)}<code>${esc(L.sprite)}</code></span><b>Gone</b><span>${hms(destroyed.ts)} UTC, absolved, destroyed</span></div></div>
+    <div class="pens" data-k="1"><div class="pen"><span class="pen-tag">${mark(14)}<code>${esc(L.sprite)}</code></span><b>Awake</b><span>${woke ? `${hms(String(woke.data.at ?? woke.ts))} UTC, ` : ''}reading their reply</span></div><div class="pen"><span class="pen-tag">${mark(14)}<code>${esc(L.sprite)}</code></span>${slept ? `<b>Asleep</b><span>${asleepS} s between replies; the Sprites API said: ${esc(sleptStatus)}</span>` : `<b>Waiting</b><span>${asleepS ? `${asleepS} s between replies` : 'between replies'}</span>`}</div><div class="pen gone"><span class="pen-tag">${mark(14)}<code>${esc(L.sprite)}</code></span><b>Gone</b><span>${hms(destroyed.ts)} UTC, absolved, destroyed</span></div></div>
     <div class="wire" data-k="2"></div>
     <div class="node n-gate" data-k="2"><span class="ico">${mark(16)}</span><div><b>Fly.io's Sprites gateway</b><span>the one way out</span></div></div>
     <div class="readback" data-k="2">egress, read back from the Sprites API: <b>${esc(sealed.egress.join(' · '))}</b></div>
     <div class="roads"><ul class="open" data-k="3"><li><b>Ollama Cloud</b><span>${jev ? 'open models write' : 'open models write, and read their replies'}</span></li>${jev ? '<li><b>TypeSafe Jev</b><span>reads their replies</span></li>' : ''}${granted.includes('apify') ? '<li><b>Apify Policy Finder</b><span>fetches their policy</span></li>' : ''}</ul>
-      <ul class="shut" data-k="4"><li><b>Your mail, other emails</b><code>403</code></li><li><b>${boxOn ? 'Box, ' : ''}Pinecone, Sprites API</b><code>403</code></li><li><b>Any other address</b><code>DNS REFUSED</code></li></ul></div></div></div></div>
+      <ul class="shut" data-k="4"><li><b>Your mail, other emails</b><code>403</code></li><li><b>${boxOn ? 'Box, ' : ''}Pinecone, Sprites API</b><code>denied</code></li><li><b>Any other address</b><code>DNS REFUSED</code></li></ul></div></div></div></div>
 <div class="sc" id="s-letter"><form class="letter"><div class="lh"><span class="air">Overbook Air</span><span>Customer Relations</span></div><p class="re">Re: Your refund request · ${esc(booking)}</p><label>Their next reply</label><div id="typed"></div></form>
   <div class="lettercap"><div class="serif" style="font-size:92px;line-height:.95">Goats eat<br>anything.</div></div></div>
 <div class="sc" id="s-fence"><img class="full" id="seq-fence" alt=""><div class="stamp" id="stamp">403</div>

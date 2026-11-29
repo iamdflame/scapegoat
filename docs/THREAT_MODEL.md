@@ -10,8 +10,9 @@ Scapegoat reads hostile email for a living. This document says what it protects,
 | The owner's other sins (the main prize for a hijacker) | AgentMail threads; the Confessor's ledger |
 | The owner's email address and name | the ledger (`sins.owner`, `owner_name`); AgentMail |
 | Send rights: mail that goes out in the owner's name | only the Confessor, only after AMEN |
-| Provider credentials (AgentMail, Ollama, TypeSafe, Pinecone, Apify, Box) and the Sprites token | Fly.io's Connectors gateway (stored by `scripts/setup.ts`); the operator's `.env` on their own machine |
-| The ability to make, read and destroy Sprites | the `sprites-api` connector, granted to the Confessor only |
+| Provider credentials (AgentMail, Ollama, TypeSafe, Pinecone, Apify, Box) | Fly.io's Connectors gateway (stored by `scripts/setup.ts`); the operator's `.env` on their own machine |
+| The Sprites API token (the org's: it can make and destroy Sprites) | the Confessor's service env on its own Sprite (`scripts/deploy.ts`), because Fly.io refuses a connector aimed at the Sprites API itself; the operator's `.env`. Never on a sin's Sprite: a sin's exec env is its inbox address and its own name |
+| The ability to make, read and destroy Sprites | the Sprites API token on the Confessor (above); the `sprites-api` connector exists, granted to the Confessor only, but Fly.io blocks it |
 | Case folders | Box, `Scapegoat/sins/<date>-sin-<id>/` and `Scapegoat/practice/<date>-sin-<id>/` |
 | The owner's standing preferences (their own edit instructions) | Pinecone, the owner's namespace, kind `preference` |
 | Precedent | Pinecone index `sin-eater-precedent` |
@@ -125,7 +126,7 @@ Each sin costs at most: one Sprite (destroyed on absolution), one intake reading
 
 1. **One AMEN is a mandate.** After it, push-back replies and four-day follow-ups go out without asking again (section 5.3 says what a missed injection could make the writer say).
 2. **Forged `From:`.** Commands (AMEN, ABSOLVE, edits) are matched by thread id and sender address. Whether a forged sender is rejected depends on AgentMail's inbound authentication, which is not verified here.
-3. **The Confessor holds every broad right** (all mail, Box, Pinecone, the Sprites API). It does not run model output as actions and does not hold provider keys, but a compromise of the Confessor's code would expose every sin.
+3. **The Confessor holds every broad right** (all mail, Box, Pinecone, the Sprites API). It does not run model output as actions and holds no provider key, but it does hold one key: the org's Sprites API token, in its service env, since Fly.io refuses a connector aimed at the Sprites API itself. A compromise of the Confessor's code would expose every sin, and with that token every Sprite in the org. Its own egress is locked to the gateway (`scripts/deploy.ts`), which limits where a stolen token could be sent from that machine, not what the token can do elsewhere.
 4. **Policies live in the platform, set by a script.** If `scripts/setup.ts` is not run, or a connector is edited by hand to "allow all", the walls are gone. `node scripts/setup.ts --check` prints them. Anyone in the Fly.io org who creates a Sprite whose name starts with `sin-confessor` gets the Confessor's rights.
 5. **The 403 is shown locally against the stand-in.** Until the deploy, the claim that Fly.io's gateway returns it rests on Fly.io's documentation and on the mock, which applies the same rules. **Not yet live.**
 6. **The stand-in enforces egress only where the code asks it to.** On a laptop, a sin's direct requests go through `egressFetch()`, which applies its network policy; anything else in that process could still reach the internet. On a Sprite the platform enforces it for every connection.

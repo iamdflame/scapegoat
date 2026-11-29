@@ -134,15 +134,18 @@ export function latestWin(): Win | undefined {
 
 /** One goat's life, read from its own ledger, for the fence diagram: when a reply woke it, its longest sleep
  *  between replies, and when its computer was destroyed. */
-export type Life = { id: string; sprite: string; awake?: string; asleepMs?: number; gone?: string };
+export type Life = { id: string; sprite: string; awake?: string; asleepMs?: number; asleepStatus?: string; gone?: string };
 export function lifeOf(id: string): Life | undefined {
   const sin = db.prepare('SELECT id, sprite FROM sins WHERE id = ?').get(id) as { id: string; sprite: string | null } | undefined;
   if (!sin?.sprite) return undefined;
   const evs = events(id);
   const woke = evs.find(e => e.type === 'sin:woke' && /reply arrived/.test(String(e.data.why ?? '')));
-  const sleeps = evs.filter(e => e.type === 'ran' && typeof e.data.asleepMs === 'number').map(e => Number(e.data.asleepMs));
+  // The longest wait between replies, and what the Sprites API said the computer was doing just before that wake
+  // (recorded since 29 November; earlier goats have no reading, and their pens say "waiting", not "asleep").
+  const longest = evs.filter(e => e.type === 'ran' && typeof e.data.asleepMs === 'number').sort((a, b) => Number(b.data.asleepMs) - Number(a.data.asleepMs))[0];
   const destroyed = evs.find(e => e.type === 'destroyed' && e.data.ok === true);
-  return { id: sin.id, sprite: sin.sprite, awake: woke ? String(woke.data.at ?? woke.ts) : undefined, asleepMs: sleeps.length ? Math.max(...sleeps) : undefined, gone: destroyed?.ts };
+  return { id: sin.id, sprite: sin.sprite, awake: woke ? String(woke.data.at ?? woke.ts) : undefined, asleepMs: longest ? Number(longest.data.asleepMs) : undefined,
+    asleepStatus: longest?.data.statusBefore ? String(longest.data.statusBefore) : undefined, gone: destroyed?.ts };
 }
 
 /** The newest refused hijack on a practice sin (practice ledgers are public; a real sin's attempts name its

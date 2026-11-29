@@ -118,8 +118,26 @@ app.post('/watch', async c => {
   }
   if (!r.ok) return refuse(r.reason === MAIL_KEPT && lastFinished() ? `${MAIL_KEPT} Or follow one that finished: ${lastFinished()}` : r.reason ?? 'Not now.', 429);
   void processInbox(); // the witness's mail is already waiting
+  driveWatches();
   return wantsHtml ? c.redirect(`/watch/${r.token}`, 303) : c.json(r, 200);
 });
+
+/** A watched run is our own scripted arc (the witness and Overbook Air answer within seconds), so the farm drives it
+ *  the way the judge script's doorbell does: a sweep every 3 s while a recent practice goat is open, tab open or
+ *  not. Measured live on 2026-11-29: about 4 minutes from forward to Absolved. on webhooks alone, 90 s with a
+ *  sweep every second. One loop for the farm; it ends when no practice goat is open, or after ten minutes. */
+let driving: ReturnType<typeof setInterval> | null = null;
+function driveWatches() {
+  if (driving || config.mock) return;
+  const t0 = Date.now();
+  const openPractice = () => (db.prepare("SELECT COUNT(*) AS n FROM sins WHERE practice = 1 AND state IN ('born','drafted','waiting','asked_owner') AND destroyed IS NULL AND created > ?")
+    .get(new Date(Date.now() - 15 * 60_000).toISOString()) as { n: number }).n;
+  driving = setInterval(() => {
+    // the first 90 s cover the moments before the witness's forward has become a goat
+    if (Date.now() - t0 > 10 * 60_000 || (Date.now() - t0 > 90_000 && !openPractice())) { clearInterval(driving!); driving = null; return; }
+    void processInbox().catch(e => logEvent(null, 'sweep_error', { error: String(e).slice(0, 200) }));
+  }, 3000);
+}
 /** The newest practice sin that reached the end, as a public ledger link (shown when a live watch can't start). */
 function lastFinished(): string {
   const s = db.prepare("SELECT id FROM sins WHERE practice = 1 AND state = 'absolved' ORDER BY created DESC LIMIT 1").get() as { id: string } | undefined;
@@ -157,8 +175,11 @@ app.get('/health', async c => {
   if (age() > 2) await Promise.race([processInbox().catch(() => undefined), new Promise(r => setTimeout(r, 8000))]);
   const ageMin = age();
   const s = stats();
-  const healthy = ageMin < 30 || Date.now() - started < 120_000;
-  return c.json({ healthy, lastInboxSweepMinutesAgo: Number.isFinite(ageMin) ? Math.round(ageMin) : null, sendsToday: sendsToday(), stats: s, uptimeS: Math.round((Date.now() - started) / 1000) }, healthy ? 200 : 503);
+  // Unhealthy when the last sweep could not read every inbox (README: "reports unhealthy if that read fails"), or
+  // when no full sweep has happened for thirty minutes (a fresh start gets two minutes' grace).
+  const problem = kvGet('last_sweep_problem') || '';
+  const healthy = !problem && (ageMin < 30 || Date.now() - started < 120_000);
+  return c.json({ healthy, lastInboxSweepMinutesAgo: Number.isFinite(ageMin) ? Math.round(ageMin) : null, ...(problem ? { problem } : {}), sendsToday: sendsToday(), stats: s, uptimeS: Math.round((Date.now() - started) / 1000) }, healthy ? 200 : 503);
 });
 
 // Static assets (brand, fonts, images, video). Byte ranges are served, because Safari plays a <video>
