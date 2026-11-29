@@ -36,6 +36,10 @@ test('a full farm: the next watch is told "busy", a forward is told "the farm is
 });
 
 test('a practice sin older than fifteen minutes gives its Sprite back, and the next watch starts', { timeout: 240_000 }, async () => {
+  // A goat still working. The first test's goat may already have finished its arc: since 29 November a doorbell
+  // that rings during a sweep runs one more sweep instead of being swallowed, so fewer calls finish an arc.
+  if (openSins() === 0) { assert.equal((await watch()).status, 200); await settle(3); }
+  assert.equal(openSins(), 1, 'one goat working');
   db.prepare("UPDATE sins SET created = ? WHERE practice = 1").run(new Date(Date.now() - 16 * 60_000).toISOString());
   assert.equal((await watch()).status, 200);
   const expired = db.prepare("SELECT state, outcome, destroyed FROM sins WHERE outcome = 'timed out (practice)'").all() as { destroyed: string | null }[];

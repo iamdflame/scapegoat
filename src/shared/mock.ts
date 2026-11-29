@@ -126,7 +126,9 @@ function agentmail<T>(method: string, path: string, json: Record<string, any>): 
     const all = Object.values(s.inboxes[inbox]!.threads).flatMap(t => t.messages).filter(x => x.inbox_id === inbox);
     // Like the real API: a list carries previews, never bodies (found live on 2026-11-28).
     const previews = all.map(({ text, html, extracted_text, ...rest }) => ({ ...rest, preview: String(text ?? extracted_text ?? '').slice(0, 120) }));
-    return ok({ messages: previews.sort((a, b) => a.timestamp.localeCompare(b.timestamp)) } as T);
+    const res = ok({ messages: previews.sort((a, b) => a.timestamp.localeCompare(b.timestamp)) } as T);
+    afterList?.(inbox); // tests: mail that lands after this inbox was read, as it does live during a sweep
+    return res;
   }
   return { status: 404, ok: false, body: {} as T, raw: '{}' };
 }
@@ -410,6 +412,9 @@ export const mockSpriteDir = (name: string) => join(root(), 'sprites', name);
 /** Tests only: the next n Sprite creations fail, as a Sprite that won't start would (not retried by the gateway client). */
 let failCreates = 0;
 export function mockFailNextCreates(n: number) { failCreates = n; }
+/** Tests: called right after the stand-in has listed an inbox's messages, so a test can land mail "during" a sweep. */
+let afterList: ((inbox: string) => void) | null = null;
+export function mockAfterList(f: ((inbox: string) => void) | null) { afterList = f; }
 
 function spritesFake<T>(method: string, path: string, init: { body?: BodyInit; json?: unknown }): GatewayResponse<T> {
   const s = load();

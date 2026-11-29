@@ -34,37 +34,60 @@ const ledgerUrl = (s: Sin) => `${config.publicUrl}/s/${s.id}?k=${s.public_token}
 // ---------- the inbox loop ----------
 
 let running: Promise<void> | null = null;
-/** Read every new message in Scapegoat's inboxes and route it. Safe to call often; serialized. */
+let again = false;
+/** Read every new message in Scapegoat's inboxes and route it. Safe to call often; serialized.
+ *  A call that arrives during a sweep is never lost: the sweep runs once more when it ends. (Seen live on
+ *  2026-11-29: a sweep lasts 10 to 60 s while a goat works, AgentMail's doorbell for the next message rang
+ *  during it and was folded into it after its inbox had been read, and that message waited minutes for the
+ *  next bell.) */
 export function processInbox(): Promise<void> {
-  if (running) return running;
+  if (running) { again = true; return running; }
   running = (async () => {
     try {
-      const conn = await mail.confessorMail();
-      for (const inbox of [config.inbox, config.practiceInbox, config.witnessInbox]) {
-        let msgs: mail.Message[];
-        try { msgs = await mail.listMessages(conn, inbox, { limit: 50 }); }
-        catch (e) { logEvent(null, 'sweep_error', { inbox, error: String(e).slice(0, 200) }); continue; } // one missing inbox never stops the others
-        for (const m of msgs) {
-          if (!m.labels.includes('received') || mail.addr(m.from) === config.inbox && inbox === config.inbox) continue;
-          const key = `${inbox}:${m.message_id}`;
-          if (!firstSight(key)) continue;
-          // AgentMail's list returns previews, not bodies (found live): read the whole message before routing it.
-          try { await route(conn, inbox, await mail.getMessage(conn, inbox, m.message_id)); }
-          catch (e) {
-            // Never drop a message silently: un-see it so the next sweep (webhook or bell) tries again;
-            // after three failures, tell the sender we couldn't handle it and stop.
-            const tries = Number(kvGet(`tries:${key}`) ?? 0) + 1;
-            kvSet(`tries:${key}`, String(tries));
-            logEvent(null, 'route_error', { message: m.message_id, attempt: tries, error: String(e).slice(0, 300) });
-            if (tries < 3) unsee(key);
-            else if (inbox === config.inbox) { try { await mail.reply(conn, inbox, m.message_id, views.couldNotHandle()); } catch { /* the error is in the ledger */ } }
-          }
-        }
-      }
-      kvSet('last_inbox_sweep', now());
+      do { again = false; await sweep(); } while (again);
     } finally { running = null; }
   })();
   return running;
+}
+
+/** After mail leaves, it may land in one of our own inboxes (the witness, Overbook Air, or Scapegoat's) within
+ *  seconds, whether or not AgentMail's doorbell gets through: sweep again shortly, twice. The live server
+ *  registers this on every send (server.ts); one schedule at a time. */
+let soon: ReturnType<typeof setTimeout>[] = [];
+export function sweepSoon(delays = [5_000, 15_000]) {
+  if (soon.length) return;
+  soon = delays.map((ms, i) => setTimeout(() => {
+    if (i === delays.length - 1) soon = [];
+    void processInbox().catch(e => logEvent(null, 'sweep_error', { error: String(e).slice(0, 200) }));
+  }, ms));
+  for (const t of soon) t.unref?.();
+}
+
+/** One pass over the three inboxes. */
+async function sweep(): Promise<void> {
+  const conn = await mail.confessorMail();
+  for (const inbox of [config.inbox, config.practiceInbox, config.witnessInbox]) {
+    let msgs: mail.Message[];
+    try { msgs = await mail.listMessages(conn, inbox, { limit: 50 }); }
+    catch (e) { logEvent(null, 'sweep_error', { inbox, error: String(e).slice(0, 200) }); continue; } // one missing inbox never stops the others
+    for (const m of msgs) {
+      if (!m.labels.includes('received') || mail.addr(m.from) === config.inbox && inbox === config.inbox) continue;
+      const key = `${inbox}:${m.message_id}`;
+      if (!firstSight(key)) continue;
+      // AgentMail's list returns previews, not bodies (found live): read the whole message before routing it.
+      try { await route(conn, inbox, await mail.getMessage(conn, inbox, m.message_id)); }
+      catch (e) {
+        // Never drop a message silently: un-see it so the next sweep (webhook or bell) tries again;
+        // after three failures, tell the sender we couldn't handle it and stop.
+        const tries = Number(kvGet(`tries:${key}`) ?? 0) + 1;
+        kvSet(`tries:${key}`, String(tries));
+        logEvent(null, 'route_error', { message: m.message_id, attempt: tries, error: String(e).slice(0, 300) });
+        if (tries < 3) unsee(key);
+        else if (inbox === config.inbox) { try { await mail.reply(conn, inbox, m.message_id, views.couldNotHandle()); } catch { /* the error is in the ledger */ } }
+      }
+    }
+  }
+  kvSet('last_inbox_sweep', now());
 }
 
 async function route(conn: Awaited<ReturnType<typeof mail.confessorMail>>, inbox: string, m: mail.Message) {

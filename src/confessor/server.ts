@@ -5,7 +5,7 @@ import { serve } from '@hono/node-server';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { config } from '../shared/config.ts';
-import { processInbox, bell, slotFree } from './confessor.ts';
+import { processInbox, sweepSoon, bell, slotFree } from './confessor.ts';
 import { db, getSin, events, recentEvents, recentSins, sinBySubject, stats, kvGet, logEvent, serves, latestWin, lifeOf, lastRefusal, countSend, sendsToday } from './db.ts';
 import { sendPracticeSin, startWatch, watchBooking, watchIsCustom, cleanHijack, clientAddress, POLICY_HTML_TEXT, MAIL_KEPT } from './practice.ts';
 import * as mail from '../shared/mail.ts';
@@ -15,6 +15,10 @@ import * as pages from './web.ts';
 const app = new Hono();
 const started = Date.now();
 mail.onEverySend(countSend); // today's sends, against the mail plan's daily allowance
+// Live only: the mail may have gone to one of our own inboxes, and AgentMail's doorbell can come late or during a
+// sweep, so read them again shortly. The stand-in delivers synchronously (a sweep already sees it) and its tests
+// drive every sweep themselves.
+if (!config.mock) mail.onEverySend(() => sweepSoon());
 
 // The page names a partner only while its connector exists in the org (read from the Sprites API, every 5 minutes).
 async function refreshLive() {
@@ -53,7 +57,14 @@ app.get('/s/:id', c => {
       destroyed: has('destroyed') ? sin.destroyed : null, outcome: has('absolved') ? sin.outcome : null, box_path: has('filed') ? sin.box_path : null };
     return c.html(pages.ledger(then, shownEvs, open, false, serves(sin.id)));
   }
-  return c.html(pages.ledger(sin, evs, open, c.req.query('live') === '1', serves(sin.id)));
+  const live = c.req.query('live') === '1';
+  if (live && sin.practice && !['absolved', 'dropped', 'failed'].includes(sin.state)) {
+    // A watched practice goat keeps its farm sweeping: the page polls every 2.5 s, and a poll rings the doorbell
+    // once the last sweep is ten seconds old (AgentMail's own doorbell can arrive late, or during a sweep).
+    const last = kvGet('last_inbox_sweep');
+    if (!last || Date.now() - Date.parse(last) > 10_000) void processInbox().catch(e => logEvent(null, 'sweep_error', { error: String(e).slice(0, 200) }));
+  }
+  return c.html(pages.ledger(sin, evs, open, live, serves(sin.id)));
 });
 
 app.get('/api/stats', c => c.json(stats()));

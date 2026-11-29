@@ -705,7 +705,7 @@ export function watchWaiting(booking: string, custom = false): string {
 /** The film on its own page: the demo link for the submission. */
 export function film(): string {
   return page('The film · Scapegoat', `<div class="filmpage">${topbar(true)}<main class="wrap fp-in"><h1 class="display-m">Feed it to the goat.</h1>
-<p class="lead">The film, one minute and thirty-nine seconds. The emails in it are the real ones, and the 403 was recorded live on Fly.io.</p>
+<p class="lead">The film, one minute and thirty-nine seconds. The run in it is real: <a href="/s/c01d09">goat c01d09</a>, from the forward to <i>Absolved.</i>, live on Fly.io, with its own emails, its 403 and its rollback.</p>
 ${haveFilm() ? filmVideo('fp-video') : '<p class="lead">The film is on its way.</p>'}
 <div class="cta-row"><a class="btn btn-light" href="/">${icon('mail')}<span>Try it yourself</span></a><a class="btn btn-ghost-light" href="/how">${icon('lock')}<span>Why it's safe</span></a></div></main></div>${footer()}`,
   { bodyClass: 'inner filmpage-body', description: 'The Scapegoat film: forward the email you dread, and the goat answers it on its own sealed Fly.io Sprite.' });
