@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { config } from '../shared/config.ts';
 import { processInbox, sweepSoon, bell, slotFree } from './confessor.ts';
+import * as awake from './awake.ts';
 import { db, getSin, events, recentEvents, recentSins, sinBySubject, stats, kvGet, logEvent, serves, latestWin, lifeOf, lastRefusal, countSend, sendsToday } from './db.ts';
 import { sendPracticeSin, startWatch, watchBooking, watchIsCustom, cleanHijack, clientAddress, POLICY_HTML_TEXT, MAIL_KEPT } from './practice.ts';
 import * as mail from '../shared/mail.ts';
@@ -142,9 +143,11 @@ function driveWatches() {
   const t0 = Date.now();
   const openPractice = () => (db.prepare("SELECT COUNT(*) AS n FROM sins WHERE practice = 1 AND state IN ('born','drafted','waiting','asked_owner') AND destroyed IS NULL AND created > ?")
     .get(new Date(Date.now() - 15 * 60_000).toISOString()) as { n: number }).n;
+  // The Sprite is held running for as long as the loop drives (a watcher's tab may close or stop polling).
+  const release = awake.hold('a watched goat');
   driving = setInterval(() => {
     // the first 90 s cover the moments before the witness's forward has become a goat
-    if (Date.now() - t0 > 10 * 60_000 || (Date.now() - t0 > 90_000 && !openPractice())) { clearInterval(driving!); driving = null; return; }
+    if (Date.now() - t0 > 10 * 60_000 || (Date.now() - t0 > 90_000 && !openPractice())) { clearInterval(driving!); driving = null; release(); return; }
     void processInbox().catch(e => logEvent(null, 'sweep_error', { error: String(e).slice(0, 200) }));
   }, 3000);
 }

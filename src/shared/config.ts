@@ -66,6 +66,10 @@ export const config = {
    *  (Fly.io pauses a Sprite after "about 30 seconds" idle, docs.fly.io/sprites/concepts/lifecycle) and the ledger
    *  can show it, read from the Sprites API. The stand-in delivers at once and needs no pause. */
   practicePauseMs: Number(process.env.PRACTICE_PAUSE_MS ?? (process.env.SIN_MOCK === '1' ? 0 : 55_000)),
+  /** A message whose routing failed is tried again this long after the failure (times the attempt), by a sweep the
+   *  Confessor schedules itself: no doorbell rings for a message we have already been told about. 0 schedules
+   *  nothing (the stand-in's tests drive every sweep themselves). */
+  routeRetryMs: Number(process.env.ROUTE_RETRY_MS ?? (process.env.SIN_MOCK === '1' ? 0 : 5_000)),
   /** "Hijack it yourself": watches with a visitor's own text, per client address per UTC day, and its length. */
   hijacksPerClientPerDay: Number(process.env.HIJACKS_PER_CLIENT_PER_DAY ?? 3),
   hijackMaxChars: 600,

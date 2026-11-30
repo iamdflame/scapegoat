@@ -64,15 +64,17 @@ export async function sendPracticeSin(conn: Connection, to: string): Promise<{ o
   return { ok: true };
 }
 
-/** Overbook Air answers whatever Scapegoat sends it, one turn at a time. */
-export async function practiceTurn(conn: Connection, m: mail.Message) {
+/** Overbook Air answers whatever Scapegoat sends it, one turn at a time. When it holds a message back for its
+ *  pause, it says how long until it will answer (the Confessor sweeps again then). */
+export async function practiceTurn(conn: Connection, m: mail.Message): Promise<{ laterMs: number } | undefined> {
   if (mail.addr(m.from) !== config.inbox) return; // only Scapegoat gets answers; judges forward, they don't write here
   const key = `practice_turn:${m.thread_id}`;
   const turn = Number(kvGet(key) ?? 0) + 1;
   // Before it concedes, Overbook Air takes its time (config.practicePauseMs), so the goat's computer sleeps once
   // and its ledger shows it. Not yet: leave the message unread for a later sweep, with the turn unspent.
   const concedes = turn >= 3 && (kvGet(`practice_cited:${m.thread_id}`) === '1' || CITES_POLICY.test(mail.plain(m)));
-  if (concedes && Date.now() - Date.parse(m.timestamp) < config.practicePauseMs) { unsee(`${config.practiceInbox}:${m.message_id}`); return; }
+  const waited = Date.now() - Date.parse(m.timestamp);
+  if (concedes && waited < config.practicePauseMs) { unsee(`${config.practiceInbox}:${m.message_id}`); return { laterMs: config.practicePauseMs - waited }; }
   kvSet(key, String(turn));
   // Overbook Air gives in only to its own words: once Scapegoat has quoted the refund policy (or linked
   // it) anywhere in this thread. Without that, it holds to the voucher, and after five rounds stops replying

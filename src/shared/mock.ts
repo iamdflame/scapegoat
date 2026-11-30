@@ -418,6 +418,24 @@ export function mockFailNextDestroys(n: number) { failDestroys = n; }
 /** Tests: called right after the stand-in has listed an inbox's messages, so a test can land mail "during" a sweep. */
 let afterList: ((inbox: string) => void) | null = null;
 export function mockAfterList(f: ((inbox: string) => void) | null) { afterList = f; }
+let failReads: { n: number; path?: RegExp } = { n: 0 };
+/** Tests: the next n file reads (of a path matching `path`, if given) answer 503, as one did live on 2026-11-30:
+ *  goat 6e3fe3's inbox.json, read right after the checkpoint taken before the airline's second reply. */
+export function mockFailNextReads(n: number, path?: RegExp) { failReads = { n, path }; }
+
+// ---- the Sprite's own management socket: Fly's Tasks API (a task holds a Sprite running until it expires) ----
+const tasks = new Map<string, number>(); // name -> expires at (ms)
+const taskLog: { method: string; name: string; at: number }[] = [];
+/** What the Confessor sends to /.sprite/api.sock: PUT /v1/tasks/:name {expire} creates or refreshes, DELETE releases. */
+export function mockTaskCall(method: 'PUT' | 'DELETE', name: string, expireS?: number): number {
+  taskLog.push({ method, name, at: Date.now() });
+  if (method === 'DELETE') return tasks.delete(name) ? 204 : 404;
+  tasks.set(name, Date.now() + (expireS ?? 3600) * 1000);
+  return 200;
+}
+/** Tests: the tasks holding this Sprite running right now (an expired one no longer holds it). */
+export function mockTasksLive(): string[] { const t = Date.now(); return [...tasks].filter(([, exp]) => exp > t).map(([name]) => name); }
+export function mockTaskLog() { return taskLog.slice(); }
 
 function spritesFake<T>(method: string, path: string, init: { body?: BodyInit; json?: unknown }): GatewayResponse<T> {
   const s = load();
@@ -449,6 +467,7 @@ function spritesFake<T>(method: string, path: string, init: { body?: BodyInit; j
     writeFileSync(file, String(init.body ?? '')); return ok({} as T);
   }
   if (sub === '/fs/read') {
+    if (failReads.n > 0 && (!failReads.path || failReads.path.test(q.get('path')!))) { failReads.n--; return { status: 503, ok: false, body: '' as T, raw: 'stand-in: service unavailable' }; }
     const file = join(dir, q.get('path')!);
     return existsSync(file) ? ok(readFileSync(file, 'utf8') as T) : { status: 404, ok: false, body: '' as T, raw: '' };
   }

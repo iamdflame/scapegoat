@@ -237,7 +237,13 @@
     const count = () => document.querySelectorAll('.events > li:not(.day)').length;
     const tick = async () => {
       try {
-        const doc = new DOMParser().parseFromString(await (await fetch(location.href, { headers: { accept: 'text/html' } })).text(), 'text/html');
+        // Only a ledger that says the goat is done stops this. A proxy's 503 or any page that isn't the ledger is
+        // tried again: live on 2026-11-30 one 503 stopped a watch page for good, and with nothing polling, the
+        // farm's computer went to sleep mid-arc.
+        const res = await fetch(location.href, { headers: { accept: 'text/html' } });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+        if (!doc.querySelector('.ledger-grid')) throw new Error('not the ledger');
         const before = count();
         for (const sel of ['.ledger-head .badges', '.ledger-head .where', '.ledger-grid']) {
           const now = document.querySelector(sel), next = doc.querySelector(sel);

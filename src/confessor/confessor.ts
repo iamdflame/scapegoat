@@ -13,6 +13,7 @@ import { connection } from '../shared/gateway.ts';
 import { sanitize } from '../shared/policy.ts';
 import * as memory from '../shared/memory.ts';
 import * as casefolder from './casefolder.ts';
+import * as awake from './awake.ts';
 import { recallPreferences, preferencesFor, learnFromEdit } from './learning.ts';
 import { db, logEvent, getSin, sinByCpThread, sinByOwnerThread, sinsWrittenTo, isCounterparty, update, firstSight, unsee, bumpQuota, now, kvGet, kvSet, events, addCoOwners, coOwners, type Sin } from './db.ts';
 import type { Brief, Inbound, Proposal } from '../sin/main.ts';
@@ -42,10 +43,12 @@ let again = false;
  *  next bell.) */
 export function processInbox(): Promise<void> {
   if (running) { again = true; return running; }
+  // The request that rang for this sweep has usually been answered already: hold the Sprite running until it ends.
+  const release = awake.hold('a sweep');
   running = (async () => {
     try {
       do { again = false; await sweep(); } while (again);
-    } finally { running = null; }
+    } finally { running = null; release(); }
   })();
   return running;
 }
@@ -56,11 +59,28 @@ export function processInbox(): Promise<void> {
 let soon: ReturnType<typeof setTimeout>[] = [];
 export function sweepSoon(delays = [5_000, 15_000]) {
   if (soon.length) return;
+  const release = awake.hold('a sweep shortly after mail left'); // until the last of these sweeps has run
   soon = delays.map((ms, i) => setTimeout(() => {
-    if (i === delays.length - 1) soon = [];
-    void processInbox().catch(e => logEvent(null, 'sweep_error', { error: String(e).slice(0, 200) }));
+    const last = i === delays.length - 1;
+    if (last) soon = [];
+    void processInbox().catch(e => logEvent(null, 'sweep_error', { error: String(e).slice(0, 200) })).finally(() => { if (last) release(); });
   }, ms));
   for (const t of soon) t.unref?.();
+}
+
+/** One more sweep after `ms`, for a message no doorbell will ring for again: one Overbook Air left unread on
+ *  purpose (its pause), or one whose routing failed (a retry). The Sprite is held running until that sweep has
+ *  run; one pending sweep per key. */
+const later = new Map<string, ReturnType<typeof setTimeout>>();
+export function sweepLater(ms: number, key: string, why: string) {
+  if (later.has(key)) return;
+  const release = awake.hold(why);
+  const t = setTimeout(() => {
+    later.delete(key);
+    void processInbox().catch(e => logEvent(null, 'sweep_error', { error: String(e).slice(0, 200) })).finally(release);
+  }, Math.max(0, ms));
+  t.unref?.();
+  later.set(key, t);
 }
 
 /** One pass over the three inboxes. It counts as a sweep (last_inbox_sweep, which /health reads) only when all
@@ -84,7 +104,9 @@ async function sweep(): Promise<void> {
         const tries = Number(kvGet(`tries:${key}`) ?? 0) + 1;
         kvSet(`tries:${key}`, String(tries));
         logEvent(null, 'route_error', { message: m.message_id, attempt: tries, error: String(e).slice(0, 300) });
-        if (tries < 3) unsee(key);
+        // Tried again shortly by a sweep scheduled here: AgentMail will not ring again for this message, and a
+        // watch page may not be polling (live on 2026-11-30 a 503 read waited 4 min 9 s for the next request).
+        if (tries < 3) { unsee(key); if (config.routeRetryMs > 0) sweepLater(config.routeRetryMs * tries, `retry:${key}`, 'a retry'); }
         // Only someone who forwarded or wrote as an owner is told; the other side of a sin never gets a reply from a failure.
         else if (inbox === config.inbox && !isCounterparty(mail.addr(m.from))) { try { await mail.reply(conn, inbox, m.message_id, views.couldNotHandle()); } catch { /* the error is in the ledger */ } }
       }
@@ -95,7 +117,12 @@ async function sweep(): Promise<void> {
 }
 
 async function route(conn: Awaited<ReturnType<typeof mail.confessorMail>>, inbox: string, m: mail.Message) {
-  if (inbox === config.practiceInbox) return practiceTurn(conn, m);
+  if (inbox === config.practiceInbox) {
+    const turn = await practiceTurn(conn, m);
+    // Overbook Air left this message unread for its pause: nothing else will ring for it, so sweep when the pause ends.
+    if (turn?.laterMs !== undefined) sweepLater(turn.laterMs + 250, `practice:${m.message_id}`, 'Overbook Air\'s pause');
+    return;
+  }
   if (inbox === config.witnessInbox) return witnessTurn(conn, m);
   const from = mail.addr(m.from);
   if (from === config.inbox || /mailer-daemon|postmaster|no-?reply@agentmail/i.test(from)) { logEvent(null, 'ignored', { reason: 'from ourselves or a mail daemon' }); return; }
