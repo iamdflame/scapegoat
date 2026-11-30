@@ -141,3 +141,36 @@ Pass 2 reproduced three routing bugs on the stand-in, each now a failing-first t
 Pass 3's findings, fixed in `32e1db2`: sleep is now made real and shown (Overbook Air waits 55 s before conceding; the Sprites API's status is read before anything wakes the computer); every email to the other side is on the ledger (`refused_them`); quotes inside a draft's body are checked word for word; the README no longer says the open models "never choose"; the 403 is described as the sin's own report, guaranteed by the policy the Confessor reads back; the Apify Actor's reach is a documented residual risk; the public doorbell is bounded. The film's sleep line now reads "When their reply is slow, it sleeps."
 
 Open: Try it depends on the mail plan (AgentMail free: 100 emails a day, about six watched runs); Box and TypeSafe are not connected; no real outcome with an outside company; the core check C10 (a screener pass with zero mismatches) is open until a pass on the deployed code finds none.
+
+## The judge's click path, timed live (30 November, 00:07 to 00:46 UTC)
+
+Fresh desktop Chrome profile, `.apex/tools/clickpath.cjs`, the deployed code, after AgentMail's daily allowance reset.
+
+**First run, failed (goat 6e3fe3):**
+```
+desktop-chrome: home 200 at 2s; goat 6e3fe3 ledger at 17s; FAILED at 497s: TimeoutError: page.waitForFunction: Timeout 480000ms exceeded.; url https://sin-confessor-b6wbw.sprites.app/s/6e3fe3?live=1console errors: Failed to load resource: the server responded with a status of 503 ()
+```
+- **What happened.** At 00:12:12, the read of the goat's `inbox.json` answered 503 (`route_error`, attempt 1). The page's poll met a 503 too, and the page stopped for good: it took any page without its live marker as "done".
+- **Why it stalled.** With no request arriving, Fly.io paused the Confessor's own Sprite (read `cold` at 00:22:56). A paused Sprite freezes every process, so the 3 s watch loop and the retry froze with it.
+- **What it cost.** The retry ran 4 min 9 s later, when a health check woke the farm. The concession (00:21:28) and the absolution (00:26:59) each waited for an outside request too.
+
+Fixed in `3abadb9`:
+- **Held awake.** While work is in flight, the Confessor holds its Sprite running with Fly's Tasks API (`/.sprite/api.sock`, a 120 s hold refreshed every 30 s, released when idle).
+- **Its own sweeps.** A failed routing and Overbook Air's pause each schedule their own sweep.
+- **The page.** A non-2xx response or a page that isn't the ledger no longer ends the page's polling.
+- **Tests.** Three tests fail on the old code. A browser check against the local stand-in: before the fix, one 503 left `polls 1, live marker gone`; after it, `polls 3, live marker kept`.
+- **The suite.** `npm test` passes 77 of 77.
+
+**With nobody watching (goat 5a8092).** `POST /watch`, then no request to the Confessor at all. *Absolved.* in 2 min 45 s. Its status, read from the control plane, was `running` from 24 s to 170 s, then `warm`.
+
+**Second run, after the fix (goat 2492fd):**
+```
+desktop-chrome: home 200 at 2s; goat 2492fd ledger at 9s; Absolved. shown at 182s; ledger: state absolved, 403 true, restored true, destroyed true; console errors: none
+```
+**The sleep before the concession** (the `ran` event of the wake that read it): `{"what":"wake","exit":0,"ms":3552,"asleepMs":92677,"statusBefore":"warm"}`. The goat's computer was paused, as the Sprites API reported it, after 92.7 s idle. Every outbound event comes after `amen` (00:43:42.309): `sent` 00:43:42.313, `answered_them` 00:44:01.933, `refused_them` 00:44:20.788.
+
+**The judge's final line** (`npm run judge -- https://sin-confessor-b6wbw.sprites.app --sin 2492fd`):
+```
+All claims made PASS (1 skipped, not claimed by this deploy: The absolution record was filed in Box) against https://sin-confessor-b6wbw.sprites.app
+```
+Evidence: `docs/evidence/live-2026-11-30-2492fd/`.

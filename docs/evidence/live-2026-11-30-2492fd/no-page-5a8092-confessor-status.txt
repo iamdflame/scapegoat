@@ -1,0 +1,9 @@
+# The Confessor's own status, read from Fly.io's control plane (GET /v1/sprites/sin-confessor) every 5 s,
+# while a watch started with POST /watch ran with no page and no request to the Confessor's URL (goat 5a8092).
+# One line per change of status. Times UTC, 30 November 2026; seconds since the watch started.
+00:38:24 watch 200 {"ok":true,"token":"21517d8f1b","booking":"OB-W21517D8F1B","custom":false}
+00:38:30 7s confessor running
+00:38:41 19s confessor cold
+00:38:46 24s confessor running
+00:41:12 170s confessor warm
+token 21517d8f1b
